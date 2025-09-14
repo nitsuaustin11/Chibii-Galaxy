@@ -1,0 +1,502 @@
+# TIKTOK STREAM GAME - COMPREHENSIVE SYSTEM ANALYSIS
+# Created for verification and correction of all calculations and display messages
+# Date: Generated for review
+
+================================================================================
+                            SPRITE CALCULATION SYSTEMS
+================================================================================
+
+## 1. LIKE EVENT SPRITES (PRIMARY CALCULATION)
+
+### Formula (main.py:671):
+```
+total_sprites = likes_count * total_multiplier  -should be based on the current tiktok event instance. 1-15 likes per instance * Total multiplier. 
+where total_multiplier = base_multiplier * combo_state * share_state * like_multiplier 
+```
+
+### Components Breakdown:
+- **likes_count**: From TikTok event (1-15 likes per event)
+- **base_multiplier**: `user.game_stats.baseLikeMultiplier` (persistent, starts 1.0) 
+- **combo_state**: Progressive tiers based on likes_per_minute
+  - 0-99 likes/min: 1.0x # combo state 1
+  - 100-199 likes/min: 2.0x + evolution bonus # combo state 2
+  - 200-299 likes/min: 2.5x + evolution bonus  # combo state 3
+  - 300+ likes/min: 3.0x + evolution bonus # combo state 4
+  - Evolution bonus = (baseComboMultiplier - 1.0) #not sure what this is refering too. but evolution bonus should be +.5 to each combo multiplier state after the first. so combo multiplier state 2,3,and 4. but first state remains 1x no matter the amount of evolution stones used on this upgrade. 
+- **share_state**: Temporary multiplier when share is active
+  - Inactive: 1.0x
+  - Active: (share_multiplier_bonus + 1.0) * baseShareMultiplier #if active should be 2x the plus one is unnecacary. also base multiplier should be 1, unless upgraded in future evolutions. 
+- **like_multiplier**: Current evolution's upgrade multiplier (resets on evolution) 
+
+### Calculation Location: user_profile.py:623-677 (`get_total_like_multiplier`)
+
+## 2. COMMENT SPRITES
+
+### Formula (main.py:900-906):
+```
+comment_sprites = 10 * total_multiplier 
+where total_multiplier = base_multiplier * combo_state * share_state * like_multiplier
+BUT combo_state = 1.0 (fixed) and share_state = 1.0 (fixed) for comments 
+```
+
+### Actual Formula:
+```
+comment_sprites = 10 * base_multiplier * 1.0 * 1.0 * like_multiplier
+comment_sprites = 10 * base_multiplier * like_multiplier
+```
+
+## 3. IDLE SPRITES
+
+### Formula (user_profile.py:851-883):
+```
+idle_sprites = seconds_elapsed * total_idle_multiplier * follow_multiplier #follow_multiplier should always equal 2x, unless the user is not following, its 1x. but looks good. 
+where total_idle_multiplier = base_multiplier * combo_state * share_state * idle_multiplier
+BUT combo_state = 1.0 (fixed) and share_state = 1.0 (fixed) for idle 
+```
+
+### Actual Formula:
+```
+idle_sprites = seconds_elapsed * base_multiplier * 1.0 * 1.0 * idle_multiplier * follow_multiplier #keep in mind, seconds elapsed referes to how many seconds since last user event interaction. so if user commented, sent gifts, shared, or liked the stream. that event always creates a "last event time stamp" and when the next event is created, the seconds elapsed is (recentevent - last event) if less than 1 second since elapsed, just round to 1 second elapsed. with all other instances just round to the closest second. 
+idle_sprites = seconds_elapsed * base_multiplier * idle_multiplier * follow_multiplier 
+follow_multiplier = 2.0 if Following else 1.0
+```
+
+### Components:
+- **base_multiplier**: `game_stats.baseIdleMultiplier` (persistent) #can be upgraded with evolution stones. which are provided for every 1million sprites and other conditions. every 1 million provides 1 evolution stone. 
+- **idle_multiplier**: `game_stats.IdleMultiplier` (current evolution) 
+- **follow_multiplier**: 2.0x all sprites if following, 1.0x if not
+
+## 4. GIFT/DIAMOND SPRITES
+
+### Formula (store.py:175-191):
+```
+sprites_earned = 100 * user_profile.game_stats.LikeMultiplier * diamond_count #should be total multiplier. (not including combo or share multipliers). 
+upgrade_stones_earned = diamond_count (1 stone per diamond) # 1 upgrade stone, not evolution stones. just to be clear. 
+```
+
+## 5. POWER STONE SYSTEM
+
+### Generation Formula (user_profile.py:343-358):
+```
+generic_stones_to_award = int(sprites_amount // 100)
+100 sprites = 1 generic stone 
+```
+
+### Auto-Conversion System (user_profile.py:62-94):
+- 100 Generic → 1 Common
+- 100 Common → 1 Rare  
+- 100 Rare → 1 Epic
+- 100 Epic → 1 Legendary
+
+### Power Score Calculation (user_profile.py:25-41):
+```
+score = Generic*1 + Common*100 + Rare*10000 + Epic*1000000 + Legendary*100000000
+```
+
+================================================================================
+                            UPGRADE SYSTEM MECHANICS
+================================================================================
+
+## 1. LIKE MULTIPLIER UPGRADES
+
+### Calculation Method: store.py:16-53 (`calculate_like_multiplier_value`)
+
+### Progressive Formula:
+```
+Base: 1.0 + base_multiplier
+1st upgrade: +0.5 → 1.5
+2nd upgrade: +0.5 → 2.0
+3rd upgrade: +0.4 → 2.4
+4th upgrade: +0.3 → 2.7
+5th upgrade: +0.3 → 3.0
+6th-100th upgrades: +0.2 each
+101st+ upgrades: +0.1 each
+```
+
+### Usage Locations:
+- store.py:207 (UpgradeManager.upgrade_like_multiplier)
+- user_profile.py:657 (like_multiplier in get_total_like_multiplier)
+
+## 2. IDLE MULTIPLIER UPGRADES
+
+### Calculation Method: store.py:61-104 (`calculate_idle_multiplier_value`)
+
+### Progressive Formula:
+```
+Base: 1.0 + base_idle # i dont know what this base idle is refering too. but.. users should start at 0 idle_multiplier. the "base_idle_multiplier" should be multiplied by the users current idle value. which should be 1x on users first evolution. so if they have used 0 upgrades on idle, their multiplier should be 0x1=0. only untill they upgrade their first upgrade should it equal 1x. AND if they are following they should be provided an aditional 2x multiplier in order of base_idle_multiplier*(follow_multiplier*(idle_multiplier)) on first evolution 1*1*0. or if following 1*2*0. and when user upgrades their idle they begin being awarded idle sprites.
+1st upgrade: +1.0 → 2.0 #should be 1. the order of upgrade values is correct but the starting value is wrong. 
+2nd upgrade: +1.0 → 3.0
+3rd-6th upgrades: +0.5 each → 3.5, 4.0, 4.5, 5.0
+7th+ upgrades: Start at +0.4, decrease by 0.1 until +0.2 minimum
+101st+ upgrades: +0.1 each
+```
+
+### Usage Locations:
+- store.py:226 (UpgradeManager.upgrade_idle_multiplier)
+- user_profile.py:873 (idle_multiplier in calculate_idle_sprites)
+
+## 3. SHARE SYSTEM UPGRADES
+
+### Duration Calculation: store.py:112-128 (`calculate_share_duration`)
+```
+0 upgrades: 10 seconds 
+1 upgrade: 15 seconds  
+2 upgrades: 20 seconds
+3+ upgrades: 20 + (upgrades - 2) seconds
+```
+
+### Multiplier Calculation: store.py:131-147 (`calculate_share_multiplier_value`)
+```
+0 upgrades: 2.0x
+1 upgrade: 2.5x
+2 upgrades: 3.0x
+3+ upgrades: 3.0 + (upgrades - 2) * 0.1
+```
+
+### Usage Locations:
+- user_profile.py:594-604 (activate_share_bonus)
+- user_profile.py:652-654 (share_state calculation)
+
+## 4. EVOLUTION/REBIRTH SYSTEM
+
+### Evolution Stones Calculation: store.py:165-172
+```
+evolution_stones = sprites_total / 1,000,000 (rounded to 1 decimal) #correct. 
+Examples: 1,500,000 sprites = 1.5 evolution stones
+          2,434,567 sprites = 2.4 evolution stones
+```
+
+### Base Multiplier Bonuses (store.py:329-342):
+- **Like Choice**: `baseLikeMultiplier += evolution_stones`
+- **Idle Choice**: `baseIdleMultiplier += evolution_stones`
+- **Share Choice**: `baseShareMultiplier *= (1.25 ^ evolution_stones)`
+- **Combo Choice**: `baseComboMultiplier += evolution_stones * 0.5`
+- **Stones Choice**: `baseUpgradeStonesStart += evolution_stones * 100`
+
+### Reset Mechanics (store.py:344-394):
+- Sprites_Total → 0
+- All current multipliers → 1.0
+- All upgrade purchases → 0
+- Achievement progress → RESET (fresh start)
+- Power stones → PRESERVED
+- Following status → PRESERVED
+
+================================================================================
+                           MILESTONE & ACHIEVEMENT SYSTEMS
+================================================================================
+
+## 1. LIKE MILESTONES
+
+### System: user_profile.py:687-727 (`check_like_milestones`)
+
+### Doubling Milestone System:
+```
+Tier 1 (stones 1-100): Every 100 likes = 1 stone 
+Tier 2 (stones 101-200): Every 200 likes = 1 stone  
+Tier 3 (stones 201-300): Every 400 likes = 1 stone # lets change this to just add only 100 likes instead of Doubling every time. so it should be 300. instead of every 400. 
+Pattern: milestone_size = 100 * (2^tier)
+```
+
+### Display Message (main.py:787):
+```
+"[MILESTONE] {username}: +{stones} upgrade stones ({likes} likes milestone)" #should say: [LIKE MILESTONE] {username}: sent {required likes (100, 200, 300 etc..)} likes, +1 upgrade stone. {users total upgrade stones} Available. 
+```
+    # example: [LIKE MILESTONE] {Joe123}: sent 100 likes, +1 upgrade stone. 14 Available.
+## 2. COMMENT MILESTONES
+
+### System: user_profile.py:729-757 (`check_comment_milestones`)
+
+### Progressive System:
+```
+First 100 stones: Every 5 comments = 1 stone # lets adjust this to every 3 comments. 
+Next 100 stones: Every 12 comments = 1 stone (after 500 total comments) # and adjust this for every 6 comments. 
+```
+
+### Display Message (main.py:945):
+```
+"[COMMENT] {username}: +{stones} stones (comments milestone)" #should say: [COMMENT MILESTONE] {username}: sent {required comments (3 or 6)} comments, + 1 upgrade stone. 12 Available.
+```
+
+## 3. SHARE MILESTONES
+
+### System: user_profile.py:759-783 (`check_share_milestones`)
+
+### Formula:
+```
+Every 5 shares = 1 upgrade stone (with 1-minute cooldown) # lets adjust this to every 3 shares. 
+```
+
+### Display Message (main.py:1031):
+```
+"[SHARE MILESTONE] {username}: +{stones} upgrade stones ({shares} shares milestone)" #should follow the same formatt as the event display for Like and comment milestones. 
+```
+
+## 4. CONSECUTIVE MINUTE MILESTONES
+
+### System: user_profile.py:805-849 (`check_consecutive_minute_milestones`)
+
+### Formula:
+```
++1 upgrade stone per consecutive minute of activity
+Grace period: 1.5 minutes max between interactions
+Reset if > 1.5 minutes inactive
+```
+
+### Display Message (user_profile.py:847):
+```
+"[TIME MILESTONE] {username}: +{stones} upgrade stones for {minutes} minutes consecutive watching!" # [TIME MILESTONE] {username}: Watched stream 1 minute. +1 upgrade stone. 23 total. 
+```
+
+## 5. ACHIEVEMENT SYSTEM
+
+### Static Achievements (user_profile.py:96-242):
+- Power Stone achievements: First/10/50 of each tier #lets add 25, and 75. 
+- Like milestones: 50, 100, 250, 500, 1K, 2.5K, 5K, 7.5K, 10K, 12.5K, 15K, 25K, 50K, 100K
+- Comment milestones: 1, 10, 25, 50, 100, 250, 500, 1K, 1.25K, 1.5K, 2.5K, 5K, 10K
+- Sprite milestones: 100, 250, 500, 750, 1K→2M (24 total) 
+- Evolution achievements: 1st, 2nd, 5th, 7th, 10th evolution
+- High-value evolution: 2M-100M sprites at evolution time
+- Combo achievements: Stage 1/2/3, 1-minute duration
+#lets make sure users get their #following achievement, 
+
+### Display Message (main.py:339):
+```
+"[ACHIEVEMENT] {username}: {achievement_name} | +1 upgrade stone | ({unlocked}/{total}) achievements" #lets add, Total upgrade stones Available after the "+1 upgrade stone" 
+```
+
+================================================================================
+                              COMBO SYSTEM MECHANICS
+================================================================================
+
+## 1. COMBO DETECTION
+
+### Method: main.py:344-361 (`check_combo_mode_from_likes`)
+
+### Threshold System:
+```
+combo_active = total_likes_last_minute >= 100
+```
+
+### Combo Tiers (user_profile.py:634-647):
+```
+Tier 0 (0-99 likes/min): 1.0x (no combo)
+Tier 1 (100-199 likes/min): 2.0x + evolution bonus
+Tier 2 (200-299 likes/min): 2.5x + evolution bonus  
+Tier 3 (300+ likes/min): 3.0x + evolution bonus
+```
+
+## 2. COMBO DISPLAY MESSAGES
+
+### Activation (main.py:703):
+```
+"[COMBO MODE] {username}: COMBO MODE ACTIVATED! ({likes_per_min} likes/min) | Total multiplier: {total_multiplier:.1f}x" #make sure these are displaying the users TOTAL total_multiplier. (all multipliers active currently).
+```
+
+### Tier Upgrades (main.py:711):
+```
+"[COMBO MODE] {username}: UPGRADED TO {tier_name} TIER! ({likes_per_min} likes/min) | Total multiplier: {total_multiplier:.1f}x"
+```
+
+### Tier Downgrades (main.py:716):
+```  
+"[COMBO MODE] {username}: DOWNGRADED TO {tier_name} TIER ({likes_per_min} likes/min) | Total multiplier: {total_multiplier:.1f}x"
+```
+
+### Deactivation (main.py:707):
+```
+"[COMBO MODE] {username}: COMBO MODE ENDED ({likes_per_min} likes/min) | Total multiplier: {total_multiplier:.1f}x"
+```
+
+### Duration Reward (main.py:735):
+```
+"[COMBO REWARD] {username}: +{stones} upgrade stones for maintaining combo over 1 minute!"
+```
+
+================================================================================
+                              SHARE SYSTEM MECHANICS
+================================================================================
+
+## 1. SHARE ACTIVATION
+
+### Method: user_profile.py:589-604 (`activate_share_bonus`)
+
+### Display Message (main.py:1036):
+```
+"[SHARE] {username}: Share activated! +{multiplier_value:.1f}x bonus for {duration}s"
+```
+
+## 2. SHARE MULTIPLIER CALCULATION
+
+### Active State (user_profile.py:650-654):
+```
+share_state = current_share_multiplier * evolution_share_multiplier
+where:
+- current_share_multiplier = share_multiplier_bonus + 1.0
+- evolution_share_multiplier = baseShareMultiplier
+```
+
+## 3. SHARE COUNTDOWN
+
+### Method: user_profile.py:606-621 (`get_share_countdown`)
+
+### Usage in Display (main.py:769-773):
+```
+if share_state > 1.0 and share_countdown > 0:
+    multiplier_details += f" +{share_state:.1f}x share ({share_countdown}s left)"
+```
+
+================================================================================
+                           DISCORD EVENT MESSAGES
+================================================================================
+
+## 1. MILESTONE EVENTS (discord_events.py:35-86) 
+### Like Milestones:
+```
+Title: "🎉 Milestone Achieved!" #remove the emoji from titles. 
+Description: "{username} reached {threshold:,} likes (+1 upgrade stone)\nEvery {milestone_size} likes earn +1 upgrade stone (Tier {tier})"
+Fields:
+- "Current Total": "{current_value:,} likes"
+- "Progress": "{stones_earned}/∞ like stones earned" 
+- "Next Milestone": "Next: {next_threshold:,} likes (+1 stone)"
+```
+
+### Comment Milestones:
+```
+Description: "Every 5 comments earn +1 upgrade stone"
+Next: "{next_threshold} comments (+1 stone)"
+```
+
+## 2. ACHIEVEMENT EVENTS (discord_events.py:135-145)
+
+### Format:
+```
+Title: "🏆 Achievement Unlocked!"
+Description: "{username} unlocked: {achievement_name}"
+Fields:
+- "Achievement Progress": "{unlocked}/{total} achievements"
+- "Reward": "+1 Upgrade Stone"
+```
+
+## 3. COMBO EVENTS (discord_events.py:121-133)
+
+### Format:
+```
+Title: "❤️ Like Combo!" #remove the heart..
+Description: "{username} hit a {combo_count} likes/min combo!"
+Fields:
+- "Combo Stage": "Stage {combo_stage}/3"
+- "Combo Multiplier": "{combo_multiplier:.1f}x sprites"
+- "Total Multiplier": "{total_multiplier:.1f}x sprites"
+- "Sprites Earned": "{sprites_earned:,}"
+```
+
+## 4. GIFT EVENTS (discord_events.py:88-103)
+
+### Format:
+```
+Title: "🎁 Gift Received!" or "🔥 {combo_count}x Combo Gift!"
+Description: "{username} sent {gift_name}!"
+Fields:
+- "Gift": gift_name
+- "Value": "{gift_value:,} sprites"
+- "Combo": "{combo_count}x"
+```
+
+================================================================================
+                           POTENTIAL INCONSISTENCIES FOUND
+================================================================================
+
+## 1. POWER STONE DISPLAY INCONSISTENCY
+**Issue**: Power stone rewards show for all stones except Generic stones to "reduce spam"
+**Locations**: 
+- main.py:648, 828, 873, 1000, 1058 (idle sprites)
+- main.py:748, 915 (like sprites)
+
+**Current Logic**:
+```python
+if stone_message and "Generic" not in stone_message:
+    print(f"[POWER STONES] {username}: {stone_message}")
+```
+
+**Question**: Should Generic stones be displayed or not? # the real answer to this is, once a user acheives a higher level powerstone for the first time, the users powerstone level should only display events where they acheive higher power stones. and we should only display every 10 power stone events. so it should work as follows. users first 100 generic stones, display their 10th 20th 30th 40th etc until they acheive their first common stone. and then only display their first 1st common stone, and every 10th common stone after. 10th, 20th, 30th, common stones. untill they get to their first rare stone, which it will stop displaying generic and common stones, and only display when they get their 1st, 10th, 20th etc... and follow the same method untill legendary. 
+
+## 2. GIFT EVENT VARIABLE MISMATCH
+**Issue**: Variable name mismatch in gift event
+**Location**: main.py:1085
+```python
+send_gift_event(user.UserName, gift_name, sprite_value)  # 'sprite_value' undefined # yes this error has come up occasionally, if possible we will need to apply the proper debugging. 
+```
+**Should probably be**: `sprites_earned` or calculated value
+
+## 3. SHARE STATE CALCULATION COMPLEXITY
+**Issue**: Share multiplier calculation is complex and appears in multiple locations
+**Locations**:
+- user_profile.py:650-654 (get_total_like_multiplier)
+- user_profile.py:594-604 (activate_share_bonus)
+
+**Current Formula**:
+```python
+current_share_multiplier = self.game_stats.share_multiplier_bonus + 1.0 # i think at one point the +1 was to ensure that share multiplier wasnt zero. 
+evolution_share_multiplier = self.game_stats.baseShareMultiplier #this is correct. base share multiplier should be a separate value than a users normal share multiplier. (however the exact implimentation for evolution stones and their application toward the users base share multi is unclear. and undecided. currently lets just default to increasing the active share state multiplier by n evolution stones. so 3 evolution stones increases only the users share multiplier multipler by 3. if it was 2x it should now be 6x when share state is true. but share multiplier should always be 1x if the share state is not active regardless of evolution stones applied)
+share_state = current_share_multiplier * evolution_share_multiplier #looks somewhat correct..
+```
+
+## 4. COMMENT SPRITE CALCULATION LOCATION
+**Issue**: Comment sprites calculated in main.py but multiplier system defined in user_profile.py
+**Current**: main.py:900-906 directly calculates comment sprites
+**Alternative**: Could use user_profile method for consistency #as long as the sprites are applied at the instance of the event. if its not used to calculate at the occurence of the event. then things might not be applied correctly. 
+
+## 5. ACHIEVEMENT MILESTONE DEFINITIONS
+**Issue**: Achievement milestones defined in two places #probably due to the fact that at one point acheivments were not tracked as part of the user object. but im not sure..
+**Locations**:
+- main.py:302-308 (achievement_milestones dict)
+- user_profile.py:479-485 (_migrate_existing_user_achievements)
+
+**Need to verify**: Both lists are identical  #yes both list should be identical or perhaps we only need 1. if we need both. then just make sure they are always identical because we might add additional acheivments. like "joined discord." and "linked discord account" 
+
+================================================================================
+                              RECOMMENDATIONS
+================================================================================
+
+## 1. CENTRALIZE MULTIPLIER CALCULATIONS
+Move all sprite calculations to user_profile.py methods for consistency:
+- `calculate_like_sprites(likes_count, current_time)`
+- `calculate_comment_sprites(current_time)` 
+- `calculate_idle_sprites(current_time)` (already exists)
+
+## 2. STANDARDIZE DISPLAY MESSAGES
+Create constants or methods for all display message formats to ensure consistency. #i agree and provided some context for this. however this will become more complex as we impliment the discord functionality. 
+
+## 3. POWER STONE DISPLAY CONSISTENCY
+Decide on uniform policy for power stone display (show all or filter Generic). #i provided a clear method above. 
+
+## 4. VARIABLE NAME CLEANUP
+Fix undefined variable references like `sprite_value` in gift events. #yes. there might be other unclear code and variable instances. so comb through the code maticuliously. 
+
+## 5. ACHIEVEMENT MILESTONE SYNC
+Ensure achievement milestone definitions are identical across all locations.
+
+================================================================================
+                              VERIFICATION CHECKLIST
+================================================================================
+
+□ Like sprite calculation matches total_multiplier formula
+□ Comment sprites use correct multiplier (no combo/share bonus)
+□ Idle sprites include follow bonus correctly
+□ Gift sprites match 100 * LikeMultiplier * diamond_count
+□ Power stone generation at 100 sprites = 1 generic
+□ Like multiplier progression matches upgrade formula
+□ Idle multiplier progression matches upgrade formula  
+□ Share duration/multiplier match upgrade formulas
+□ Evolution stone calculation matches 1 per million sprites
+□ Combo tier thresholds match display messages
+□ Milestone calculations match achievement definitions
+□ Discord event messages match console output formats
+□ All variable references are defined
+□ Display message content matches actual game mechanics
+
+#final statement, discord is significantly buggy. we currently have the bot in somewhat functioning order. however the commands for bot interaction arent working clearly or as intended. the only thing regarding the discord bot modifications should include just the event display messages. but other functionality needs to be personally addressed with me in future modifications. in addition, i want to begin adding to a git repository as if code does get mangled. i want to be able to adjust back to previous versions cleanly. and lastly, ALL ACHIEVMENTS SHOULD BE PRESISTED INTO ALL EVOLUTIONS. IN OTHER WORDS ACHIEVMENTS SHOULD NEVER CLEAR. AS WELL AS IF CERTAIN USER TASK LIKE TOTAL LIKES, SHARES, COMMENTS, GIFTS ARE BEING CLEARED AFTER EVOLUTION, THEN A USERS ACHIEVMENTS GET SPLICED/CHEATED. SO WE NEED TO HAVE "TOTAL EVOLUTION LIKES" AND "TOTAL TOTAL LIKES" TO DISTINGUISH BETWEEN DIFFERENT USER EVENTS DURING A EVOLUTION, AND DURING THEIR ENTIRE PLAY DURATION. 
+
+================================================================================
+END OF ANALYSIS - PLEASE REVIEW AND CORRECT AS NEEDED
+================================================================================

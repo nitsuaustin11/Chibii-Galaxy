@@ -1,0 +1,111 @@
+"""
+users can make comments in the chat to apply basic upgrades. 
+there are multiple store objects which users can apply for to gain upgrades. 
+the two most basic upgrades are 
+Sprite multiplier. the sprite multiplier starts at 1 for everyone. 
+the first upgrade brings the user to 1.5 
+the second upgrade brings the user to 2
+every upgrade decreases the multiplier value by .1 for every upgrade after the third. 
+so 3rd would be 2.4, 2.7, 3.0, 3.2, 3.4, 3.6 etc.. 
+it stops at .2 for a total of .2 multiplier for each upgrade after the 5th upgrade.
+after 100th upgrade to the Likesmultiplier does only .1 (add total upgrades to Likesmultiplier in user object if necacarry)
+the same goes for the idle multiplier. (add total upgrades to Idlemultiplier in user object if necacarry)
+idle multiplier starts at 
+1x and the first two multipliers provide +1x 
+by the third upgrade they are at 3x then it halves to +.5. for the next 4 upgrades. 
+meaning 
+5x after 7 upgrades. and for each upgrade after decreases by .1 untill upgrades only provide .2 for each upgrade on the idle multiplier. after 100 upgrades on idle multiplier users get only .1 for each upgrade. 
+a users share multiplier starts at 10 seconds. it tracks the users total likes for the next 10 seconds. (add share multiplier start method to user object).
+after the 10 seconds it will multiply the users total sprites collected by 2, 
+user can upgrade their share multiplier by using the command #useshare, this upgrade will increase both the users time of their share multiplier by the respective amounts. 
+use share will upgrade to 15 seconds, and to 3 on the first upgrade. then 20 seconds and 3.5 by the second upgrade, by the 3rd upgrade. user will acheive 1 second for each upgrade after to the share multiplier and .1 added to the users share multiplier.
+users can cash out all their sprites and star a "Evolution/Rebirth" if the following conditions are met, they must be following, must join the discord. must have 10 shares, 10 comments, 1million sprites collected, 
+Rebirth can only be done in the "discord server" a user can either chose, baseMultiplier, baseIdle, or StartUpgrades. 
+for every 1million sprites a user can get +1 to either their base multiplier, +1 to their base Idle, or +1 upgrade stones at the start of their rebirth.
+they can acheive their rebirth multipliers by up to the hundred thousands, so 1.5million sprites will provide 1.5 to their base bonus. 1.434million will only provide 1.4 to their basebonus
+
+
+users can spend on their base sprite multiplier by using the chat. chat codes are as follows.
+use upgrade on base sprite multiplier = "#UseMulti 10" this would check for the total upgradestones available for that user, and then use 10 upgrade stones on the users Likemultiplier.
+use upgrade on idle multiplyer = "#UseIdle 10" this should do the same check and process as usemulti. both checks should not be case sensitive. 
+use upgrades on share multiplier = "#useshare 10" follow the same methods as above. 
+gifts provided from users are called diamonds both in the game and in stream. 1 diamond is equal to + 100*(Likemultiplier)*(number of diamonds sent)
+gifts also provide 1upgrade stone for every diamond. 
+
+users can view their profile by typing #profile in the chat. 
+
+"#profile" and it will provide a chat response to the user saying 
+"@username total sprites: 1000,
+upgrade stones 13,
+multiplyer: 2.4,
+idle multiplyer: 4.3, 
+ranking: 234/1234 players.
+... and other profile objects 
+"
+"""
+***NEW GAME RULES UPDATED***
+every 100 likes provide users with + 1 upgrade stones up to 100 upgrades. then increase to 1000 likes for 1 upgrade stone for upto 100 total upgrades. should have recent events display "user etc ..." 
+every 10 comments provide users with + 1 upgrade stones up to 100 upgrades. then increase to 25 comments respectivley. -needs to be valid comments 6 characters or more. and only 10 of the same comment actually applies. commenting "hellloo" 20 times only provides 10 valid comments. but all valid upgrade comments provide +1 comment. so if a user uses 100 comments saying "#usemulti 1" it will still incriment their total comments by 100. should have recent events display "user etc ..." 
+every 5 shares provide users with +1 upgrade. can only be used once per minute. has a cool down. spamming the share button will only provide one upgrade stone until minute cools down. should have recent events display "user etc ..." 
+every 5 minutes of watch time and engagement a user is provided +1 upgrade stone. this is increased by 2 if the user is following. should display in the recent events pane "user watched 10 minutes, +1UPg, +1Upg for follow + 2 total"
+also everytime a user reaches an acheivement that acheivemtn should display. and all acheivments should provide +1 upgrade stone. 
+    "user ACHEIVMENT: FIRST 100 LIKES SENT |+1 upgrade stone" or "user ACHEIVMENT: FIRST 1000 SPRITES COLLECTED | +1 upgrade stone"
+
+
+    """when the like event occurs several things should happen, we need to check for first event. if it is a users first event, then we need to make a user profile
+    we only make a profile when a user does any of the following events. (like, comment, share, follow, gift)
+    if we make a user profile, it should start by populating all the expected feilds. for a user object. likes should be checked with the time so when a like
+    is sent to the stream the user should have a likes.time method or some way for us to measure how many likes were sent within the last minute. 
+    then if a user likes the stream atleast 100 times within one minute, their profile should go into a 2x like multiplier state where their sprite multiplier is doubled. meaning the likemultiplier is doubled untill their likes per minute drop under 100 likes. 
+    (keep in mind the "Like multiplier" is just how much each like is worth in sprites. but it doesnt double the amount of likes that a user sends. total likes sent is always only what comes in from the event handler.
+    anyway, when a like event happens, a user profile is created, and saved to a json file (for now) further database writes will be handled in the future.
+    in addition, whenever an event happens it has to check for the respective acheivements, and update it as likes come in. also total sprites is updated with only the amount of sprites collected in this single event. 
+    so the most likes a user can send in one like event should be 15, and its multiplied by their like multiplier and then added to their total sprites. also we need to get a time object which will collect a new number of sprites from the previous event that was sent. 
+    each profile should have a PreviousEventTime which a user will have say x amount of seconds passed. and it will multiply the users idlemultiplier by the amount of seconds passed since the last user event. 
+    if the user has less than 1 second passed since the last user event we just will round up and give them 1*idlemultiplier) all this has to happen within the "Like event handler because stream events are happening dynamically" if we handle all events and database writes outside of a like event then we wont be able to capture precise data
+    we also need a total likes sent by all users added to a special game object. this specific object will capture all likes sent by all users. so it will be a global object which will have the same structure as the 
+    like combo function that users have. where it stores a list of likes sent and their time sent [[10,time], [12,time]... etc]] and then checks how many likes are being sent within the last minute.
+    and then if that object has 0-100 likes sent, it will be in stage 1 sprite collection. 100-1000, is stage 2 sprite collection, 1000-10000, likes is stage three etc. anyway we can get into that more. but it essentially will provide meaningfull UI data later on when we start developing the UI.
+
+    """
+
+        unique_id = event.user.unique_id # this provides a users unique id. 
+    pic = event.user.avatar_thumb.m_urls[0] #this provides the link for the users profile pic.
+    nickname = event.user.nickname # this provides the user display name
+    likes = event.count # this provides the number of likes provided per unit (range from 1-15) 
+    follows = event.user.follow_info.follow_status == 1 #this is how to check if a user is already following a stream (if this is true, it should make both the user follow status true and the has followed statement true), otherwise its false and should be updated accordingly when a "follow event occurs"
+    total = event.total #not really important. but there are other data objects that could be usefull. 
+    #needs event time. (update the users last event time. but also checks how long since the last event time and increases their sprite collection by time in seconds passed * idle multiplier)
+    #needs likes sent in last minute (checks if total is greater than 100, and then provides the user the combo state where all sprite collection is multiplied by 2)
+    #this should hold a list of each like event as [[10,time],[14,time],[12,time]...] and as the list populates the oldest item that is greater than 1minute old should be removed. 
+    #then the list items total should be evaluated and then the user should have their combo state updated. 
+    #make sure user profile class and all data structures comply with the new event context.
+
+        #this should create a new profile if its a users first event, otherwise their profile should already be in the db. 
+    #update their profiles idlemultiplier by +1 if acording the apropriate context. meaning it should check if they have "has followed element" and if "True"
+    #then it skips adding the users idle multiplier. or if they following for the first time meaning following was False, and has followed is also False, then their 
+    #profile should update both following and has followed to true. 
+    #each event should have a display in recent events pane
+    #on follow event should display "Username Followed, idle multiplier +1 -> 2.4 -3.4
+    # CHECK FOR ACHEIVEMENTS.  ALL ACHEIVMENTS ARE WORTH +1 UPGRADE STONE"
+
+        """comments should have various checks in place, they should add to the users comments list, it should check if it is game interaction comment
+    if it is a game interaction comment it should have "#" in it. comments can only count toward the total comments if they are over 6 character long.
+    users can upgrade their profile. recent events pane should only display if a user uses upgrades. 
+    recent events should show -> "Username used 10 Upgrade stones, like multiplier +1.4x -> 4.9x -> 6.3" or something. 
+    so check for respective user comments for game responses. and then do the respective upgrades to the users profile etc...
+    and then check for valid comment and incriment their user comments value. and then that should check if it reached an acheivement or not. by the way.. ALL ACHEIVMENTS ARE WORTH +1 UPGRADE STONE. 
+    """
+
+        """on a share event incriment user profile total shares, change userstate to in share bonus multiplier, check event. time. add the share event multipliers to the sprite collection respectivley.
+    make sure this only last for that user for the duration of the time according to their share bonus time duration. 
+    user profile should have "temporary sprite multiplier" where the share multiplier is added to it only temporarily, and then users like multiplier is adding this temporary sprite multiplier only for the duration of the temp sprite multiplier.
+    this temp multiplier should also be incorporated when a user enters the "combo bonus mode" where if they have over 100 likes within the last minute their sprites are multiplied by 2.
+    also lets add the combo multiplier as a users data object. meaning they can also upgrade it and do the respective upgrades.
+    event text should display "UserName Shared, +10x multiplier for 30 seconds"
+
+        """on a gift event, users should have their total sprites increased by 100*Likemultiplier*total diamonds. 
+    gift events should display "user sent 20 diamonds: +1234 sprites, +20 upgrade stones."
+    also everytime a user reaches an acheivement that acheivemtn should display. 
+    "user ACHEIVMENT: FIRST 100 LIKES SENT." or "user ACHEIVMENT: FIRST 1000 SPRITES COLLECTED"
+    

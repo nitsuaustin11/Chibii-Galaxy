@@ -1,0 +1,177 @@
+# TikTok Stream Game & Discord Bot Application Context
+
+## Project Overview
+A comprehensive TikTok live streaming gamification system with Discord integration, allowing viewers to earn sprites, upgrade multipliers, evolve their stats, and view their progress from Discord.
+
+## Core System Components
+
+### 1. TikTok Stream Game (main.py)
+**Purpose**: Real-time gamification system for TikTok live streams
+**Location**: C:\Users\nitsu\OneDrive\Desktop\Coding\python\Stream\main.py
+**Key Features**:
+- Real-time event handling (likes, comments, follows, shares)
+- Sprite earning system with multiplier stacking
+- Evolution/rebirth system with persistent tracking
+- Achievement system 
+- Power stone collection and tier system
+- Time-based milestone rewards (consecutive minutes)
+- Combo mode activation and progression
+
+### 2. Discord Bot Integration (bot.py)
+**Purpose**: Allow users to view their game stats from Discord
+**Location**: C:\Users\nitsu\OneDrive\Desktop\Coding\python\Stream\DiscordBot\bot.py
+**Available Commands**:
+- !profile [username] - View user stats and profile
+- !store [username] - View upgrades and store info
+- !leaderboard [category] [limit] - Rankings
+- !rank [username] - User rankings across categories
+- !search <query> - Search for users
+- !serverstats - Global server statistics
+- !help - Command list
+
+## File Structure
+```
+Stream/
+├── main.py                    # Main TikTok bot
+├── user_profile.py            # User data models and multiplier logic
+├── store.py                   # Upgrade system and evolution mechanics
+├── json_db.py                 # Database operations
+├── jariototv_data.json        # Game database (users, stats, achievements)
+└── DiscordBot/
+    ├── bot.py                 # Discord bot main file
+    ├── config.py              # Configuration and colors
+    ├── .env                   # Environment variables
+    ├── requirements.txt       # Dependencies
+    └── utils/
+        ├── game_interface.py  # Database integration layer
+        └── embeds.py          # Discord embed formatting
+```
+
+## Core Game Mechanics
+
+### Multiplier System
+**Formula**: `total_multiplier = base_multiplier * combo_state * share_state * like_multiplier`
+- **Base Multiplier**: 1.0 + evolution_stones (permanent upgrade from evolution)
+- **Like Multiplier**: Purchasable upgrade (starts at 1.0)
+- **Idle Multiplier**: Generates sprites over time
+- **Share Multiplier**: Temporary boost (starts at 2.0x for 10s)
+- **Combo State**: Active during combo mode (various tiers)
+
+### Evolution System
+**Requirements**: 1,000,000+ sprites
+**Options**: like, idle, share, combo, stones evolution
+**Effects**: 
+- Resets sprites to 0 but preserves following status
+- Awards evolution stones based on sprite count
+- Increases base multipliers permanently
+- Unlocks higher tier achievements
+
+### Achievement System
+**Total**: 173 achievements across categories
+- Sprite milestones (100, 500, 1K, 5K... up to 2M)
+- Like milestones (10, 25, 50... up to 25K)
+- Comment milestones (every 5 comments)
+- Share milestones (1, 5, 10, 25, 50, 100)
+- Evolution achievements (1st, 5th, 10th evolution)
+- Power stone achievements
+- Diamond milestones
+
+### Power Stone System
+**Tiers**: Generic → Common → Rare → Epic → Legendary
+**Sources**: Achievements, milestones, special events
+**Conversion**: 100:1 ratio between tiers
+
+## Database Schema (jariototv_data.json)
+```json
+{
+  "user_unique_id": {
+    "username": "string",
+    "total_likes_sent": 0,
+    "total_comments": 0,
+    "total_shares": 0,
+    "following": false,
+    "diamonds_received": 0,
+    "game_stats": {
+      "sprites_total": 0,
+      "upgrade_stones": 0,
+      "like_multiplier": 1.0,
+      "idle_multiplier": 1.0,
+      "share_multiplier": 1.0,
+      "base_like_multiplier": 1.0,
+      "base_idle_multiplier": 1.0,
+      "evolution_stones_collected": 0,
+      "evolution_number": 0
+    },
+    "power_stones": {
+      "generic": 0,
+      "common": 0,
+      "rare": 0,
+      "epic": 0,
+      "legendary": 0
+    },
+    "achievements": {
+      "unlocked": [],
+      "total_possible": 173
+    }
+  }
+}
+```
+
+## Key Technical Details
+
+### Time-Based Rewards
+- Consecutive minute tracking with grace periods
+- Anti-exploitation measures (5-minute minimum, 1-hour max consecutive)
+- +1 upgrade stone per consecutive minute
+
+### Sprites Per Second Tracking
+- Automatic cleanup after 60 seconds
+- Memory management for performance
+- Real-time rate calculations
+
+### Error Handling & Fixes Applied
+1. **Multiplier Formula**: Fixed to ensure bonuses multiply rather than zero out
+2. **Share Multiplier**: Corrected to start at 2.0x instead of 1.0x
+3. **Achievement Persistence**: Evolution now preserves achievement progress
+4. **Variable References**: Updated from old naming (share_bonus → share_state)
+5. **Display Messages**: Combined combo messages, show specific milestones
+
+## Configuration Requirements
+
+### TikTok Bot (.env in Stream/)
+- TikTok session ID and username for stream connection
+
+### Discord Bot (.env in Stream/DiscordBot/)
+- DISCORD_TOKEN: Bot token from Discord Developer Portal
+- GUILD_ID: Discord server ID where bot operates
+- STREAM_DATA_PATH: Path to game database (../)
+- STREAMER_USERNAME: TikTok username (jariototv)
+
+## Recent Major Changes
+1. **Multiplier System Overhaul**: Unified base multipliers with evolution bonuses
+2. **Achievement Expansion**: Added 28 new achievements (145→173 total)
+3. **Discord Integration**: Complete bot system for external access
+4. **Evolution Tracking**: Persistent data across evolution cycles
+5. **Display Improvements**: Better milestone and achievement messaging
+
+## Known Working State
+- TikTok stream integration functional
+- All multiplier calculations corrected
+- Achievement system expanded and working
+- Discord bot created and configured
+- Database integration layers established
+- Error handling implemented for edge cases
+
+## Next Steps for Future Development
+1. Test Discord bot with actual Discord server
+2. Add more Discord commands if needed
+3. Implement additional game features as requested
+4. Monitor performance and optimize as needed
+5. Add admin commands for Discord bot management
+
+## Important Notes
+- Keep following status during evolution (user preference)
+- Grace period system prevents milestone exploitation
+- Achievement stones awarded immediately before evolution reset
+- Combo and share multipliers default to 1x when inactive
+- Memory cleanup implemented for performance optimization

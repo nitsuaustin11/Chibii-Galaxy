@@ -1,0 +1,691 @@
+# CHIBII GALAXY - COMPLETE SYSTEM DOCUMENTATION
+# Last Updated: 2025-01-13
+# Version: 1.2.0
+
+================================================================================
+                              PROJECT OVERVIEW
+================================================================================
+
+## GAME CONCEPT
+Chibii Galaxy is a TikTok live streaming gamification system where viewers earn sprites 
+through real-time engagement (likes, comments, shares, follows, gifts). Features 
+evolution mechanics, achievement systems, power stone collection, and Discord integration.
+
+## CORE ARCHITECTURE
+- **Main Game**: Python-based TikTok stream integration with real-time event processing
+- **Database**: JSON-based user profile persistence system
+- **Discord Bot**: External stat viewing and leaderboard system
+- **UI Components**: PyQt5-based graphical interface system (NEW)
+
+## STREAMER CONFIGURATION
+- Current Streamer: Configured via config.env (STREAMER_USERNAME)
+- Database Files: {STREAMER_USERNAME}_data.json format
+- Global Stats: {STREAMER_USERNAME}_global_stats.json
+
+================================================================================
+                              GAME MECHANICS SYSTEM
+================================================================================
+
+## CORE CURRENCY SYSTEM
+1. **Sprites**: Primary game currency earned through all interactions
+2. **Upgrade Stones**: Secondary currency from milestones/achievements
+3. **Evolution Stones**: Special currency from evolution (1 per 1M sprites)
+4. **Power Stones**: 5-tier collection system (Generic→Common→Rare→Epic→Legendary)
+
+## MULTIPLIER CALCULATION SYSTEM
+**Core Formula**: total_multiplier = base_multiplier * combo_state * share_state * like_multiplier
+
+### Base Multipliers (Persistent across evolutions)
+- baseLikeMultiplier: Starts 1.0, upgraded with evolution stones
+- baseIdleMultiplier: Starts 1.0, upgraded with evolution stones  
+- baseShareMultiplier: Starts 1.0, upgraded with evolution stones
+- baseComboMultiplier: Starts 1.0, upgraded with evolution stones (+0.5 per stone)
+
+### Current Multipliers (Reset on evolution)
+- LikeMultiplier: Current evolution upgrades (resets to 1.0)
+- IdleMultiplier: Current evolution upgrades (starts 0.0, needs first upgrade)
+- ShareMultiplier: Temporary share bonus system
+
+### Combo System (4 Tiers)
+- Tier 0 (0-99 likes/min): 1.0x (no bonus)
+- Tier 1 (100-199 likes/min): 2.0x + evolution bonus
+- Tier 2 (200-299 likes/min): 2.5x + evolution bonus
+- Tier 3 (300+ likes/min): 3.0x + evolution bonus
+- Evolution Bonus: (baseComboMultiplier - 1.0) * 0.5
+
+### Share System
+- Inactive: 1.0x multiplier
+- Active: 2.0x * baseShareMultiplier
+- Duration: 10s base, upgradeable with evolution stones
+- Activation: Triggered by share events
+
+## SPRITE CALCULATION FORMULAS
+
+### Like Events: 
+sprites = likes_count * total_multiplier
+- likes_count: 1-15 per TikTok event
+- Uses full multiplier system
+
+### Comment Events:
+sprites = 10 * base_multiplier * like_multiplier
+- Fixed 10 base sprites per comment
+- No combo or share bonuses
+
+### Idle Generation:
+sprites = seconds_elapsed * base_multiplier * idle_multiplier * follow_multiplier
+- follow_multiplier: 2.0x if following, 1.0x if not
+- seconds_elapsed: Time since last interaction (min 1 second)
+
+### Gift/Diamond Events:
+sprites = 100 * like_multiplier * diamond_count
+- 100 sprites per diamond + 1 upgrade stone per diamond
+
+## POWER STONE SYSTEM
+### Generation: 100 sprites = 1 generic power stone
+### Auto-Conversion (100:1 ratios):
+- 100 Generic → 1 Common
+- 100 Common → 1 Rare
+- 100 Rare → 1 Epic  
+- 100 Epic → 1 Legendary
+
+### Power Score Calculation:
+score = Generic*1 + Common*100 + Rare*10000 + Epic*1000000 + Legendary*100000000
+
+## EVOLUTION/REBIRTH SYSTEM
+### Requirements: 1,000,000+ sprites
+### Evolution Stones: sprites_total / 1,000,000 (rounded to 1 decimal)
+### Evolution Choices & Effects:
+- **Like Choice**: baseLikeMultiplier += evolution_stones
+- **Idle Choice**: baseIdleMultiplier += evolution_stones  
+- **Share Choice**: baseShareMultiplier *= (1.25 ^ evolution_stones)
+- **Combo Choice**: baseComboMultiplier += evolution_stones * 0.5
+- **Stones Choice**: baseUpgradeStonesStart += evolution_stones * 100
+
+### What Resets:
+- Sprites_Total → 0
+- All current multipliers → 1.0 (IdleMultiplier → 0.0)
+- All upgrade purchases → 0
+
+### What Persists:
+- Achievement progress (CRITICAL: Never reset)
+- Power stones collection
+- Following status
+- Base multipliers (enhanced by evolution stones)
+- Lifetime statistics
+
+## MILESTONE SYSTEMS
+
+### Like Milestones:
+- Linear progression: 100 → 200 → 300 → 400 likes per stone
+- Message: "[LIKE MILESTONE] {user}: sent {required} likes, +1 upgrade stone. {total} Available."
+
+### Comment Milestones:
+- First 100 stones: Every 3 comments = 1 stone
+- Next 100 stones: Every 6 comments = 1 stone  
+- Message: "[COMMENT MILESTONE] {user}: sent {required} comments, +1 upgrade stone. {total} Available."
+
+### Share Milestones:
+- Every 3 shares = 1 upgrade stone
+- 1-minute cooldown between awards
+
+### Time Milestones:
+- +1 upgrade stone per consecutive minute of activity
+- Grace period: 1.5 minutes max between interactions
+- Reset if > 1.5 minutes inactive
+
+## ACHIEVEMENT SYSTEM
+### Total: 173 achievements across categories
+### Categories:
+- Sprite milestones: 100, 250, 500, 750, 1K → 2M (24 total)
+- Like milestones: 50, 100, 250, 500, 1K, 2.5K, 5K, 7.5K, 10K, 12.5K, 15K, 25K, 50K, 100K
+- Comment milestones: 1, 10, 25, 50, 100, 250, 500, 1K, 1.25K, 1.5K, 2.5K, 5K, 10K
+- Power stone achievements: First/10/25/50/75 of each tier
+- Evolution achievements: 1st, 2nd, 5th, 7th, 10th evolution
+- High-value evolution: 2M-100M sprites at evolution time
+- Combo achievements: Stage 1/2/3, 1-minute duration
+- Following achievement
+
+### CRITICAL: Achievements are PERSISTENT across ALL evolutions
+
+================================================================================
+                              FILE STRUCTURE
+================================================================================
+
+## MAIN GAME FILES
+Stream/
+├── main.py                    # TikTok event handling & real-time game logic
+├── user_profile.py            # User data models, multiplier calculations, milestone tracking
+├── store.py                   # Upgrade system, evolution mechanics, pricing formulas
+├── json_db.py                 # Database operations and data persistence
+├── async_db_queue.py          # Asynchronous database queue system
+├── discord_events.py          # Discord webhook event system
+├── config.py                  # Configuration loader
+├── config.env                 # Environment configuration file
+├── APPLICATION_CONTEXT.txt    # Project overview documentation
+├── SYSTEM_ANALYSIS_REVIEW.txt # Detailed system analysis
+└── CHIBII_GALAXY_DOCUMENTATION.txt # This file
+
+## DISCORD BOT INTEGRATION
+DiscordBot/
+├── bot.py                     # Main Discord bot file
+├── config.py                  # Discord bot configuration
+├── .env                       # Discord bot environment variables
+├── requirements.txt           # Discord bot dependencies
+└── utils/
+    ├── game_interface.py      # Database integration layer
+    ├── embeds.py              # Discord embed formatting
+    └── discord_profile_manager.py # Profile linking system
+
+## UI COMPONENTS SYSTEM (NEW)
+UiComponents/
+├── __init__.py                # Package initialization
+├── README.md                  # UI system documentation
+├── requirements.txt           # PyQt5 dependencies
+├── base/
+│   ├── __init__.py
+│   └── base_component.py      # Core component classes (BaseComponent, BaseWindow, ComponentManager)
+├── widgets/
+│   ├── __init__.py
+│   ├── power_bar.py           # Tiered power bar component
+│   └── sprite_gain_notification.py # Animated notification system
+├── displays/
+│   ├── __init__.py
+│   ├── global_sprites_display.py # Original sprites display
+│   ├── enhanced_global_sprites_display.py # Enhanced version with all features
+│   └── stream_data_interface.py # Live data integration
+├── assets/
+│   └── styles.qss             # Complete styling system
+└── examples/
+    ├── basic_component_test.py # Basic UI test
+    ├── sprites_display_test.py # Original sprites test
+    └── enhanced_sprites_test.py # Enhanced features test
+
+## LAUNCHER SCRIPTS
+├── start_sprites_ui.py        # Test mode launcher
+└── start_live_ui.py           # Live stream mode launcher
+
+## DATABASE FILES (Generated)
+├── {streamer}_data.json       # Main user profile database
+├── {streamer}_global_stats.json # Global statistics
+└── discord_profiles.json     # Discord profile linking data
+
+================================================================================
+                              UI COMPONENT SYSTEM
+================================================================================
+
+## FRAMEWORK: PyQt5
+### Chosen for:
+- Excellent image handling and display
+- Real-time dynamic updates with QTimer
+- Professional styling with QSS
+- Cross-platform compatibility
+- Rich widget library
+
+## CORE COMPONENTS
+
+### BaseComponent Class
+- Auto-updating with configurable intervals
+- Data change tracking (previous vs current)
+- Signal system for component communication
+- Built-in styling and error handling
+- Methods: start_updates(), stop_updates(), update_data(), update_display()
+
+### BaseWindow Class
+- Main application window template
+- Component management system
+- Consistent styling and layout
+- Methods: add_component(), get_component(), start_all_components()
+
+### ComponentManager Class
+- Centralized component lifecycle management
+- Data source registration and broadcasting
+- Methods: register_component(), register_data_source(), update_component_data()
+
+## ENHANCED GLOBAL SPRITES DISPLAY
+
+### Features Implemented:
+1. **Incremental Sprite Counting**
+   - Adaptive speed based on difference
+   - ≥10K difference: 1ms updates (50 sprites/tick)
+   - ≥1K difference: 10ms updates (10 sprites/tick)
+   - ≥100 difference: 100ms updates (5 sprites/tick)
+   - <100 difference: 200ms updates (1 sprite/tick)
+
+2. **Incremental SPS Counting**
+   - Fixed 100ms intervals for smooth transitions
+   - 10% of difference per update
+   - Separate timer system from sprite counter
+
+3. **Tiered Power Bar**
+   - Generic (1-10 SPS): Grey #888888
+   - Common (10-100 SPS): Green #35ff6b
+   - Rare (100-1K SPS): Blue #4a9eff
+   - Epic (1K-10K SPS): Purple #9a35ff
+   - Legendary (10K-100K SPS): Yellow #ffaa35
+   - Updates based on DISPLAYED SPS (not actual)
+
+4. **Animated Sprite Gain Notifications**
+   - "+XXX" notifications appear next to total sprites
+   - Fade in: 0→100% opacity in 250ms
+   - Display duration: 2.5 seconds total
+   - Fade out: 100→0% opacity over 2.25 seconds
+   - Queue management for multiple notifications
+
+### Class Structure:
+```
+EnhancedGlobalSpritesDisplay(BaseComponent)
+├── SpritesPerSecondTracker (60-second rolling window)
+├── TieredPowerBar (5-tier progress bar)
+└── SpriteGainNotificationManager (animated notifications)
+```
+
+### Key Methods:
+- add_sprite_event(amount): Add sprite event with notification
+- set_total_sprites(total): Set total sprites count
+- get_display_stats(): Get comprehensive component statistics
+
+## STYLING SYSTEM
+### Complete QSS stylesheet at: UiComponents/assets/styles.qss
+### Includes:
+- Game-themed dark color scheme
+- Power stone tier colors
+- Combo mode animations
+- Status indicators
+- Professional button styling
+- Component-specific styles
+
+================================================================================
+                              EVENT HANDLING SYSTEM
+================================================================================
+
+## TIKTOK EVENT PROCESSING
+### Main Handler Class: TikTokGameHandler (main.py:37)
+### Event Types:
+- ConnectEvent: Stream connection
+- LikeEvent: User likes (1-15 per event)
+- CommentEvent: User comments
+- FollowEvent: User follows
+- ShareEvent: User shares stream
+- GiftEvent: User sends gifts/diamonds
+
+### Event Flow:
+1. TikTok event received
+2. User profile retrieved/created (get_or_create_user)
+3. Event processing (sprites calculation, milestones, achievements)
+4. Database update (async queue system)
+5. Console display message
+6. Discord webhook event (if configured)
+
+## USER PROFILE OBJECT STRUCTURE
+
+### UserProfile Class (user_profile.py:482)
+```
+UserProfile {
+    # Basic Info
+    UserName, UniqueID, Profile
+    
+    # Current Evolution Stats (reset on evolution)
+    Likes, Comments, Shares, TotalComments
+    
+    # Lifetime Stats (persistent across evolutions)
+    LifetimeLikes, LifetimeComments, LifetimeShares, LifetimeTotalComments, LifetimeGifts
+    
+    # Following System
+    Following (boolean), HasFollowed (boolean), FollowingBonus
+    
+    # Timestamps
+    BirthTime, JoinedTime
+    
+    # Composition Objects
+    game_stats (GameStats), power_stones (PowerStones), achievements (Achievements)
+}
+```
+
+### GameStats Class (user_profile.py:335)
+```
+GameStats {
+    # Core Currency
+    diamonds, Sprites_Total, UpgradeStones
+    
+    # Current Multipliers (reset on evolution)
+    LikeMultiplier, IdleMultiplier, ShareMultiplier
+    
+    # Base Multipliers (persistent)
+    baseLikeMultiplier, baseIdleMultiplier, baseShareMultiplier, baseComboMultiplier
+    
+    # Evolution Tracking
+    evolution_stones_collected, evolution_number, current_evolution_stones
+    
+    # Activity Tracking
+    Combo_mode, combo_tier_reached, combo_start_time
+    
+    # Milestone Progress
+    likes_stones_earned, comments_stones_earned, shares_milestone_progress
+    consecutive_minutes_watched, last_minute_milestone
+    
+    # Share System
+    share_active, share_start_time, share_duration, share_multiplier_bonus
+}
+```
+
+### PowerStones Class (user_profile.py:8)
+```
+PowerStones {
+    Generic, Common, Rare, Epic, Legendary
+    Methods: add_stone(), get_total(), calculate_power_score(), check_conversions()
+}
+```
+
+### Achievements Class (user_profile.py:144)
+```
+Achievements {
+    # 173 individual boolean achievement flags
+    # Categories: Sprites, Likes, Comments, Shares, Evolution, PowerStones, Combo
+    Methods: get_unlocked_count(), check_achievement_unlocked()
+}
+```
+
+## DISCORD INTEGRATION SYSTEM
+
+### Discord Bot Commands:
+- !profile [username]: View user stats and profile
+- !store [username]: View upgrades and store info
+- !leaderboard [category] [limit]: Rankings
+- !rank [username]: User rankings across categories
+- !search <query>: Search for users
+- !serverstats: Global server statistics
+- !help: Command list
+
+### Discord Event Webhooks (discord_events.py):
+- tiktok_events: General stream events
+- achievements: Achievement unlocks
+- multipliers: Multiplier changes
+- milestones: Milestone completions
+- upgrade-events: Evolution/upgrade events
+
+### Webhook URLs: Configured in discord_events.py:6-11
+
+================================================================================
+                              DISPLAY MESSAGE FORMATS
+================================================================================
+
+## CONSOLE DISPLAY MESSAGES
+
+### Achievement Format:
+"[ACHIEVEMENT] {username}: {achievement_name} | +1 upgrade stone | {total_stones} Available | ({unlocked}/{total}) achievements"
+
+### Milestone Formats:
+- Like: "[LIKE MILESTONE] {username}: sent {required_likes} likes, +1 upgrade stone. {total_stones} Available."
+- Comment: "[COMMENT MILESTONE] {username}: sent {required_comments} comments, +1 upgrade stone. {total_stones} Available."
+- Share: "[SHARE MILESTONE] {username}: sent {required_shares} shares, +1 upgrade stone. {total_stones} Available."
+- Time: "[TIME MILESTONE] {username}: Watched stream {minutes} minute(s). +1 upgrade stone. {total_stones} total."
+
+### Combo Mode Messages:
+- Activation: "[COMBO MODE] {username}: COMBO MODE ACTIVATED! ({likes_per_min} likes/min) | Total multiplier: {multiplier:.1f}x"
+- Tier Change: "[COMBO MODE] {username}: UPGRADED TO {tier_name} TIER! ({likes_per_min} likes/min) | Total multiplier: {multiplier:.1f}x"
+- Deactivation: "[COMBO MODE] {username}: COMBO MODE ENDED ({likes_per_min} likes/min) | Total multiplier: {multiplier:.1f}x"
+
+### Share Messages:
+"[SHARE] {username}: Share activated! +{multiplier_value:.1f}x bonus for {duration}s"
+
+### Power Stone Display:
+- Only display Common and above (Generic filtered to reduce spam)
+- Display every 10th stone for achieved tiers
+- First stone of new tier always displayed
+
+## DISCORD EMBED FORMATS
+
+### Achievement Events:
+```
+Title: "Achievement Unlocked!"
+Description: "{username} unlocked: {achievement_name}"
+Fields: Achievement Progress, Reward
+```
+
+### Milestone Events:
+```
+Title: "Milestone Achieved!"
+Description: "{username} reached {threshold:,} {stat_type} (+1 upgrade stone)"
+Fields: Current Total, Progress, Next Milestone
+```
+
+### Combo Events:
+```
+Title: "Like Combo!"
+Description: "{username} hit a {combo_count} likes/min combo!"
+Fields: Combo Stage, Combo Multiplier, Total Multiplier, Sprites Earned
+```
+
+================================================================================
+                              DATABASE SCHEMA
+================================================================================
+
+## MAIN DATABASE: {streamer}_data.json
+```json
+{
+  "user_unique_id": {
+    "username": "string",
+    "total_likes_sent": 0,
+    "total_comments": 0,
+    "total_shares": 0,
+    "following": false,
+    "diamonds_received": 0,
+    "game_stats": {
+      "sprites_total": 0,
+      "upgrade_stones": 0,
+      "like_multiplier": 1.0,
+      "idle_multiplier": 0.0,
+      "share_multiplier": 1.0,
+      "base_like_multiplier": 1.0,
+      "base_idle_multiplier": 1.0,
+      "base_share_multiplier": 1.0,
+      "base_combo_multiplier": 1.0,
+      "evolution_stones_collected": 0,
+      "evolution_number": 0
+    },
+    "power_stones": {
+      "generic": 0,
+      "common": 0,
+      "rare": 0,
+      "epic": 0,
+      "legendary": 0
+    },
+    "achievements": {
+      "unlocked": [],
+      "total_possible": 173
+    }
+  }
+}
+```
+
+## GLOBAL STATS: {streamer}_global_stats.json
+```json
+{
+  "total_sprites_all_time": 0,
+  "total_users": 0,
+  "total_likes": 0,
+  "total_comments": 0,
+  "total_shares": 0,
+  "sprites_per_minute": [],
+  "likes_per_minute": []
+}
+```
+
+================================================================================
+                              CONFIGURATION SYSTEM
+================================================================================
+
+## config.env File:
+```
+STREAMER_USERNAME=your_tiktok_username
+# Add other configuration variables as needed
+```
+
+## config.py Loader:
+- Loads environment variables from config.env
+- Provides centralized configuration access
+- Used by: main.py, discord bot, UI launchers
+
+## Discord Bot Configuration:
+### DiscordBot/.env:
+```
+DISCORD_TOKEN=your_bot_token
+GUILD_ID=your_server_id
+STREAM_DATA_PATH=../
+STREAMER_USERNAME=your_tiktok_username
+```
+
+================================================================================
+                              LAUNCH PROCEDURES
+================================================================================
+
+## STARTING THE UI SYSTEM
+
+### Prerequisites:
+```bash
+pip install -r UiComponents/requirements.txt
+```
+
+### Launch Options:
+
+1. **Test Mode** (Recommended for development):
+```bash
+python start_sprites_ui.py
+```
+Features: Simulated data, interactive controls, testing scenarios
+
+2. **Live Stream Mode**:
+```bash
+python start_live_ui.py
+```
+Features: Real TikTok stream data, live updates, actual sprite tracking
+
+3. **Enhanced Test Mode**:
+```bash
+python UiComponents/examples/enhanced_sprites_test.py
+```
+Features: All new features testing, tier progression, notification testing
+
+### UI Features Available:
+- Real-time sprite counting with adaptive speed
+- Sprites per second calculation and display
+- Tiered power bar with color progression
+- Animated sprite gain notifications
+- Professional game-themed styling
+
+## STARTING THE MAIN GAME
+```bash
+python main.py
+```
+Requirements: TikTok session configuration, config.env setup
+
+## STARTING THE DISCORD BOT
+```bash
+cd DiscordBot
+python bot.py
+```
+Requirements: Discord bot token, server configuration
+
+================================================================================
+                              KNOWN ISSUES & FIXES
+================================================================================
+
+## RESOLVED ISSUES:
+1. ✅ Multiplier formula corrected to ensure bonuses multiply rather than zero out
+2. ✅ Share multiplier fixed to start at 2.0x instead of 1.0x
+3. ✅ Achievement persistence implemented across evolutions
+4. ✅ Variable reference errors in gift events resolved
+5. ✅ Display message formats standardized
+
+## CURRENT KNOWN ISSUES:
+1. Discord bot functionality needs testing with actual Discord server
+2. Power stone display consistency needs review
+3. Some undefined variable references may still exist in edge cases
+
+## CONFIGURATION NOTES:
+- Following status preserved during evolution (user preference)
+- Grace period system prevents milestone exploitation
+- Achievement stones awarded immediately before evolution reset
+- Combo and share multipliers default to 1x when inactive
+- Memory cleanup implemented for performance optimization
+
+================================================================================
+                              FUTURE DEVELOPMENT PLANS
+================================================================================
+
+## BLOCKCHAIN INTEGRATION (Planned)
+- **Chibii Coin**: Cryptocurrency based on total sprites earned
+- **NFT System**: Card collecting game using power stones for rarity probability
+- **Smart Contracts**: NFT purchasing and trading system
+
+## AI INTEGRATION (Planned)
+- **Chibii Chat Bot**: GPT-powered response system for user comments
+- **Treasure Hunts**: AI-generated missions with special rewards
+- **Interactive Challenges**: Dynamic content generation
+
+## UI EXPANSION (In Progress)
+- Additional display components for different game aspects
+- Stream overlay integration
+- Real-time leaderboards and statistics
+- Enhanced visual effects and animations
+
+## ADDITIONAL COMPONENTS TO BUILD:
+1. **UserProfileDisplay**: Individual user stats and achievements
+2. **ComboDisplay**: Real-time combo tier visualization
+3. **PowerStoneDisplay**: Animated stone collection display
+4. **EventFeed**: Scrolling stream events display
+5. **StreamStatus**: Connection and activity indicators
+
+================================================================================
+                              VERSION HISTORY
+================================================================================
+
+## Version 1.2.0 (Current)
+- ✅ Complete UI component system implemented
+- ✅ Enhanced Global Sprites Display with all requested features
+- ✅ Tiered power bar system
+- ✅ Animated sprite gain notifications
+- ✅ Incremental SPS counting
+- ✅ Comprehensive documentation created
+
+## Version 1.1.0
+- ✅ Configuration system with config.env
+- ✅ Tiered power stone display system
+- ✅ Milestone requirements and display messages updated
+- ✅ Sprite calculation formulas corrected
+- ✅ Achievement persistence across evolutions implemented
+
+## Version 1.0.0
+- ✅ Initial TikTok stream integration
+- ✅ Basic game mechanics implementation
+- ✅ Discord bot integration
+- ✅ Database persistence system
+- ✅ Achievement system (173 achievements)
+- ✅ Evolution/rebirth mechanics
+
+================================================================================
+                              MAINTENANCE GUIDELINES
+================================================================================
+
+## WHEN MAKING CHANGES:
+1. **Update this documentation** with any system modifications
+2. **Test thoroughly** with both test UI and live integration
+3. **Maintain backward compatibility** with existing user data
+4. **Update version number** and add to version history
+5. **Document new features** in appropriate sections above
+
+## CRITICAL PRESERVATION REQUIREMENTS:
+- **NEVER reset achievements** across evolutions
+- **Maintain lifetime statistics** separate from evolution statistics
+- **Preserve power stone collections** across all system changes
+- **Keep following status** persistent across evolutions
+
+## GIT COMMIT GUIDELINES:
+- Use descriptive commit messages
+- Tag major versions
+- Include this documentation in commits when updated
+- Maintain clean commit history for easier troubleshooting
+
+================================================================================
+END OF DOCUMENTATION - CHIBII GALAXY SYSTEM v1.2.0
+================================================================================

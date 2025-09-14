@@ -1,0 +1,12 @@
+i want to make a Chibii coin, and a nft smart contract structure for the game. 
+Chibii coin is collected via sprites. users Total sprites ever represents their total chibii coins or something. (these can be used to purchase nfts within the smart contract structure). 
+users powerstones represent their probability of collecting rare chibii NFT. the nft will act as a "Card collecting game" where users can collect different and more rare chibii. 
+
+also, i will eventually need a GUI interface that systematically displays content to provide engaging user information. this will provide multiple use cases. one is stream interactions
+
+
+
+GPT IMPlimentation: 
+i want to make it so users comments can be replied to via the gpt "Chibii chat bot" the other reason is, i will be using it for special mission request that the ai will require users to do a treasure hunt. and if they succeed in the hunt they get rewarded. 
+#this needs to be fleshed out. 
+
