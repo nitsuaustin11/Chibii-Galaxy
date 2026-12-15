@@ -37,6 +37,11 @@ export const WINDOWS = [
     views: [{ id: 'counter', title: 'Community sprites', load: () => import('./panels/counter.js') }],
   },
   {
+    // Pip, the AI helper bunny that answers the chat (austin: a strip at the bottom; it never leaves its pane)
+    id: 'bunny', title: 'Pip (AI bunny)', size: [800, 260], pos: [1110, 790],
+    views: [{ id: 'bunny', title: 'Pip answers the chat', load: () => import('./panels/bunny.js') }],
+  },
+  {
     id: 'bars', title: 'Progress bars', size: [800, 300], pos: [1110, 250],
     turn: 1,
     views: [

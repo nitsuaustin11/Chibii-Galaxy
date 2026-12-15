@@ -14,6 +14,7 @@ import { GameEngine } from './engine/game.js';
 import { TikTokConnectorSource } from './sources/TikTokConnectorSource.js';
 import { ACHIEVEMENTS } from './engine/achievements.js';
 import { GAME } from './config/game.js';
+import { Bunny } from './bunny.js';
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_DIR = path.join(APP_DIR, 'web');
@@ -50,6 +51,9 @@ source.on('status', (s) => {
   if (want && (s.state === 'offline' || (s.state === 'error' && !connecting))) scheduleRetry();
 });
 source.on('event', (ev) => engine.handle(ev));
+
+// Pip, the helper bunny that answers the chat (its own pane: /w/bunny)
+const bunny = new Bunny({ engine, dataDir: path.join(APP_DIR, 'data') });
 
 // ---------- staying connected ----------
 // Press Connect once: the server remembers the LIVE you want (also across restarts and updates) and keeps
@@ -137,6 +141,9 @@ setInterval(() => {
   broadcast({ t: 'fx', items: fxQueue });
   fxQueue = [];
 }, 80);
+bunny.on('say', (say) => broadcast({ t: 'bunny', say }));
+bunny.on('status', () => broadcast({ t: 'bunnyStatus', status: bunny.publicStatus() }));
+bunny.start();
 // keep rates (likes/min, sprites/sec) decaying on screen even when nothing happens
 setInterval(() => { stateDirty = true; }, 1000); // one new rate slice per second
 
@@ -198,6 +205,16 @@ async function handleOp(ws, msg) {
     case 'save':
       await engine.flush();
       return;
+    case 'bunny':
+      // the bunny's brain and on/off; a Claude key typed here is saved on this computer only
+      await bunny.configure(msg);
+      return;
+    case 'bunnySay':
+      // control page test: Pip answers a pretend viewer right away
+      bunny.hear({ user: { id: 'sim_pip_test', nickname: 'tester', handle: 'tester', lv: 1 }, text: String(msg.text || 'hi Pip!'), ts: Date.now() });
+      bunny.answered.delete('sim_pip_test');
+      await bunny.tick();
+      return;
     default:
       throw new Error(`Unknown op ${msg.op}`);
   }
@@ -206,6 +223,7 @@ async function handleOp(ws, msg) {
 wss.on('connection', (ws) => {
   send(ws, { t: 'status', status: statusPayload() });
   send(ws, { t: 'state', state: engine.publicState() });
+  send(ws, { t: 'bunnyStatus', status: bunny.publicStatus() });
   ws.on('message', async (raw) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -230,6 +248,7 @@ server.listen(PORT, HOST, () => {
 
 const shutdown = async () => {
   console.log('\nSaving...');
+  bunny.stop();
   await source.stop().catch(() => {});
   await engine.close().catch((e) => console.error(e));
   process.exit(0);

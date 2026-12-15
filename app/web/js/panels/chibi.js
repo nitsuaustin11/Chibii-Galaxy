@@ -9,6 +9,7 @@ import { esc, short, spmMeter } from '../util.js';
 import { HOW_TO_PLAY, SPOTLIGHT } from '../windows.js';
 import { ChibiWorld } from '../three/world.js';
 import { buddyImg, centralPortrait } from '../three/portrait.js';
+import { play, soundFor, soundChip } from '../sfx.js'; // the game's sound effects play from this pane only
 
 const W = 600, H = 880;
 const replayClass = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
@@ -177,6 +178,7 @@ export function mount(root) {
 
   const panel = root.querySelector('.world-panel');
   const canvas = root.querySelector('.world');
+  soundChip(root.querySelector('.world-panel')); // until this window is clicked once, the browser keeps it silent
   let world;
   try {
     world = new ChibiWorld(canvas, { width: W, height: H });
@@ -266,9 +268,11 @@ export function mount(root) {
     bar.style.width = '0%';
     sub.innerHTML = `${icon('heart')} <b class="num">0</b> HP`;
     koShow('', 'K.O.!', `<b>${esc(name)}</b> is defeated!`);
+    play('ko');
   }
   world.onKo = (phase, left) => {
     if (phase === 'ko') { if (koPhase === null) startKoHud(shown?.name || ''); return; }
+    if (phase === 'poof') { play('poof'); return; }
     if (phase === 'arrive') {
       const n = Math.ceil(left);
       if (koPhase !== 'arrive') {
@@ -278,13 +282,14 @@ export function mount(root) {
         sub.textContent = 'A new enemy is arriving…';
         evowin.classList.add('gone');
       }
-      if (n !== koCount && n > 0) { koCount = n; koShow('arrive', String(n), 'A new enemy is arriving…'); }
+      if (n !== koCount && n > 0) { koCount = n; koShow('arrive', String(n), 'A new enemy is arriving…'); play('tick'); }
       return;
     }
     if (phase === 'appear') {
       koPhase = null; koCount = -1;
       evowin.classList.remove('gone');
       if (lastSt) showVillain(lastSt);
+      play('appear');
       koShow('appear', `${lastSt?.name || ''} appears!`, lastSt ? `Enemy <b>${lastSt.step + 1}</b> of ${lastSt.count} · attack it with your taps!` : '');
       koHide = setTimeout(() => koEl.classList.remove('show'), 2200);
     }
@@ -416,6 +421,8 @@ export function mount(root) {
   const giftGain = new Map(); // the engine sends a gift's sprites just before the gift itself
   on('fx', (f) => {
     world.fx(f);
+    const snd = soundFor(f);
+    if (snd) play(snd);
     if (f.kind === 'gain') dmg += f.amount || 0;
     if (f.kind === 'gain' && f.user) showTag(f.user, f.amount);
     if (f.kind === 'levelup' && f.user) showTag(f.user, 0, `Lv ${f.level}!`);

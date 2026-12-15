@@ -64,10 +64,26 @@ With the game running, open each pane in **its own browser window** (File → Ne
 | Viewers (top keepers ↔ keeper cards) | <http://localhost:4747/w/viewers> | tall, about 440 × 880 |
 | Total sprites | <http://localhost:4747/w/sprites> | wide, about 800 × 200 |
 | Per-minute bars | <http://localhost:4747/w/bars> | wide, about 800 × 300 |
+| Pip, the AI bunny | <http://localhost:4747/w/bunny> | wide, about 800 × 260 (bottom corner) |
 
 In TikTok LIVE Studio add a **Window Capture** for each window and place them where you like. Keep those
 windows **open and not minimized**: browsers pause animation in minimized windows, which looks frozen on stream.
 Optional: add `?bg=green` to an address for a green background you can key out.
+
+**Sound:** click once inside the **Chibi world** window and once inside the **Pip** window after opening them (the
+little "click for sound" chip disappears). Browsers keep a window silent until it's clicked. In LIVE Studio, make
+sure the browser's audio is captured. Play your music in a **separate** browser tab and set the game sounds and
+Pip's voice on the control page (**Sounds** sliders).
+
+### Pip's brain (optional)
+
+Pip works with no setup using free built-in replies. To make it smarter:
+
+- **Free:** install Ollama from ollama.com, then in Terminal run `ollama pull llama3.2`. Pip finds it by itself
+  (the control page says "Local AI: running").
+- **Claude (costs a little):** on the control page under **Pip, the helper bunny**, paste your Claude API key into
+  **Claude API key** and click **Save key**, then set **Brain** to **Claude**. Get a key at console.anthropic.com →
+  API keys. Paste it only there: never in chat with Claude, never in a screenshot. The status box shows a running cost.
 
 ### 4. Connect once
 
@@ -99,6 +115,8 @@ Use a second account on your phone (or a friend):
 - [ ] **Share, follow or a small gift** → a banner, and the chibi comes back if it had left.
 - [ ] **Stop tapping for 30 seconds** → their chibi hops off the field.
 - [ ] Chat commands: `#usemulti 1`, `#useidle 1`, `#useshare 1`, `#evolve like` (when ready).
+- [ ] Type **hi Pip, how do I play?** in chat → within about 5 seconds Pip answers in its bubble and your chibi hops in next to it.
+- [ ] Sounds: a welcome *pip-pop*, gift sparkles, and a big bonk on a K.O. (after clicking the windows once).
 - [ ] With a crowd, does the chibi pane stay smooth?
 
 Send Claude screenshots of anything that looks off, and any red text from the control page or the black window.

@@ -395,7 +395,7 @@ export class ChibiWorld {
     const box = this.villainBox;
     if (k.phase === 'ko') {
       if (box) { box.position.x = Math.sin(u * 46) * 0.07 * Math.max(0, 1 - u / 1.4); box.rotation.z = Math.sin(u * 23) * 0.08; }
-      if (u > 1.4) { k.phase = 'poof'; k.t0 = t; }
+      if (u > 1.4) { k.phase = 'poof'; k.t0 = t; this.onKo?.('poof'); }
     } else if (k.phase === 'poof') {
       const e = Math.min(1, u / 0.4);
       if (box) { box.scale.setScalar(1 + e * 0.35 - e * e * 1.3); box.rotation.z = e * 1.2; }

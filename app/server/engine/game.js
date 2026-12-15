@@ -347,6 +347,7 @@ export class GameEngine extends EventEmitter {
       this.onCommand(p, trimmed, now);
       return;
     }
+    if (trimmed) this.emit('chat', { user: this.userRef(p), text: trimmed, ts: now }); // for Pip, the helper bunny
     p.run.comments += 1;
     p.life.comments += 1;
     this.addSprites(p, GAME.sprites.comment * p.bonuses.likeBase * likeMultiplier(p.levels.like), 'comment', now);

@@ -39,6 +39,7 @@ There are 5 panes, each showing one screen at a time. Panes that rotate take tur
 | `/w/chibi` | 600×880 | 3D meadow: the villain (HP bar, enemy N/20) plus a buddy for every viewer who liked, commented, shared, followed or gifted in the last 30 seconds (watching alone doesn't count). Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that hit the villain (damage numbers pop off it). HP gone: K.O., poof, then a 5 second countdown while the next villain rises out of the ground. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
+| `/w/bunny` | 800×260 | **Pip**, the AI helper bunny: answers one chat message every 5s in one sentence (speech bubble, chirpy voice); the viewer's buddy hops in. Pip only moves inside this pane, so crops never cut it. Brain and Claude key are set on the control page. |
 | `/w/bars` | 800×300 | sprites per minute (5 tiers) + top 3 earners right now / room heat (likes per minute) |
 
 Add `?view=board` (any screen id) to pin one screen.
@@ -99,6 +100,20 @@ source (for example Euler's hosted WebSocket) can be dropped in without touching
 
 The connector works without a key on Euler's free tier. If connecting starts failing with rate-limit errors,
 put an Euler Stream key in `.env` as `EULER_API_KEY`.
+
+## Sounds and Pip
+
+- **Sound effects** (join, follow, share, gift, level up, shout-out, achievement, evolve, K.O., poof, countdown, new
+  villain) are made in code by `web/js/sfx.js` and play from the **chibi** pane only. Pip's chirpy voice plays from
+  the **bunny** pane. Browsers keep a page silent until it's clicked once: a small "click for sound" chip shows until then.
+  Volumes are sliders on the control page (stored in the browser as `cg-sfx-vol` / `cg-voice-vol`).
+- **Pip** (`server/bunny.js`, replies and safety checks in `server/bunny-lines.js`): every 5 seconds it answers one
+  message from the last 30 seconds, picking a viewer it hasn't answered yet when it can. Brains: `builtin` (free canned
+  replies that know the villain and the viewer's level), `local` (a free AI on this computer through Ollama at
+  `127.0.0.1:11434`), `claude` (needs an API key, typed on the control page and saved to `data/.bunny.json` on this
+  computer, never sent to the panes; `ANTHROPIC_API_KEY` in `.env` also works). `auto` tries local, then Claude, then
+  built-in. Messages with links or rude words are skipped, and every AI reply is checked (one sentence, no links, no
+  other apps, no gift begging) before it goes on screen; anything that fails falls back to a built-in reply.
 
 ## Where to change things
 

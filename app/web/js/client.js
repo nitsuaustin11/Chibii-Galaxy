@@ -1,5 +1,5 @@
 // Live connection to the local server. Every window uses this; it reconnects on its own.
-const listeners = { state: new Set(), fx: new Set(), status: new Set(), conn: new Set() };
+const listeners = { state: new Set(), fx: new Set(), status: new Set(), conn: new Set(), bunny: new Set(), bunnyStatus: new Set() };
 let ws = null;
 let nextId = 1;
 const pending = new Map();
@@ -20,6 +20,8 @@ function connect() {
     if (msg.t === 'state') { state = msg.state; listeners.state.forEach((f) => f(state)); }
     else if (msg.t === 'status') { status = msg.status; listeners.status.forEach((f) => f(status)); }
     else if (msg.t === 'fx') msg.items.forEach((it) => listeners.fx.forEach((f) => f(it)));
+    else if (msg.t === 'bunny') listeners.bunny.forEach((f) => f(msg.say));
+    else if (msg.t === 'bunnyStatus') listeners.bunnyStatus.forEach((f) => f(msg.status));
     else if (msg.t === 'ack' && pending.has(msg.id)) {
       const { resolve, reject } = pending.get(msg.id);
       pending.delete(msg.id);

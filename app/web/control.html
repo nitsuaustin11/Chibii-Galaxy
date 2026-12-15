@@ -30,6 +30,10 @@
     #log div { padding: 2px 0; border-bottom: 1px dashed #ead9b8; }
     .links a { display: inline-block; margin: 4px 8px 4px 0; color: var(--cg-ink); font-weight: 600; }
     code { background: #fff; border: 2px solid #e2cfa9; border-radius: 6px; padding: 0 5px; }
+    .grid2 { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; margin-top: 8px; }
+    .grid2 label { margin: 0; }
+    input[type=range] { padding: 0; border: 0; }
+    #pipSaid { margin-top: 8px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 12px; padding: 6px 12px; min-height: 30px; }
   </style>
 </head>
 <body>
@@ -88,6 +92,42 @@
         <button data-cmd="#profile">#profile</button>
         <button data-cmd="#evolve like">#evolve like</button>
       </div>
+    </section>
+
+    <section>
+      <h2>Pip, the helper bunny</h2>
+      <p class="small">Pip answers one chat message every 5 seconds, in one sentence, taking turns between viewers.
+        Capture its pane: <a href="/w/bunny" target="_blank">/w/bunny</a>.</p>
+      <div class="grid2">
+        <label for="pipOn">Pip is</label>
+        <select id="pipOn"><option value="1">On</option><option value="0">Off</option></select>
+        <label for="pipBrain">Brain</label>
+        <select id="pipBrain">
+          <option value="auto">Auto: free local AI if running, else Claude if a key is saved, else built-in</option>
+          <option value="builtin">Built-in replies only (free, no setup)</option>
+          <option value="local">Local AI on this computer (free, needs Ollama)</option>
+          <option value="claude">Claude (needs your API key, costs a little)</option>
+        </select>
+        <label for="pipModel">Claude model</label>
+        <select id="pipModel"></select>
+        <label for="pipKey">Claude API key</label>
+        <div class="row" style="margin:0"><input id="pipKey" type="password" placeholder="sk-ant-… (saved on this computer only)" autocomplete="off"><button id="pipSaveKey">Save key</button><button id="pipClearKey" class="warn">Remove</button></div>
+      </div>
+      <div class="status" id="pipStatus">…</div>
+      <div class="row"><input id="pipTest" value="hi Pip! how do I play?"><button id="pipTestGo">Ask Pip</button></div>
+      <div id="pipSaid" class="small"></div>
+    </section>
+
+    <section>
+      <h2>Sounds</h2>
+      <p class="small">Sound effects play from the <b>Chibi world</b> pane, Pip's voice from the <b>Pip</b> pane.
+        Click each of those windows once after opening it, or the browser keeps it silent.
+        Play your music in its own tab and keep it a little quieter than these.</p>
+      <div class="grid2">
+        <label for="sfxVol">Game sounds</label><input id="sfxVol" type="range" min="0" max="100">
+        <label for="voiceVol">Pip's voice</label><input id="voiceVol" type="range" min="0" max="100">
+      </div>
+      <p class="small">Changes reach the open panes right away (same browser).</p>
     </section>
 
     <section class="wide">
@@ -153,6 +193,35 @@
     $('disconnect').onclick = () => run('disconnect');
     $('openTest').onclick = () => run('open', { streamer: 'test-lab' });
     $('wipe').onclick = () => { if (confirm('Delete every viewer in the test-lab save?')) run('wipe'); };
+
+    // ---------- Pip ----------
+    let pipFilled = false;
+    on('bunnyStatus', (b) => {
+      if (!pipFilled) {
+        $('pipModel').innerHTML = Object.entries(b.models).map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+        pipFilled = true;
+      }
+      $('pipOn').value = b.settings.on ? '1' : '0';
+      $('pipBrain').value = b.settings.brain;
+      $('pipModel').value = b.settings.model;
+      const brain = { builtin: 'built-in replies (free)', local: `local AI (free${b.local.models[0] ? ', ' + (b.local.models.includes(b.settings.localModel) ? b.settings.localModel : b.local.models[0]) : ''})`, claude: `Claude (${b.settings.model})`, off: 'nothing (Pip is off)' }[b.using];
+      $('pipStatus').className = `status ${b.lastError ? 'waiting' : 'connected'}`;
+      $('pipStatus').innerHTML = `Answering with: <b>${brain}</b><br>`
+        + `<span class="small">Key: ${b.hasKey ? `saved (${b.keyHint}, from ${b.keyFrom})` : 'none'} · Local AI: ${b.local.running ? `running (${b.local.models.length} model${b.local.models.length === 1 ? '' : 's'})` : 'not running'} · `
+        + `Replies: ${b.replies} (${b.claudeReplies} by Claude, about $${b.dollars.toFixed(3)} this session)${b.lastError ? `<br>Last problem: ${b.lastError.replace(/</g, '&lt;')}` : ''}</span>`;
+    });
+    on('bunny', (s) => { $('pipSaid').textContent = `${s.to ? `@${s.to.nickname}: "${s.q}"  →  ` : ''}Pip: ${s.text}  (${s.brain})`; });
+    const pipSet = () => run('bunny', { settings: { on: $('pipOn').value === '1', brain: $('pipBrain').value, model: $('pipModel').value } });
+    $('pipOn').onchange = pipSet; $('pipBrain').onchange = pipSet; $('pipModel').onchange = pipSet;
+    $('pipSaveKey').onclick = async () => { const k = $('pipKey').value.trim(); if (!k) return; await run('bunny', { apiKey: k }); $('pipKey').value = ''; };
+    $('pipClearKey').onclick = () => { if (confirm('Remove the saved Claude key from this computer?')) run('bunny', { clearKey: true }); };
+    $('pipTestGo').onclick = () => run('bunnySay', { text: $('pipTest').value });
+
+    // ---------- sound volumes (the panes listen for these) ----------
+    for (const [id, key, def] of [['sfxVol', 'cg-sfx-vol', 60], ['voiceVol', 'cg-voice-vol', 70]]) {
+      $(id).value = localStorage.getItem(key) ?? def;
+      $(id).oninput = () => localStorage.setItem(key, $(id).value);
+    }
 
     const NAMES = ['mochi_moo', 'pudding.pop', 'sunnybun', 'leafy_lu', 'tofu_tummy', 'peachy_paws', 'bao_bean', 'kiwi_kit', 'dango_daisy', 'cocoa_cub', 'marshy', 'yuzu_yay'];
     const rand = (a) => a[Math.floor(Math.random() * a.length)];

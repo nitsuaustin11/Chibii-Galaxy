@@ -59,6 +59,7 @@ on the **villain** in the middle of the field (since 2026-12-15; before that a c
 | --- | --- | --- |
 | Euler Stream API key | austin's Mac: `~/ChibiGalaxy/settings/.env` as `EULER_API_KEY=` (the launcher copies it into the game) | austin has one. |
 | Firebase service-account key | austin's Mac: `~/ChibiGalaxy/settings/firebase-service-account.json` | austin downloads it: Firebase console → `chibi-galaxy` → Project settings → Service accounts → Generate new private key. The "web config" austin shared earlier is NOT this key. Without it, saves go to `~/ChibiGalaxy/settings/data/<streamer>.json`. |
+| Claude API key (optional, for Pip) | austin's Mac: typed on the control page, saved to `~/ChibiGalaxy/settings/data/.bunny.json` (or `ANTHROPIC_API_KEY=` in `settings/.env`) | Only needed if Pip should use Claude. Never sent to the panes. |
 | Firebase web config | not used | austin shared it, but the app saves from the server with the Admin SDK, so browsers can't edit progress. |
 
 `app/.gitignore` already ignores `.env`, `firebase-service-account*.json` and `data/`.
@@ -153,7 +154,12 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 
 ## 6. Decisions austin has made (don't change without asking)
 
-- **5 panes** (the title was added 2026-12-15 to fill the empty top of a phone-shaped LIVE):
+- **6 panes** (the title was added 2026-12-15 to fill the empty top of a phone-shaped LIVE; Pip's pane the same day):
+  - **bunny**: Pip, the AI helper bunny (austin, 2026-12-15): answers **one chat message every 5 seconds, one sentence
+    max**, preferring viewers it hasn't answered yet; hops around inside its own pane only (so LIVE Studio crops never
+    cut it); chirpy murmur voice. Brain: free built-in replies, a free local AI (Ollama), or Claude with austin's key.
+    austin plays his own non-copyright music from YouTube in a separate tab.
+  - **Sound effects** for joins, big events and the K.O. play from the chibi pane only (austin, 2026-12-15).
   - **title**: "CHIBI Galaxy" and which villain everyone is fighting. Never rotates.
   - **chibi world**: the villain in the meadow, with viewer buddies wandering. Big moments pop up here.
     Every sprite flies from the viewer's buddy into the villain; its HP bar counts down. HP gone: "K.O.!", poof,
@@ -220,6 +226,15 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
   - Cuteness pass on every face: eyes wider apart and a bit higher, rounder with bigger shine, tiny mouth, cheeks closer to the eyes (matched to austin's sheets).
   - Every comment earns 10 sprites, even short or repeated ones (only stones check length and repeats).
     Fine as is, or should spam earn nothing?
+
+- Pip's name, look (snow-white tall-eared bunny with a bow) and its built-in lines; the "Pip · AI helper bunny" tag.
+  Someone Pip already answered waits 15s unless nobody else is waiting. When nothing needs answering for 35s, Pip says
+  a game tip. Pip also cheers when a villain is beaten.
+- Claude model for Pip: the control page offers **Opus 5.5** (Anthropic's default pick, about $0.005 a reply, so up to
+  ~$3.50 an hour if chat is busy enough for a reply every 5 seconds) and **Haiku 5.5** (about 40x cheaper, ~$0.10 an
+  hour). The default brain is `auto`, which uses Claude only if a key is saved. Ask austin which model he wants.
+- The sounds themselves (all synthesized; easy to swap for files later) and the bunny pane's size/position (800×260
+  at the bottom of the studio canvas).
 
 ## 8. Next steps
 
