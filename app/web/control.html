@@ -24,7 +24,7 @@
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
     .row input { flex: 1; min-width: 120px; width: auto; }
     .status { margin-top: 10px; padding: 8px 12px; border-radius: 12px; border: 3px solid var(--cg-ink); background: #fff; font-weight: 600; }
-    .status.connected { background: #dff5d0; } .status.error, .status.offline { background: #ffe0e0; } .status.connecting { background: #fff3c4; }
+    .status.connected { background: #dff5d0; } .status.error, .status.offline { background: #ffe0e0; } .status.connecting, .status.waiting { background: #fff3c4; }
     .small { font-size: 14px; color: var(--cg-ink-soft); font-weight: 500; }
     #log { height: 220px; overflow: auto; background: #fff; border: 3px solid var(--cg-ink); border-radius: 12px; padding: 8px 12px; font-size: 15px; }
     #log div { padding: 2px 0; border-bottom: 1px dashed #ead9b8; }
@@ -109,7 +109,16 @@
     import { WINDOWS } from '/js/windows.js';
     const $ = (id) => document.getElementById(id);
     const log = (text) => { const d = document.createElement('div'); d.textContent = `${new Date().toLocaleTimeString()}  ${text}`; $('log').prepend(d); while ($('log').children.length > 200) $('log').lastChild.remove(); };
-    const run = async (name, payload) => { try { await op(name, payload); } catch (e) { log(`⚠ ${e.message}`); } };
+    // hosted games ask for the control password once; this browser remembers it
+    const run = async (name, payload, retried = false) => {
+      try { await op(name, payload); } catch (e) {
+        if (/password/i.test(e.message) && !retried) {
+          const k = prompt('Control password (the one you set on Render):');
+          if (k) { localStorage.setItem('cg-control-key', k.trim()); return run(name, payload, true); }
+        }
+        log(`⚠ ${e.message}`);
+      }
+    };
 
     for (const w of WINDOWS) {
       const a = document.createElement('a');

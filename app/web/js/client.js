@@ -42,6 +42,6 @@ export function op(name, payload = {}) {
     if (!ws || ws.readyState !== 1) return reject(new Error('Server not connected'));
     const id = nextId++;
     pending.set(id, { resolve, reject });
-    ws.send(JSON.stringify({ op: name, id, ...payload }));
+    ws.send(JSON.stringify({ op: name, id, key: localStorage.getItem('cg-control-key') || undefined, ...payload }));
   });
 }

@@ -5,11 +5,11 @@ import { Store, safeId } from './Store.js';
  * the service-account key is what grants access, and it never leaves this computer).
  */
 export class FirestoreStore extends Store {
-  static async create({ serviceAccountPath, projectId }) {
+  static async create({ serviceAccountPath, key: given, projectId }) {
     const { initializeApp, cert, getApps } = await import('firebase-admin/app');
     const { getFirestore } = await import('firebase-admin/firestore');
     const fs = await import('node:fs/promises');
-    const key = JSON.parse(await fs.readFile(serviceAccountPath, 'utf8'));
+    const key = given || JSON.parse(await fs.readFile(serviceAccountPath, 'utf8'));
     const app = getApps()[0] || initializeApp({ credential: cert(key), projectId: projectId || key.project_id });
     const db = getFirestore(app);
     db.settings({ ignoreUndefinedProperties: true });

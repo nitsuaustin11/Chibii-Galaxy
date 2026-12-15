@@ -174,4 +174,7 @@ export const GAME = {
   spotlightHoldMs: 15_000,
   feedSize: 40,
   saveEveryMs: 5_000,
+  // Firestore's free plan allows 20,000 writes a day; saving each changed viewer every 30s keeps a long, busy
+  // stream inside it. Nothing is lost on restarts or updates: the server saves when it shuts down.
+  saveEveryMsFirestore: 30_000,
 };

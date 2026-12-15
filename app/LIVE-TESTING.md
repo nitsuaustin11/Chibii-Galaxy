@@ -1,151 +1,143 @@
-# Running Chibi Galaxy on your TikTok LIVE (Mac)
+# Running Chibi Galaxy on your TikTok LIVE
 
-The game runs on your Mac and **listens** to your LIVE: it never posts anything to TikTok. Your viewers' taps,
-comments, shares, follows and gifts come in, and the 4 game panes react. You capture those panes into your
-stream like any other window.
+The game lives at its own web address (hosted on **Render**). Nothing to install, nothing to download.
+When Claude changes the game, the new version goes live at the same address by itself.
 
-There are four parts:
-**A** setup (once) · **B** a 5-minute practice run (no LIVE needed) · **C** put the panes in your stream ·
-**D** go live and test. Then **E** has fixes for common problems.
+The game only **listens** to your LIVE: it never posts anything to TikTok.
 
 ---
 
-## A. One-time setup (about 10 minutes)
+## Every stream: open your link
 
-### 1. Install Node.js
-1. Go to <https://nodejs.org> and click the big **LTS** download button (the macOS installer, a `.pkg` file).
-2. Open the downloaded file and click through the installer.
+1. Start your LIVE as usual. The game panes are already in your LIVE Studio scene (set up once, part 3).
+2. That's it. The game reconnects to your LIVE by itself, usually within 30 seconds of you going live
+   (up to 2 minutes if it has been waiting a long time).
+   (Want to check? Open your **control page** bookmark: the status box is green when connected.)
 
-### 2. Download the game (do this again whenever Claude says there's a new version)
-1. Open <https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/intelligent-heisenberg-pogd49.zip>
-   (sign in to GitHub if asked). A zip downloads.
-2. Double-click the zip in Downloads. You get a folder like `Chibii-Galaxy-claude-intelligent-heisenberg-pogd49`.
-   Move it somewhere easy, like your Desktop.
-3. **Already have an older copy?** Copy two things from the old copy's **app** folder into the new **app**
-   folder so nothing is lost:
-   - the **data** folder (your saved viewers and the chibi's progress, if you haven't set up Firebase), and
-   - the **.env** file (your settings). It's hidden: in Finder press **⌘ Shift .** (period) to show hidden files.
-   - (and `firebase-service-account.json`, if you set up Firebase)
-
-### 3. Open Terminal in the game's folder
-1. Press **⌘ Space**, type **Terminal**, press Enter.
-2. Type `cd ` (with a space after it), then drag the **app** folder (inside the folder from step 2) onto the
-   Terminal window. Press Enter.
-3. Check it worked: type `node -v` and press Enter. You should see `v22...` or higher.
-
-### 4. Install the game's parts
-Type this and press Enter (takes a minute, warnings are fine):
-```
-npm install
-```
-
-### 5. Settings file
-Skip this if you copied your old `.env` in step 2. Otherwise type this and press Enter:
-```
-cp .env.example .env && open -e .env
-```
-It opens in TextEdit. If you have an Euler key, paste it right after `EULER_API_KEY=` (no spaces). You can also
-put your TikTok username after `DEFAULT_STREAMER=` so the control panel fills it in for you. Save (⌘S), close.
-This file stays on your Mac only. Never share it or paste it in a chat.
-
-### 6. (Optional) Firebase
-Without it, progress saves to the **data** folder on your Mac, which is fine. To use Firebase later: Firebase
-console → project **chibi-galaxy** → ⚙ Project settings → **Service accounts** → **Generate new private key**.
-Rename the downloaded file to `firebase-service-account.json` and drop it into the **app** folder.
+To play on someone else's LIVE instead: open your control page, type their username, click **Connect**.
+It stays on that username (and reconnects whenever they're live) until you connect to someone else or click
+**Disconnect**.
 
 ---
 
-## B. Practice run before you go live (5 minutes, no LIVE needed)
+## One-time setup (about 15 minutes, never again)
 
-1. In Terminal (in the **app** folder, see step A3), type `npm start` and press Enter.
-   **Leave this Terminal window open** the whole time. Closing it stops the game.
-2. In Chrome, open <http://localhost:4747/control>.
-3. Under **Test without going live**, click **Use test-lab save**, then **Auto viewers: off** so it says **on**.
-   Pretend viewers start tapping and chatting.
-4. Open <http://localhost:4747/studio> in a new window and watch for a minute. You should see:
+You need: your Euler key (it's in the `.env` file of your old game folder; open that file with TextEdit and
+copy what comes after `EULER_API_KEY=`), and a few minutes in Firebase and Render.
 
-   | What | Where |
+### 1. Get the Firebase private key (3 minutes)
+
+The Firebase info you shared before is the public "web config". The game's server needs the **private key**
+instead, which only you can download:
+
+1. Go to <https://console.firebase.google.com> and open the **chibi-galaxy** project.
+2. In the left menu: **Build → Firestore Database**. If you see a **Create database** button, click it, keep the
+   suggested location, choose **production mode**, and click **Create**. (If you see data or an empty table,
+   it already exists: skip this.)
+3. Click the **⚙ gear** next to *Project Overview* (top left) → **Project settings** → **Service accounts** tab
+   → **Generate new private key** → **Generate key**. A file ending in `.json` downloads.
+4. Keep that file private. Don't send it to anyone, including Claude.
+
+### 2. Put the game on Render (10 minutes)
+
+1. Go to <https://dashboard.render.com/register> and click **GitHub** to sign up with your GitHub account.
+2. In Render, click **New** (top right) → **Blueprint**.
+3. Connect GitHub when asked, and give Render access to the **Chibii-Galaxy** repository.
+4. Pick the **Chibii-Galaxy** repository. Where it asks for the **branch**, choose
+   `claude/intelligent-heisenberg-pogd49`. Give it any name (for example *chibi-galaxy*).
+5. Render reads the game's settings and asks for three values:
+
+   | Box | What to put in it |
    | --- | --- |
-   | A **welcome card** for each new viewer, then their chibi jumps onto the field | chibi pane, bottom |
-   | A **name** over every chibi | chibi pane |
-   | **Sprites flying out of the viewers' chibis** into the growth bar | chibi pane |
-   | Every 15 seconds the **spotlight**: the camera follows one viewer for 5 seconds with their sprites a minute, their bar, total sprites added, power, stones and upgrades | chibi pane |
-   | **How to play** slides up for 5 seconds every 30 seconds (never during a spotlight) | chibi pane |
-   | Top keepers, then keeper cards (each shows **sprites added to the chibi** and their **sprites-a-minute bar**) | viewers pane |
+   | `CONTROL_PASSWORD` | Make up a password. Only you need it, to use the control page. |
+   | `EULER_API_KEY` | Your Euler key (see the top of this section). |
+   | `FIREBASE_SERVICE_ACCOUNT_JSON` | Open the Firebase `.json` file from step 1 with TextEdit (right-click → Open With → TextEdit), press **⌘A** then **⌘C**, and paste it here. |
 
-5. Click **Auto viewers: on** again to stop them. Chibis hop off the field about 30 seconds after their viewer
-   stops interacting.
-6. (Optional) **Wipe test-lab** clears the practice save. It can only wipe the practice save, never your real one.
+6. Click **Apply** (or **Deploy Blueprint**). Wait about 3 minutes until the service says **Live**.
+7. At the top of the service page is your game's address, like `https://chibi-galaxy-xxxx.onrender.com`.
+   Bookmark these (put your address in front of each):
+   - `/control` (your control page)
+   - `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` (the 4 panes)
+8. **Plan:** Render starts you on the free plan, which falls asleep after 15 quiet minutes and takes about
+   a minute to wake. That's fine for trying it out. For real streams, open the service → **Settings** →
+   **Instance Type** → **Starter** ($7 a month) so it's always awake and stays connected.
 
-If all of that works, you're ready.
+Changing a value later (new Euler key, new password): open the service in Render → **Environment** → edit →
+**Save changes**. Render restarts the game with it.
 
----
+### 3. Put the panes in your LIVE Studio scene
 
-## C. Put the panes in your stream
+Open each pane in **its own browser window** (File → New Window, then paste the address):
 
-The game has 4 panes. Open each one in **its own Chrome window** (File → New Window, then paste the address):
-
-| Pane | Address | Best size |
+| Pane | Address (after your game address) | Shape |
 | --- | --- | --- |
-| Chibi world | <http://localhost:4747/w/chibi> | tall, 600 × 880 |
-| Viewers (top keepers ↔ keeper cards) | <http://localhost:4747/w/viewers> | tall, 440 × 880 |
-| Total sprites | <http://localhost:4747/w/sprites> | wide, 800 × 200 |
-| Per-minute bars | <http://localhost:4747/w/bars> | wide, 800 × 300 |
+| Chibi world | `/w/chibi` | tall, about 600 × 880 |
+| Viewers (top keepers ↔ keeper cards) | `/w/viewers` | tall, about 440 × 880 |
+| Total sprites | `/w/sprites` | wide, about 800 × 200 |
+| Per-minute bars | `/w/bars` | wide, about 800 × 300 |
 
-Each pane stretches to fit its window, so the size only has to be roughly right.
+In TikTok LIVE Studio add a **Window Capture** for each window and place them where you like. Keep those
+windows **open and not minimized**: browsers pause animation in minimized windows, which looks frozen on stream.
+Optional: add `?bg=green` to an address for a green background you can key out.
 
-In TikTok LIVE Studio, add a **Window Capture** source for each of those windows and place them where you want.
-You set the layout. (Or open <http://localhost:4747/studio> full screen in one window and capture it once per
-pane, cropping each to its pane.)
+### 4. Connect once
 
-Optional: add `?bg=green` to an address (for example `http://localhost:4747/w/sprites?bg=green`) for a green
-background you can key out.
-
-**Important:** keep the pane windows **open and not minimized**. Browsers pause animation in minimized windows,
-so a minimized pane looks frozen on stream. If a pane freezes when another window covers it, move the panes to a
-second screen, or use the single `/studio` window.
+1. Open your `/control` bookmark. Type your TikTok username in **Connect to a TikTok LIVE** and click **Connect**.
+2. It asks for your control password the first time (this browser remembers it).
+3. If you're not live, the status box says it's waiting and trying again by itself. Go live and it turns
+   **green**. From now on it remembers your username, even after updates.
 
 ---
 
-## D. Go live and test it for real
+## Practice without going live
 
-1. Start the game (**B1**) and open the control panel (**B2**). Make sure **Auto viewers** says **off**.
-2. **Start your LIVE in TikTok first.** The game can only connect while you're live.
-3. In **Connect to a TikTok LIVE**, type your username (with or without `@`) and click **Connect**.
-   The status turns **green**. The **Live log** at the bottom fills with your viewers' activity.
-4. Test with a second account on your phone (or ask a friend) and check each item:
-   - [ ] **First like** → welcome card with their name, level and chibi, then the chibi jumps onto the field.
-   - [ ] **Taps** → sprites fly out of *their* chibi into the bar, with a "+N" chip over them.
-   - [ ] **Their name** shows over their chibi.
-   - [ ] **Spotlight** lands on them within a minute (needs them to have tapped recently).
-   - [ ] Type **#profile** in your LIVE chat from that account → their keeper card shows on the viewers pane.
-   - [ ] **Share, follow or a small gift** → a banner, and the chibi comes back if it had left.
-   - [ ] **Stop tapping for 30 seconds** → their chibi hops off the field.
-   - [ ] Other chat commands: `#usemulti 1`, `#useidle 1`, `#useshare 1` (spend upgrade stones),
-         `#evolve like` (when their card says "Ready to evolve").
-5. Watch how smooth the chibi pane is when lots of people are on the field. If it stutters, tell Claude.
-6. When you're done: click **Disconnect** in the control panel, then click the Terminal window and press
-   **Control + C** to stop the game. Progress is saved automatically (every 5 seconds and when you stop).
+On the control page: **Use test-lab save** → **Auto viewers: off** (click it so it says **on**). Pretend viewers
+start playing; watch the panes. Click it again to stop, and **Wipe test-lab** to clear the practice save
+(it can't touch your real save). Then click **Connect** with your username again so it goes back to your LIVE.
 
-Things to keep in mind (TikTok rules): don't leave the stream unattended, and the game shows no QR codes or
-other-platform info, so keep it that way if you add your own overlays.
-
-**Send Claude** screenshots of anything that looks off, and copy any red text from Terminal or the control panel.
-Nothing in those is secret, **except** the contents of `.env` and `firebase-service-account.json`: never share those.
+Or try it anywhere with nothing set up, using pretend viewers: <https://claude.ai/artifact/8oA5QYUEQd4SE1f1JwuFJ1>
 
 ---
 
-## E. If something goes wrong
+## What to check on your first real stream
+
+Use a second account on your phone (or a friend):
+
+- [ ] **First like** → a welcome card with their name, level and chibi, then the chibi jumps onto the field.
+- [ ] **Taps** → sprites fly out of *their* chibi into the growth bar, with a "+N" chip over them.
+- [ ] **Their name** shows over their chibi.
+- [ ] The **spotlight** lands on them within a minute: sprites a minute, their bar, total added to the chibi.
+- [ ] **#profile** in chat → their keeper card on the viewers pane.
+- [ ] **Share, follow or a small gift** → a banner, and the chibi comes back if it had left.
+- [ ] **Stop tapping for 30 seconds** → their chibi hops off the field.
+- [ ] Chat commands: `#usemulti 1`, `#useidle 1`, `#useshare 1`, `#evolve like` (when ready).
+- [ ] With a crowd, does the chibi pane stay smooth?
+
+Send Claude screenshots of anything that looks off, and any red text from the control page.
+**Never** send your Euler key, the Firebase `.json` file or your control password.
+
+TikTok rules: don't leave the stream unattended; the game shows no QR codes or other-platform info.
+
+---
+
+## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
-| `command not found: node` or `npm` | Node didn't install. Redo A1, then close and reopen Terminal. |
-| `ENOENT ... package.json` | Terminal isn't in the **app** folder. Redo the `cd ` + drag step (A3). |
-| `address already in use` | The game is already running in another Terminal window. Use that one, or press Control + C there first. |
-| Status red: "Failed to retrieve Room ID" or "isn't live" | You (or whoever you typed) must be live at that moment. Check the spelling. If you just went live, wait 30 seconds and click Connect again. |
-| Status red: rate limit / sign errors | Put your Euler key in `.env` (A5), then restart: Control + C, then `npm start`. |
-| Connected, but nothing happens when people tap | Look at the **Live log**. If it's empty, Disconnect and Connect again. |
-| Panes say "Waiting for the Chibi Galaxy server…" | The Terminal window running `npm start` was closed. Start it again; the panes reconnect on their own. |
-| A pane looks frozen on stream | The window is minimized or hidden. See the note at the end of part C. |
-| Panes look old after you download a new version | Make sure you started the **new** folder. Then refresh each pane window (⌘R). |
-| The chibi pane stutters with a big crowd | Close other heavy apps. Tell Claude: the number of chibis on the field can be lowered. |
+| Panes say "Waiting for the Chibi Galaxy server…" | On the free plan it's waking up: wait a minute. If you just got an update, it's restarting: wait a minute. If it lasts longer, open the service in Render and check it says **Live**. |
+| Control page status is yellow, "Trying again every 30 seconds" (or "2 minutes") | Normal when you're not live yet. Go live and wait. Clicking **Connect** tries right away. |
+| It stays yellow even though you're definitely live | Check the username spelling and click **Connect** again. If it still won't connect, TikTok may be refusing the Render server: tell Claude (there's a backup, below). |
+| Red text about "rate limit" or "sign" | Check your Euler key in Render → **Environment**. |
+| Control page shows "Progress is NOT being saved permanently" | The Firebase key didn't work. Paste the whole `.json` file again in Render → **Environment** → `FIREBASE_SERVICE_ACCOUNT_JSON`, and check Firestore exists (setup step 1.2). |
+| It asks for the password again, or says "Control password needed" | Type the `CONTROL_PASSWORD` you set in Render (Render → **Environment** shows it). |
+| A pane looks frozen on stream | Its browser window is minimized or hidden. See part 3. |
+| The chibi pane stutters with a big crowd | Close other heavy apps on the streaming computer, and tell Claude: the number of chibis on the field can be lowered. |
+
+---
+
+## Backup: run it on your Mac instead
+
+Only needed if Render can't connect to TikTok. Install Node.js from <https://nodejs.org> (LTS), download
+<https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/intelligent-heisenberg-pogd49.zip>,
+unzip it, open Terminal, type `cd ` and drag the **app** folder in, press Enter, then run `npm install` and
+`npm start`. The game is then at <http://localhost:4747/control> (put your Euler key in a `.env` file as before).

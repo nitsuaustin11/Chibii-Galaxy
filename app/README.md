@@ -10,7 +10,11 @@ shapeable region. Nothing depends on being next to anything else.
 
 ## Run it
 
-Needs Node.js 20.12 or newer.
+**Hosted:** the game runs on Render from `render.yaml` (repo root) and updates itself on every push.
+Setup and stream-day steps: [LIVE-TESTING.md](LIVE-TESTING.md). Set `CONTROL_PASSWORD`, `EULER_API_KEY` and
+`FIREBASE_SERVICE_ACCOUNT_JSON` in Render; with Firestore the game saves every 30s (free-plan friendly).
+
+**Local:** needs Node.js 20.12 or newer.
 
 ```bash
 cd app

@@ -30,9 +30,10 @@ export function tierFor(value, tiers) {
 
 export class GameEngine extends EventEmitter {
   /** @param {{store: import('../store/Store.js').Store, now?: () => number}} opts */
-  constructor({ store, now = () => Date.now() }) {
+  constructor({ store, now = () => Date.now(), saveEveryMs = GAME.saveEveryMs }) {
     super();
     this.store = store;
+    this.saveEveryMs = saveEveryMs;
     this.now = now;
     this.streamer = null;
     this.profiles = new Map(); // id -> profile
@@ -72,7 +73,7 @@ export class GameEngine extends EventEmitter {
     // seed the leaderboard with the top saved viewers
     const top = await this.store.topViewers(streamer, 50);
     for (const p of top) this.profiles.set(p.id, upgradeProfile(p));
-    this.saveTimer = setInterval(() => this.flush().catch((e) => console.error('[save]', e.message)), GAME.saveEveryMs);
+    this.saveTimer = setInterval(() => this.flush().catch((e) => console.error('[save]', e.message)), this.saveEveryMs);
     this.pushFeed({ kind: 'system', text: `Loaded save for @${streamer} (${top.length} top viewers)` });
     this.emit('changed');
   }

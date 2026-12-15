@@ -1,0 +1,26 @@
+# Render Blueprint: hosts the Chibi Galaxy game at a fixed web address.
+# Every push to the branch below redeploys it automatically (about 2 minutes); the server saves before
+# it restarts and reconnects to the LIVE it was connected to. Setup steps: app/LIVE-TESTING.md.
+services:
+  - type: web
+    name: chibi-galaxy
+    runtime: node
+    plan: free # the free plan sleeps after 15 quiet minutes; pick Starter in Render for stream days
+    rootDir: app
+    branch: claude/intelligent-heisenberg-pogd49
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOST
+        value: 0.0.0.0
+      # Asked for when you create it in Render (never stored in GitHub):
+      - key: CONTROL_PASSWORD # any password you choose; the control page asks for it once
+        sync: false
+      - key: EULER_API_KEY # your Euler Stream key
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON # the whole Firebase private key file, pasted
+        sync: false

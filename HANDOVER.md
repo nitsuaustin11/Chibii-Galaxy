@@ -57,8 +57,9 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 
 | Secret | Where it lives | Notes |
 | --- | --- | --- |
-| Euler Stream API key | `app/.env` as `EULER_API_KEY=` on austin's Mac only | austin has one. Optional: it is only needed when the free tier rate-limits. |
-| Firebase service-account key | `app/firebase-service-account.json` on austin's Mac only | **Not set up yet.** Get it from Firebase console → project `chibi-galaxy` → Project settings → Service accounts → Generate new private key. Without it, saves go to `app/data/<streamer>.json`. |
+| Euler Stream API key | Hosted: Render → service → Environment → `EULER_API_KEY`. Local: `app/.env` | austin has one. |
+| Firebase service-account key | Hosted: Render → Environment → `FIREBASE_SERVICE_ACCOUNT_JSON` (the whole file pasted). Local: `app/firebase-service-account.json` | austin downloads it: Firebase console → `chibi-galaxy` → Project settings → Service accounts → Generate new private key. The "web config" austin shared earlier is NOT this key. Without the key, saves go to `app/data/<streamer>.json` (lost on every Render deploy). |
+| Control password | Render → Environment → `CONTROL_PASSWORD` | austin picks it. Every control op over the WebSocket needs it when set; panes are read-only and don't. |
 | Firebase web config | not used | austin shared it, but the app saves from the server with the Admin SDK, so browsers can't edit progress. |
 
 `app/.gitignore` already ignores `.env`, `firebase-service-account*.json` and `data/`.
@@ -67,14 +68,20 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 
 ## 4. Run it
 
-Needs Node.js 20.12+ (22 recommended). There is no build step.
+**Hosted (how austin runs it):** `render.yaml` at the repo root is a Render Blueprint for this branch.
+Every push to `claude/intelligent-heisenberg-pogd49` redeploys automatically (~2 min). The server saves on
+SIGTERM and remembers the LIVE it should be connected to (`autoConnect` in the `_app` record of the store),
+so after a deploy or restart it reconnects by itself, retrying every 30s (every 2 min after 10 min).
+Setup steps for austin: `app/LIVE-TESTING.md`. Pushing during austin's stream restarts the game for about a minute.
+
+**Local:** needs Node.js 20.12+ (22 recommended). There is no build step.
 
 ```bash
 cd app
 npm install
 cp .env.example .env     # then fill in EULER_API_KEY if available
 npm start                # http://localhost:4747 (binds 127.0.0.1)
-npm test                 # node --test, 13 engine tests
+npm test                 # node --test, 16 engine tests
 npm run preview:build    # writes preview/dist/preview.html (self-contained preview, pretend viewers)
 ```
 
