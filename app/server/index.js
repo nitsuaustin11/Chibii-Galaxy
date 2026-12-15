@@ -181,7 +181,7 @@ async function handleOp(ws, msg) {
     }
     case 'sim': {
       const e = msg.event || {};
-      const name = cleanName(e.user) || 'sim_viewer';
+      const name = cleanName(typeof e.user === 'object' ? e.user?.nickname || e.user?.handle : e.user) || 'sim_viewer';
       await engine.handle({
         type: e.type,
         user: { id: `sim_${name.toLowerCase()}`, handle: name, nickname: name, avatar: '' },

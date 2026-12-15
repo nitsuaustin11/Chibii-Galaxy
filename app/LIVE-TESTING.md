@@ -69,14 +69,17 @@ In TikTok LIVE Studio add a **Window Capture** for each window and place them wh
 windows **open and not minimized**: browsers pause animation in minimized windows, which looks frozen on stream.
 Optional: add `?bg=green` to an address for a green background you can key out.
 
-**Pip, the AI bunny, goes on top of everything:** open <http://localhost:4747/w/bunny> in its own browser window too.
-It's a plain **green screen** shaped like a phone (1080 × 1920). In LIVE Studio:
-1. Add a **Window Capture** of it and stretch it over the **whole** screen.
-2. Move it to the **top** of your sources list, so it's in front of every panel.
-3. Add a **Chroma Key** filter to it (key color: green). The green disappears and only Pip and the speech bubble show.
+**Pip, the AI bunny, has its own phone-shaped green screen:**
+1. In Chrome, open a new tab and go to <http://localhost:4747/w/bunny>. You'll see a green phone screen with a dark
+   border around it.
+2. Click **Open as its own phone-size window** (top left). A separate window opens that is just the green phone
+   screen, nothing else. Keep that window open (you can close the tab from step 1).
+3. In LIVE Studio, add a **Window Capture** of that Pip window.
+4. Move it to the **top** of your sources list, so it's in front of the game panes, and size it to fit over your LIVE.
+5. Add a **Chroma Key** filter to it (key color: green). The green disappears and only Pip and the speech bubble show.
 
-Pip peeks in from an edge now and then (a side, a corner or the top) with a little tan cloud around it, answers chat,
-and ducks back out. It never walks into the middle of your panels.
+Pip peeks in from the edges of its phone screen now and then (a side, a corner or the top) with a little tan cloud
+around it, answers chat, and ducks back out. It never walks into the middle.
 
 **Sound:** click once inside the **Chibi world** window and once inside the **Pip** window after opening them (the
 little "click for sound" chip disappears). Browsers keep a window silent until it's clicked. In LIVE Studio, make
@@ -123,7 +126,7 @@ Use a second account on your phone (or a friend):
 - [ ] **Share, follow or a small gift** → a banner, and the chibi comes back if it had left.
 - [ ] **Stop tapping for 30 seconds** → their chibi hops off the field.
 - [ ] Chat commands: `#usemulti 1`, `#useidle 1`, `#useshare 1`, `#evolve like` (when ready).
-- [ ] Type **hi Pip, how do I play?** in chat → within about 5 seconds Pip answers in its bubble and your chibi hops in next to it.
+- [ ] Type **hi Pip, how do I play?** in chat → within about 5 seconds Pip peeks in and answers in its bubble.
 - [ ] Sounds: a welcome *pip-pop*, gift sparkles, and a big bonk on a K.O. (after clicking the windows once).
 - [ ] With a crowd, does the chibi pane stay smooth?
 

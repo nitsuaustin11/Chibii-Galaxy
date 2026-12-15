@@ -15,6 +15,9 @@ body { background: #f3e6c8; padding: 16px; }
 #bar button:active { transform: translateY(2px); box-shadow: none; }
 #bar input { width: 140px; }
 #wrap { position: relative; max-width: 1400px; margin: 0 auto; overflow: hidden; }
+#pipRow { display: flex; gap: 24px; align-items: center; max-width: 1400px; margin: 24px auto 0; }
+#pipPhone { position: relative; flex: none; width: 360px; height: 640px; background: #00ff00; border: 10px solid #26211c; border-radius: 34px; }
+#pipRow p { font: 500 16px/1.5 var(--cg-font); color: #6b5440; max-width: 520px; }
 #canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 .slot { position: absolute; }
 p.note { max-width: 1400px; margin: 8px auto 0; font: 500 15px var(--cg-font); color: var(--cg-ink-soft); }
@@ -30,7 +33,11 @@ p.note { max-width: 1400px; margin: 8px auto 0; font: 500 15px var(--cg-font); c
   <button id="big">Finish the villain</button><button id="evolve">#evolve like</button>
 </div>
 <div id="wrap"><div id="canvas"></div></div>
-<p class="note">The panes as they sit on the 1920×1080 stream canvas: the title, the 3D field with the villain, viewers (top keepers ↔ keeper cards), total sprites, and the per-minute bars. Every tap pops sprites out of the viewer's own chibi and they hit the villain; when its HP runs out there's a K.O., it goes poof, and after a 5 second countdown the next villain rises out of the ground. <b>Finish the villain</b> sends a gift big enough to see it. Every chibi wears its name, and every 15 seconds the camera spotlights one viewer for 5 seconds. <b>Pip</b>, the AI helper bunny, peeks in from a side, a corner or the top of the screen now and then (with a soft tan cloud around it, never walking into the panels) and answers the chat (here with its free built-in replies). On stream Pip is a green-screen window keyed over everything. Click the page once to turn on the sound effects and Pip's voice. Pretend viewers, nothing is saved.</p>
+<div id="pipRow"><div id="pipPhone"></div>
+  <p><b>Pip's phone screen.</b> On stream this is its own browser window, opened in a separate tab: a phone-shaped green
+  screen that you lay over your TikTok LIVE and key out (Chroma Key on the green). Pip peeks in from the edges of this
+  phone screen with a soft tan cloud around it, answers the chat in one sentence, then ducks back out.</p></div>
+<p class="note">The panes as they sit on the 1920×1080 stream canvas: the title, the 3D field with the villain, viewers (top keepers ↔ keeper cards), total sprites, and the per-minute bars. Every tap pops sprites out of the viewer's own chibi and they hit the villain; when its HP runs out there's a K.O., it goes poof, and after a 5 second countdown the next villain rises out of the ground. <b>Finish the villain</b> sends a gift big enough to see it. Every chibi wears its name, and every 15 seconds the camera spotlights one viewer for 5 seconds. <b>Pip</b>, the AI helper bunny, has its own green phone screen below (here with its free built-in replies). Click the page once to turn on the sound effects and Pip's voice. Pretend viewers, nothing is saved.</p>
 <script type="module">/*JS*/</script>
 </body>
 </html>

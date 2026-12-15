@@ -7,21 +7,20 @@ const canvas = document.getElementById('canvas');
 const fit = () => {
   const wrap = document.getElementById('wrap');
   const s = wrap.clientWidth / 1920;
-  const bottom = Math.max(...WINDOWS.filter((w) => !w.overlay).map((w) => w.pos[1] + w.size[1])) + 30;
+  const bottom = Math.max(...WINDOWS.filter((w) => !w.own).map((w) => w.pos[1] + w.size[1])) + 30;
   canvas.style.transform = `scale(${s})`;
   wrap.style.height = `${bottom * s}px`;
 };
 new ResizeObserver(fit).observe(document.getElementById('wrap'));
-const PANES_H = Math.max(...WINDOWS.filter((w) => !w.overlay).map((w) => w.pos[1] + w.size[1])) + 30;
 for (const def of WINDOWS) {
+  // Pip's phone screen is its own green window (keyed over the LIVE on stream), shown on its own below the panes
+  if (def.own) { mountWindow(document.getElementById('pipPhone'), def); continue; }
   const el = document.createElement('div');
   el.className = 'slot';
-  // Pip's overlay goes over the whole screen, in front of every panel (on stream it's keyed out of a green window)
-  const [x, y] = def.overlay ? [0, 0] : def.pos, [w, h] = def.overlay ? [1920, PANES_H] : def.size;
+  const [x, y] = def.pos, [w, h] = def.size;
   Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
-  if (def.overlay) Object.assign(el.style, { zIndex: 30, pointerEvents: 'none' });
   canvas.append(el);
-  mountWindow(el, def.overlay ? { ...def, size: [w, h] } : def);
+  mountWindow(el, def);
 }
 fit();
 

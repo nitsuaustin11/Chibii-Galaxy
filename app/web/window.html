@@ -6,7 +6,16 @@
   <title>Chibi Galaxy window</title>
   <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
   <link rel="stylesheet" href="/css/theme.css">
-  <style>#box { position: fixed; inset: 0; }</style>
+  <style>
+    #box { position: fixed; inset: 0; }
+    /* Pip's phone screen: a 9:16 green screen in the middle, a dark margin around it so its shape shows */
+    body.phone { background: #26211c; }
+    body.phone #box { inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      height: min(100vh, 100vw * 16 / 9); width: min(100vw, 100vh * 9 / 16); background: #00ff00; }
+    #phoneNote { position: fixed; left: 16px; top: 16px; max-width: 260px; color: #f4e9d2; font: 600 15px/1.4 var(--cg-font, sans-serif); }
+    #phoneNote button { margin-top: 10px; font: inherit; padding: 8px 12px; border-radius: 10px; border: 0; background: #f4e9d2; color: #26211c; cursor: pointer; }
+    body.popup #phoneNote { display: none; }
+  </style>
 </head>
 <body>
   <!-- One mini window per page: /w/chibi, /w/viewers, ... Optional ?bg=green for chroma key. -->
@@ -16,9 +25,30 @@
     import { mountWindow, applyBg } from '/js/frame.js';
     const id = location.pathname.split('/').filter(Boolean)[1];
     const def = byId(id);
-    applyBg(def?.bg || 'cream'); // Pip's overlay is green (for chroma key) unless ?bg= says otherwise
+    applyBg(def?.bg || 'cream'); // Pip's phone screen is green (for chroma key) unless ?bg= says otherwise
+    if (def?.own) phonePage();
     if (!def) { const p = document.createElement('p'); p.style.padding = '20px'; p.innerHTML = 'No window with that name. <a href="/">See all windows</a>'; document.body.replaceChildren(p); }
     else { document.title = `${def.title} · Chibi Galaxy`; await mountWindow(document.getElementById('box'), def); }
+    // Pip's phone screen. Opened from the button (?popup=1) the window is sized to exactly a phone's shape, so
+    // the whole window is green; in a normal tab the phone sits in a dark margin with a note.
+    function phonePage() {
+      document.body.classList.add('phone');
+      if (new URLSearchParams(location.search).get('popup')) {
+        document.body.classList.add('popup');
+        const fitWindow = () => { try { resizeBy(Math.round(innerHeight * 9 / 16) - innerWidth, 0); } catch {} };
+        setTimeout(fitWindow, 300);
+        return;
+      }
+      const note = document.createElement('div');
+      note.id = 'phoneNote';
+      note.innerHTML = `Pip's phone screen. Only the green part goes on stream.<br>
+        <button type="button">Open as its own phone-size window</button>`;
+      note.querySelector('button').onclick = () => {
+        const h = Math.min(screen.availHeight - 80, 900), w = Math.round(h * 9 / 16);
+        open(`${location.pathname}?popup=1`, 'pip-phone', `popup,width=${w},height=${h}`);
+      };
+      document.body.append(note);
+    }
   </script>
 </body>
 </html>

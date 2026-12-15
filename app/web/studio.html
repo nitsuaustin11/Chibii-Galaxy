@@ -64,6 +64,7 @@
     addEventListener('resize', fitCanvas); fitCanvas();
     const slots = {};
     for (const def of WINDOWS) {
+      if (def.own) continue; // Pip's phone screen is its own window, not a panel on this screen
       const el = document.createElement('div');
       el.className = 'slot';
       el.innerHTML = `<div class="tag"></div><div class="grip"></div>`;
@@ -73,14 +74,6 @@
       const box = document.createElement('div');
       Object.assign(box.style, { position: 'absolute', inset: '0' });
       el.prepend(box);
-      if (def.overlay) {
-        // Pip's overlay covers the whole canvas, on top of every panel, and can't be dragged
-        Object.assign(layout[def.id], { x: 0, y: 0, w: CW, h: CH });
-        Object.assign(el.style, { zIndex: 30, pointerEvents: 'none' });
-        mountWindow(box, { ...def, size: [CW, CH] });
-        place(def.id);
-        continue;
-      }
       mountWindow(box, def);
       place(def.id);
       drag(el, def.id);
@@ -110,7 +103,7 @@
 
     // toolbar
     const toggles = document.getElementById('toggles');
-    for (const def of WINDOWS) {
+    for (const def of WINDOWS.filter((w) => !w.own)) {
       const lab = document.createElement('label');
       lab.innerHTML = `<input type="checkbox"> <span></span>`;
       lab.querySelector('span').textContent = def.id;

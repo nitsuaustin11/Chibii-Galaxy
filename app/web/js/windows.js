@@ -45,10 +45,10 @@ export const WINDOWS = [
     ],
   },
   {
-    // Pip, the AI helper bunny (austin): a full-screen GREEN window put on top of the whole LIVE and keyed out,
-    // so Pip pops in from the edges and hops around in front of every panel. A phone screen: 1080x1920.
-    // overlay: the studio and preview lay it over the whole canvas instead of giving it a slot.
-    id: 'bunny', title: 'Pip (AI bunny, green-screen overlay)', size: [1080, 1920], pos: [0, 0], overlay: true, bg: 'green',
+    // Pip, the AI helper bunny (austin): its own phone-shaped GREEN screen, opened in a separate browser
+    // window, put over the TikTok LIVE and keyed out. Pip peeks in from the edges of that phone screen.
+    // own: not part of the studio layout; the window page draws it as a phone with a dark margin.
+    id: 'bunny', title: "Pip's phone screen (green, for chroma key)", size: [1080, 1920], pos: [0, 0], own: true, bg: 'green',
     views: [{ id: 'bunny', title: 'Pip pops in and answers the chat', load: () => import('./panels/bunny.js') }],
   },
 ];

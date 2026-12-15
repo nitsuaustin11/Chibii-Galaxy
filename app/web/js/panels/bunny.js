@@ -1,4 +1,4 @@
-// Pip, the AI helper bunny, as a full-screen overlay. austin puts this window on top of the whole LIVE and keys
+// Pip, the AI helper bunny, on its own phone-shaped green screen. austin opens it in a separate window, lays it over the LIVE and keys
 // out the green, so Pip shows up IN FRONT of the panels. austin's rule: Pip only PEEKS in from the edges (a side,
 // a corner or the top), tilted as if poking its face in from outside the window, and never walks into the screen,
 // so it doesn't get in the way of the panels. A puffy tan cloud comes in with Pip, so the panels behind get a soft

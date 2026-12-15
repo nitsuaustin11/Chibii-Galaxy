@@ -155,14 +155,17 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 ## 6. Decisions austin has made (don't change without asking)
 
 - **6 panes** (the title was added 2026-12-15 to fill the empty top of a phone-shaped LIVE; Pip's pane the same day):
-  - **bunny**: Pip, the AI helper bunny (austin, 2026-12-15): a **full-screen green-screen window** (1080×1920) that
-    austin chroma-keys on top of the whole LIVE, so Pip appears **in front of every panel**. Pip pops in and out from
-    the edges like a random pop-up character. **Rule (austin): Pip only peeks in from a side, a corner or the top,
+  - **bunny**: Pip, the AI helper bunny (austin, 2026-12-15): **its own phone-shaped green screen** (1080×1920), opened
+    as a separate browser window (`/w/bunny`, button "Open as its own phone-size window" → `?popup=1`, sized to 9:16).
+    austin lays that window over his TikTok LIVE and chroma-keys it, so Pip appears **in front of the panels**. It is
+    NOT part of `/studio` or the panes' layout (`own: true` in `windows.js`); the preview shows it as a separate phone.
+    Pip pops in and out from the edges of that phone screen like a random pop-up character. **Rule (austin): Pip only peeks in from a side, a corner or the top,
     tilted as if poking its face in from outside, and never walks into the screen**; a puffy tan cloud comes in with
     it so the panels behind get a soft edge (solid, not a fade, so the chroma key stays clean). Pip answers
     **one chat message every 5 seconds, one sentence max**, preferring viewers it hasn't answered yet; chirpy murmur
     voice. Nothing half-transparent on the green (no shadow under Pip). (A first version put Pip in its own small
-    strip with the viewer's buddy next to it: austin said that was the wrong idea.) Brain: free built-in replies, a free local AI (Ollama), or Claude with austin's key.
+    strip with the viewer's buddy next to it, and a second laid Pip over the whole wide studio screen: austin said
+    both were the wrong idea.) Brain: free built-in replies, a free local AI (Ollama), or Claude with austin's key.
     austin plays his own non-copyright music from YouTube in a separate tab.
   - **Sound effects** for joins, big events and the K.O. play from the chibi pane only (austin, 2026-12-15), kept
     sparse ("too many dings"): no sound for level ups, achievements or roses; each sound waits before repeating.
