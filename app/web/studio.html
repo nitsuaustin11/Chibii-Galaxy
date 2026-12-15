@@ -7,7 +7,8 @@
   <link rel="stylesheet" href="/css/theme.css">
   <style>
     /* A 1920x1080 canvas of separate mini windows with gaps between them.
-       In TikTok LIVE Studio, capture this browser window once per region and crop each to one panel. */
+       In TikTok LIVE Studio, capture this browser window once per region and crop each to one panel.
+       /studio?phone shows the same panes arranged on a 1080x1920 phone screen, to check they all fit. */
     body { overflow: hidden; }
     #canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
     .slot { position: absolute; }
@@ -48,9 +49,11 @@
     import { loadAssets } from '/js/assets.js';
     import { mountWindow } from '/js/frame.js';
 
-    const KEY = 'cg-studio-layout-v3';
+    const PHONE = new URLSearchParams(location.search).has('phone');
+    const CW = PHONE ? 1080 : 1920, CH = PHONE ? 1920 : 1080;
+    const KEY = PHONE ? 'cg-phone-layout-v1' : 'cg-studio-layout-v4';
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    const layout = Object.fromEntries(WINDOWS.map((w) => [w.id, { x: w.pos[0], y: w.pos[1], w: w.size[0], h: w.size[1], hidden: false, ...(saved.panels?.[w.id] || {}) }]));
+    const layout = Object.fromEntries(WINDOWS.map((w) => [w.id, { ...(PHONE ? { x: w.phone[0], y: w.phone[1], w: w.phone[2], h: w.phone[3] } : { x: w.pos[0], y: w.pos[1], w: w.size[0], h: w.size[1] }), hidden: false, ...(saved.panels?.[w.id] || {}) }]));
     let bg = new URLSearchParams(location.search).get('bg') || saved.bg || 'cream';
     let snap = true;
     const save = () => localStorage.setItem(KEY, JSON.stringify({ panels: layout, bg }));
@@ -58,7 +61,8 @@
     setBg(bg);
 
     const canvas = document.getElementById('canvas');
-    const fitCanvas = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); canvas.style.transform = `scale(${s})`; canvas.dataset.scale = s; };
+    canvas.style.width = `${CW}px`; canvas.style.height = `${CH}px`;
+    const fitCanvas = () => { const s = Math.min(innerWidth / CW, innerHeight / CH); canvas.style.transform = `scale(${s})`; canvas.dataset.scale = s; };
     addEventListener('resize', fitCanvas); fitCanvas();
 
     await loadAssets();
@@ -67,7 +71,7 @@
       const el = document.createElement('div');
       el.className = 'slot';
       el.innerHTML = `<div class="tag"></div><div class="grip"></div>`;
-      el.querySelector('.tag').textContent = `${def.title}  ·  /w/${def.id}`;
+      el.querySelector('.tag').textContent = `${def.title}  ·  /w/${def.id}  (${def.views.map((v) => v.id).join(', ')})`;
       canvas.append(el);
       slots[def.id] = el;
       const box = document.createElement('div');

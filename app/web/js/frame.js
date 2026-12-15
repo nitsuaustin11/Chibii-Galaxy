@@ -1,5 +1,6 @@
 // Puts a window at its design size and scales it to fill its box, keeping its shape.
 import { on } from './client.js';
+import { ROTATE_MS } from './windows.js';
 
 export async function mountWindow(box, def, { fit = 'contain' } = {}) {
   const [w, h] = def.size;
@@ -17,8 +18,7 @@ export async function mountWindow(box, def, { fit = 'contain' } = {}) {
   };
   new ResizeObserver(scale).observe(box);
   scale();
-  const mod = await def.load();
-  mod.mount(stage);
+  await mountViews(stage, def);
 
   const offline = document.createElement('div');
   offline.className = 'cg-offline';
@@ -27,6 +27,41 @@ export async function mountWindow(box, def, { fit = 'contain' } = {}) {
   stage.append(offline);
   offline.style.display = 'none';
   return stage;
+}
+
+/**
+ * Mount every screen of a pane, stacked, and show one at a time. All screens stay live so they
+ * are up to date when their turn comes. Rotation follows the clock, so separate browser windows
+ * of the same pane stay in step.
+ */
+async function mountViews(stage, def) {
+  const pin = new URLSearchParams(location.search).get('view');
+  const views = def.views.filter((v) => !pin || v.id === pin);
+  const layers = [];
+  for (const v of views.length ? views : def.views) {
+    const layer = document.createElement('div');
+    layer.className = 'cg-view';
+    layer.dataset.view = v.id;
+    stage.append(layer);
+    (await v.load()).mount(layer);
+    layers.push(layer);
+  }
+  if (layers.length > 1) {
+    const dots = document.createElement('div');
+    dots.className = 'cg-dots';
+    dots.innerHTML = layers.map(() => '<i></i>').join('');
+    stage.append(dots);
+  }
+  let shown = -1;
+  const tick = () => {
+    const i = Math.floor(Date.now() / (def.rotateMs || ROTATE_MS)) % layers.length;
+    if (i === shown) return;
+    layers.forEach((l, k) => l.classList.toggle('on', k === i));
+    stage.querySelectorAll('.cg-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    shown = i;
+  };
+  tick();
+  setInterval(tick, 250);
 }
 
 /** ?bg=transparent|green|magenta|cream|meadow|dark */

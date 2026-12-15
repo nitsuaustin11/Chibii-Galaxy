@@ -93,7 +93,8 @@
     <section class="wide">
       <h2>Capture windows</h2>
       <p class="small">Either open <a href="/studio" target="_blank">/studio</a> full screen and crop each panel in LIVE Studio
-        (press <b>E</b> there to move and resize panels), or open any window on its own and capture that browser window.
+        (press <b>E</b> there to move and resize panes), or open any pane on its own and capture that browser window.
+        Each pane rotates its screens every 15 seconds. <a href="/studio?phone" target="_blank">/studio?phone</a> shows how the 4 panes fit on a phone.
         Add <code>?bg=green</code> for a chroma-key background.</p>
       <div class="links" id="links"></div>
     </section>
@@ -113,7 +114,7 @@
     for (const w of WINDOWS) {
       const a = document.createElement('a');
       a.href = `/w/${w.id}`; a.target = '_blank';
-      a.textContent = `${w.title} (${w.size[0]}×${w.size[1]})`;
+      a.textContent = `${w.title} (${w.size[0]}×${w.size[1]}): ${w.views.map((v) => v.title).join(' / ')}`;
       $('links').append(a);
     }
 

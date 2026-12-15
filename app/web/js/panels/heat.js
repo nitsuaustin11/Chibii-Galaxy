@@ -21,18 +21,18 @@ export function mount(root) {
       <div class="slices"></div>
     </div>
     <style>
-      .heat-panel { padding: 10px 16px 14px; gap: 6px; }
+      .heat-panel { padding: 12px 20px 16px; gap: 8px; }
       .heat-panel .top { display: flex; align-items: center; justify-content: space-between; }
-      .heat-panel .cg-title { margin: 0; font-size: 21px; padding: 3px 16px 5px; }
-      .heat-panel .name { font-size: 26px; font-weight: 700; padding-right: 4px; transform-origin: right center; }
+      .heat-panel .cg-title { margin: 0; font-size: 24px; padding: 3px 18px 6px; }
+      .heat-panel .name { font-size: 34px; margin-right: 40px; font-weight: 700; padding-right: 4px; transform-origin: right center; }
       .heat-panel .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-      .heat-panel .seg { position: relative; height: 28px; border: 4px solid var(--cg-ink); border-radius: 10px; background: #f1dfb8; overflow: hidden; }
+      .heat-panel .seg { position: relative; height: 40px; border: 4px solid var(--cg-ink); border-radius: 10px; background: #f1dfb8; overflow: hidden; }
       .heat-panel .seg i { position: absolute; inset: 0 auto 0 0; width: 0; background-image: linear-gradient(rgba(255,255,255,.55), rgba(255,255,255,0) 50%), repeating-linear-gradient(-45deg, rgba(255,255,255,.3) 0 8px, transparent 8px 16px); background-size: 100% 100%, 22px 22px; animation: cg-stripes .8s linear infinite; }
       .heat-panel .seg.full { animation: cg-pulse-glow 1.4s ease-in-out infinite; }
       .heat-panel .seg.full:nth-child(4) { animation: cg-pulse-glow 1s ease-in-out infinite, cg-wiggle .5s infinite; }
-      .heat-panel .row2 { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 17px; }
-      .heat-panel .lpm .v { font-size: 30px; -webkit-text-stroke-width: 7px; }
-      .heat-panel .cg-chip { font-size: 15px; padding: 2px 10px; }
+      .heat-panel .row2 { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 20px; }
+      .heat-panel .lpm .v { font-size: 40px; -webkit-text-stroke-width: 7px; }
+      .heat-panel .cg-chip { font-size: 18px; padding: 3px 12px; }
       .heat-panel .slices { flex: 1; min-height: 30px; display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0; background: rgba(255,255,255,.6); border: 3px solid var(--cg-ink); border-radius: 12px; }
       .heat-panel .slices b { flex: 1; min-height: 3px; border-radius: 4px 4px 1px 1px; transition: height .9s cubic-bezier(.3,1.4,.5,1), background-color .9s; }
     </style>`;

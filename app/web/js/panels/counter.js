@@ -21,12 +21,12 @@ export function mount(root) {
       .counter-panel { align-items: center; gap: 2px; }
       .counter-panel .cg-title { margin: 10px 0 0; font-size: 22px; padding: 4px 20px 6px; }
       .counter-panel .row { display: flex; align-items: center; justify-content: center; gap: 10px; position: relative; width: 100%; }
-      .counter-panel .ico { font-size: 54px; line-height: 0; animation: cg-wiggle 2s ease-in-out infinite; }
+      .counter-panel .ico { font-size: 70px; line-height: 0; animation: cg-wiggle 2s ease-in-out infinite; }
       .counter-panel .ico.spin { animation: cg-bump .35s ease-out; }
-      .counter-panel .big { font-size: 66px; line-height: 1.1; letter-spacing: 1px; transform-origin: 50% 60%; }
+      .counter-panel .big { font-size: 80px; line-height: 1.1; letter-spacing: 1px; transform-origin: 50% 60%; }
       .counter-panel .stats { display: flex; gap: 8px; }
-      .counter-panel .cg-chip { font-size: 15px; padding: 2px 10px; }
-      .counter-panel .pops { position: absolute; right: 30px; top: 50px; width: 1px; height: 1px; }
+      .counter-panel .cg-chip { font-size: 17px; padding: 2px 12px; }
+      .counter-panel .pops { position: absolute; right: 120px; top: 20px; width: 1px; height: 1px; }
       .counter-panel .pop { position: absolute; font-weight: 700; font-size: 30px; color: #ffe27a; -webkit-text-stroke: 6px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.3s ease-out forwards; white-space: nowrap; }
     </style>`;
   const bigEl = root.querySelector('.big');

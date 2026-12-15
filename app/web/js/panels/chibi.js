@@ -2,6 +2,7 @@
 import { on } from '../client.js';
 import { art, chibiPlaceholder, assetUrl, icon, buddyUrl } from '../assets.js';
 import { esc, short } from '../util.js';
+import { mount as mountAlerts } from './toast.js';
 
 export function mount(root) {
   const bg = assetUrl('backgrounds/chibi-scene');
@@ -11,6 +12,7 @@ export function mount(root) {
         ${bg ? '' : `<div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="hill"></div>`}
         <div class="stage-name cg-title leaf"></div>
         <div class="chibi-wrap"><div class="chibi"></div><div class="shadow"></div></div>
+        <div class="alerts"></div>
         <div class="friends"></div>
         <div class="sparkles"></div>
       </div>
@@ -26,7 +28,8 @@ export function mount(root) {
       .chibi-panel .cloud.c1 { width: 120px; left: 40px; top: 90px; } .chibi-panel .cloud.c2 { width: 90px; right: 150px; top: 150px; }
       .chibi-panel .hill { position: absolute; left: -10%; right: -10%; bottom: -120px; height: 260px; background: #9fd07a; border-radius: 50%; border-top: 5px solid #7fb35d; }
       .chibi-panel .stage-name { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 3; font-size: 32px; }
-      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 70px; width: 300px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 6px 0 rgba(90,58,34,.18)); }
+      .chibi-panel .alerts { position: absolute; left: 12px; right: 12px; top: 74px; height: 130px; z-index: 6; pointer-events: none; }
+      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 90px; width: 380px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 6px 0 rgba(90,58,34,.18)); }
       .chibi-panel .heart { position: absolute; width: 34px; height: 34px; animation: cg-heart 1.6s ease-out forwards; }
       .chibi-panel .heart .cg-icon { width: 100%; height: 100%; }
       .chibi-panel .foot .cg-bar { height: 32px; }
@@ -39,19 +42,22 @@ export function mount(root) {
       .chibi-panel .sparkle { position: absolute; width: 26px; height: 26px; animation: cg-twinkle 1s ease-out forwards; }
       .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 34px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
       .chibi-panel .friends { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-      .chibi-panel .friend { position: absolute; width: 74px; transition: left 3s linear, opacity .5s; animation: cg-pop-in .5s ease-out; }
+      .chibi-panel .friend { position: absolute; width: 92px; transition: left 3s linear, opacity .5s; animation: cg-pop-in .5s ease-out; }
       .chibi-panel .friend .body { transform-origin: 50% 100%; }
       .chibi-panel .friend.walk .body { animation: cg-waddle .45s ease-in-out infinite; }
       .chibi-panel .friend.hop .body { animation: cg-hop .55s ease-out; }
       .chibi-panel .friend img { width: 100%; display: block; filter: drop-shadow(0 4px 0 rgba(60,90,30,.3)); transition: transform .2s; }
       .chibi-panel .friend.left img { transform: scaleX(-1); }
-      .chibi-panel .friend .tag { position: absolute; left: 50%; bottom: 100%; translate: -50% 4px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
-        font-size: 13px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--cg-ink); paint-order: stroke fill; }
+      .chibi-panel .friend .tag { position: absolute; left: 50%; bottom: 100%; translate: -50% 4px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
+        font-size: 16px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--cg-ink); paint-order: stroke fill; }
       .chibi-panel .friend.gone { opacity: 0; }
       @keyframes cg-waddle { 0%, 100% { transform: rotate(-5deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-5px); } }
       .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
       .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
     </style>`;
+
+  // only the big moments pop up here (evolutions, the chibi growing, gifts), one at a time
+  mountAlerts(root.querySelector('.alerts'), { kinds: ['evolve', 'stage', 'gift'], maxQueue: 3 });
 
   const chibi = root.querySelector('.chibi');
   const nameEl = root.querySelector('.stage-name');
@@ -111,7 +117,7 @@ export function mount(root) {
       el.querySelector('.tag').textContent = u.nickname;
       const x = 4 + Math.random() * 78;
       el.style.left = `${x}%`;
-      el.style.bottom = `${6 + (i % 4) * 14}px`;
+      el.style.bottom = `${8 + (i % 4) * 16}px`;
       el.style.zIndex = String(10 - (i % 4));
       friendsEl.append(el);
       const f = { el, x, timer: 0 };
@@ -163,7 +169,7 @@ export function mount(root) {
     el.className = 'heart';
     el.innerHTML = icon('like');
     el.style.left = `${35 + Math.random() * 30}%`;
-    el.style.bottom = `${300 + Math.random() * 40}px`;
+    el.style.bottom = `${400 + Math.random() * 40}px`;
     el.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
     el.style.setProperty('--rot', `${(Math.random() - 0.5) * 60}deg`);
     sparkles.append(el);

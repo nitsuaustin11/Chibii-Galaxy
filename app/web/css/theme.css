@@ -167,3 +167,10 @@ body.bg-dark { background: #2b2220; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+
+/* ---------- pane screens (one visible at a time) ---------- */
+.cg-view { position: absolute; inset: 0; opacity: 0; visibility: hidden; transform: scale(.96) translateY(10px); transition: opacity .5s, transform .5s cubic-bezier(.3,1.4,.5,1), visibility 0s .5s; }
+.cg-view.on { opacity: 1; visibility: visible; transform: none; transition: opacity .5s, transform .5s cubic-bezier(.3,1.4,.5,1), visibility 0s; }
+.cg-dots { position: absolute; right: 22px; top: 22px; display: flex; gap: 5px; z-index: 30; }
+.cg-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.7); border: 2px solid var(--cg-ink); transition: background .3s, transform .3s; }
+.cg-dots i.on { background: var(--cg-sun); transform: scale(1.25); }

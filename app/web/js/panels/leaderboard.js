@@ -16,22 +16,22 @@ export function mount(root) {
       <div class="cg-body"><ol class="list"></ol><div class="empty cg-muted">Tap the screen to join!</div></div>
     </div>
     <style>
-      .lb-panel .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-      .lb-panel li { display: flex; align-items: center; gap: 10px; padding: 3px 12px 3px 8px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 18px; }
+      .lb-panel .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+      .lb-panel li { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; box-shadow: 0 4px 0 rgba(90,58,34,.2); background: #fff; border: 3px solid var(--cg-ink); border-radius: 18px; }
       .lb-panel li.r1 { background: #fff3c4; } .lb-panel li.r2 { background: #f1f3f6; } .lb-panel li.r3 { background: #fbe3cf; }
       .lb-panel .rank { width: 34px; text-align: center; font-weight: 700; font-size: 22px; flex: none; }
       .lb-panel .rank .cg-icon { width: 32px; height: 32px; }
-      .lb-panel .cg-avatar { width: 36px; height: 36px; font-size: 16px; }
-      .lb-panel .name { flex: 1; min-width: 0; font-weight: 600; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .lb-panel .cg-avatar { width: 50px; height: 50px; font-size: 20px; }
+      .lb-panel .name { flex: 1; min-width: 0; font-weight: 700; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .lb-panel .evo { font-size: 14px; color: var(--cg-ink-soft); margin-left: 4px; }
-      .lb-panel .pts { font-weight: 700; font-size: 20px; white-space: nowrap; }
+      .lb-panel .pts { font-weight: 700; font-size: 22px; white-space: nowrap; }
       .lb-panel .empty { text-align: center; margin-top: 30px; font-size: 22px; font-weight: 600; }
     </style>`;
   const list = root.querySelector('.list');
   const empty = root.querySelector('.empty');
   let last = '';
   on('state', (s) => {
-    const rows = s.leaderboard.slice(0, 8); // 8 fit the window; the server keeps 10
+    const rows = s.leaderboard.slice(0, 10);
     empty.style.display = rows.length ? 'none' : '';
     const html = rows.map((r) => `
       <li class="r${r.rank}">

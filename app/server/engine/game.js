@@ -467,11 +467,10 @@ export class GameEngine extends EventEmitter {
   }
 
   /** Public summary of a viewer for the spotlight card. */
-  viewerCard(p) {
+  viewerCard(p, sorted = this.ranked()) {
     if (!p) return null;
     const t = this.transient.get(p.id);
     const now = this.now();
-    const sorted = this.ranked();
     return {
       ...this.userRef(p),
       sprites: Math.floor(p.sprites),
@@ -550,6 +549,7 @@ export class GameEngine extends EventEmitter {
   publicState() {
     const now = this.now();
     const rates = this.rates(now);
+    const sorted = this.ranked();
     if (this.spotlight.id && !this.profiles.has(this.spotlight.id)) this.spotlight.id = null;
     return {
       streamer: this.streamer,
@@ -561,10 +561,18 @@ export class GameEngine extends EventEmitter {
         spritesPerSecond: Math.round(rates.spritesPerMinute / 60),
       },
       rates,
-      leaderboard: this.ranked()
+      leaderboard: sorted
         .slice(0, GAME.leaderboardSize)
         .map((p, i) => ({ rank: i + 1, ...this.userRef(p), lifetimeSprites: Math.floor(p.lifetimeSprites), evolutionCount: p.evolutionCount })),
-      spotlight: this.viewerCard(this.profiles.get(this.spotlight.id)),
+      spotlight: this.viewerCard(this.profiles.get(this.spotlight.id), sorted),
+      // viewers seen recently, for the profile view that shows a random one every few seconds
+      cards: [...this.profiles.values()]
+        .filter((p) => now - p.lastSeen < GAME.profileCards.recentMs)
+        .sort((a, b) => b.lastSeen - a.lastSeen)
+        .slice(0, GAME.profileCards.max)
+        .map((p) => this.viewerCard(p, sorted)),
+      // #profile asks pin that viewer's card until this time
+      spotlightHoldUntil: this.spotlight.holdUntil,
       feed: this.feed.slice(0, 20),
       evolution: { requiredSprites: GAME.evolution.requiredSprites, choices: Object.keys(GAME.evolution.choices) },
     };

@@ -13,7 +13,8 @@ const MESSAGE = {
   follow: (f) => ({ ic: 'follow', title: 'New friend!', text: `<b>${esc(f.user.nickname)}</b> followed`, cls: 'pink', ms: 2200 }),
 };
 
-export function mount(root) {
+/** opts.kinds: only these alert kinds show (default: all). */
+export function mount(root, opts = {}) {
   root.innerHTML = `<div class="cg-panel clear toast-panel"></div>
     <style>
       .toast-panel { display: grid; place-items: center; }
@@ -43,10 +44,13 @@ export function mount(root) {
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { panel.innerHTML = ''; next(); }, 320); }, queue.length > 4 ? 1200 : m.ms);
   };
   on('fx', (f) => {
+    if (opts.kinds && !opts.kinds.includes(f.kind)) return;
+    if (opts.minDiamonds && f.kind === 'gift' && f.diamonds < opts.minDiamonds) return;
     const m = MESSAGE[f.kind]?.(f);
     if (!m) return;
     m.user = f.user;
-    if (queue.length > 12) queue.splice(0, queue.length - 12);
+    const cap = opts.maxQueue || 12;
+    if (queue.length >= cap) queue.splice(0, queue.length - cap + 1);
     queue.push(m);
     if (!busy) next();
   });

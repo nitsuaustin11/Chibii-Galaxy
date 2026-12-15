@@ -145,6 +145,8 @@ export const GAME = {
 
   // ---------- Display ----------
   leaderboardSize: 10,
+  // Profile view: shows a random recently-seen viewer, switching every few seconds
+  profileCards: { recentMs: 10 * 60_000, max: 25 },
   // How long a #profile request keeps that viewer on the spotlight card
   spotlightHoldMs: 15_000,
   feedSize: 40,
