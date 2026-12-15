@@ -68,3 +68,14 @@ Not recommended:
 | Date | Workflow | Model | Runs | Credits before | Credits after | Per run |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | Balance check only | — | 0 | 1,010 | 1,010 | — |
+
+## Price quotes (free; Higgsfield quotes without running anything, 2026-12-15)
+
+| Job | Model | Quoted credits per run |
+| --- | --- | --- |
+| Character sheet / turnaround image, 1k | Nano Banana 2.1 | 1.5 |
+| Character sheet image, 2k | Seedream 5.5 | 1.5 |
+| 3D model from 1-5 views, no texture, fast | Rodin Gen-2.5 Fast (Extreme-Low) | 3 |
+| 3D model from 2-4 views, no texture | Tripo H3.1 Multiview | 6 |
+
+A quote isn't the bill: the pilot still checks the balance before and after.
