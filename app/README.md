@@ -3,7 +3,7 @@
 A cozy idle game for a TikTok LIVE. Viewers' taps, comments, shares, follows and gifts earn sprites,
 level up their own progress, and grow the central chibi everyone shares.
 
-Everything on screen is its own **mini window**, so TikTok LIVE Studio can capture each one as a separate,
+Everything on screen lives in one of 4 **panes**, so TikTok LIVE Studio can capture each one as a separate,
 shapeable region. Nothing depends on being next to anything else.
 
 > The old Python code at the repo root is kept for reference only. This folder is the fresh rebuild.
@@ -27,7 +27,16 @@ Then open:
 | http://localhost:4747/ | Every window with its own link and size. |
 | http://localhost:4747/w/&lt;name&gt; | One window on its own page, scaled to fill the browser window. |
 
-Window names: `chibi`, `counter`, `leaderboard`, `feed`, `spotlight`, `heat`, `commands`, `toast`.
+There are 4 panes, each showing one screen at a time and rotating every 15 seconds:
+
+| Pane | Size | Screens |
+| --- | --- | --- |
+| `/w/chibi` | 600×880 | central chibi in the meadow (big moments pop up here) |
+| `/w/viewers` | 440×880 | keeper cards (a random viewer every 3s) / leaderboard / big moments |
+| `/w/sprites` | 800×200 | community sprites / how to play |
+| `/w/bars` | 800×300 | sprites per minute + top 3 earners / likes per minute |
+
+Add `?view=leaderboard` (any screen id) to pin one screen. `/studio?phone` shows the 4 panes on a 1080×1920 phone screen.
 Add `?bg=green` (or `magenta`, `cream`, `meadow`, `dark`, `transparent`) to any window or the studio.
 
 ### Two ways to capture in LIVE Studio
