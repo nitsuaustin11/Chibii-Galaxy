@@ -230,3 +230,22 @@ test('first like of a stream sends one welcome; levels go up every 1,000 lifetim
   await send('like', 'cy', { count: 1 });
   assert.equal(fx.filter((f) => f.kind === 'hello' && f.user.id === 'cy').length, 2);
 });
+
+test('only viewers who interact are on the field; watching alone is not enough', async () => {
+  const { engine, send, tick } = await setup();
+  const onField = () => engine.publicState().rates.active.map((u) => u.id).sort();
+  await send('join', 'watcher');
+  await send('share', 'sharer');
+  await send('follow', 'follower');
+  await send('comment', 'chatter', { text: 'hello there!' });
+  await send('like', 'tapper', { count: 3 });
+  assert.deepEqual(onField(), ['chatter', 'follower', 'sharer', 'tapper']); // not the watcher
+  tick(40_000);
+  await send('like', 'tapper');
+  tick(25_000); // 65s after the others' last interaction, 25s after tapper's
+  assert.deepEqual(onField(), ['tapper']);
+  await send('comment', 'sharer', { text: 'back again' }); // any interaction brings them back
+  assert.deepEqual(onField(), ['sharer', 'tapper']);
+  tick(61_000);
+  assert.deepEqual(onField(), []);
+});

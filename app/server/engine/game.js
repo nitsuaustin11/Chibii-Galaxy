@@ -47,6 +47,7 @@ export class GameEngine extends EventEmitter {
     this.spotlight = { id: null, holdUntil: 0 };
     this.lastStageIndex = 0;
     this.greeted = new Set();
+    this.lastAct = new Map(); // viewer id -> their last real interaction (not just watching)
     this.saveTimer = null;
   }
 
@@ -64,6 +65,7 @@ export class GameEngine extends EventEmitter {
     this.gainLog = [];
     this.spotlight = { id: null, holdUntil: 0 };
     this.greeted = new Set(); // viewers who got their welcome this stream
+    this.lastAct = new Map();
     const meta = (await this.store.loadStreamer(streamer)) || {};
     this.community = { totalSprites: meta.totalSprites || 0, sessionSprites: 0, players: meta.players || 0 };
     this.lastStageIndex = centralStage(this.community.totalSprites).index;
@@ -180,7 +182,12 @@ export class GameEngine extends EventEmitter {
         return;
     }
 
-    if (ev.type !== 'join') p.lastSeen = now;
+    if (ev.type !== 'join') {
+      p.lastSeen = now;
+      // any interaction (like, comment, share, follow, gift) puts their chibi on the field; just watching doesn't
+      this.lastAct.delete(id);
+      this.lastAct.set(id, now);
+    }
     const earned = checkAchievements(p, now);
     for (const a of earned) {
       p.upgradeStones += GAME.stones.perAchievement;
@@ -570,14 +577,14 @@ export class GameEngine extends EventEmitter {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([id, spm]) => ({ ...this.userRef(this.profiles.get(id)), spm }));
-    // most recently active viewers (last minute), newest first, for the meadow friends
-    const seen = new Set();
+    // viewers who interacted in the last minute, newest first: their chibis are on the field.
+    // Watching alone doesn't count, so a chibi leaves about a minute after its viewer's last interaction.
     const active = [];
-    for (let i = this.gainLog.length - 1; i >= 0 && active.length < GAME.rates.meadowFriends; i--) {
-      const id = this.gainLog[i][2];
-      if (seen.has(id) || !this.profiles.has(id)) continue;
-      seen.add(id);
-      active.push(this.userRef(this.profiles.get(id)));
+    for (const [id, ts] of this.lastAct) if (ts < cut) this.lastAct.delete(id);
+    const recent = [...this.lastAct.keys()];
+    for (let i = recent.length - 1; i >= 0 && active.length < GAME.rates.meadowFriends; i--) {
+      const p = this.profiles.get(recent[i]);
+      if (p) active.push(this.userRef(p));
     }
     return {
       active,

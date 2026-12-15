@@ -179,6 +179,9 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   since their last spotlight first, then most sprites/min). What it shows: name + level, sprites a minute (and a
   second), Power (sprites per tap, combo, share, idle per minute), Stones (upgrade + power stones), and upgrade
   levels. Welcome cards wait during it (one already showing lands right away).
+- Who is on the field: a viewer's chibi lands on any interaction (like, comment, share, follow, gift) and leaves
+  about **1 minute** after their last one (austin: watching alone doesn't keep a chibi on the field). The minute
+  is a guess (`rates.active` in `engine/game.js`, `QUIET_LEAVE_S` in `world.js`).
 - Name tags on every buddy: in a crowd, names that would cover each other take turns (most recently active first).
 - The "Lv N!" tag over a buddy when it levels up, and the small evolution window (top-left: now → next, "12/20 · round 2").
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.
