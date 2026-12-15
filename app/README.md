@@ -64,8 +64,10 @@ Without Firebase set up, the same data is saved to `app/data/<streamer>.json`, s
 
 To switch on Firestore:
 
-1. In the [Firebase console](https://console.firebase.google.com/) create a project and add **Firestore
-   Database** (production mode is fine: the app uses a server key, not browser access).
+1. In the [Firebase console](https://console.firebase.google.com/) open the project (`chibi-galaxy`) and
+   add a **Firestore Database** if it doesn't have one yet (production mode is fine).
+   The web "firebaseConfig" snippet isn't used: the game saves from your computer with a private key,
+   so nobody can edit viewers' progress from a browser.
 2. Project settings → Service accounts → **Generate new private key**. Save the file as
    `app/firebase-service-account.json` (it's git-ignored; never share it).
 3. `cp .env.example .env` and check `FIREBASE_SERVICE_ACCOUNT` points at that file.

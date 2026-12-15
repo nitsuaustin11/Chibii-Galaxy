@@ -35,8 +35,8 @@ export const GAME = {
 
   // ---------- Idle ----------
   // Idle is paid when the viewer next interacts, for the seconds since their last interaction.
-  // GUESS: capped so someone returning a week later doesn't get a giant payout. Set to null for no cap.
-  idle: { minSeconds: 1, capSeconds: 3600 },
+  // No cap (austin, 2026-12-15). Set capSeconds to a number of seconds to add one.
+  idle: { minSeconds: 1, capSeconds: null },
 
   // ---------- Follow ----------
   follow: { idleMult: 2 },
@@ -92,7 +92,7 @@ export const GAME = {
       combo: { label: 'Combo', perStone: 0.5 }, // +0.5 per stone to the active combo tiers
       stones: { label: 'Starting stones', perStone: 100 }, // +100 starting upgrade stones per stone
     },
-    // GUESS: unspent upgrade stones reset to your "starting stones" on evolution
+    // Unspent upgrade stones reset to your "starting stones" on evolution (confirmed by austin)
     resetUnspentStones: true,
   },
 
@@ -105,8 +105,8 @@ export const GAME = {
   },
 
   // ---------- Central chibi (stream-wide) ----------
-  // GUESS: the central chibi grows from ALL viewers' sprites combined, across every stream
-  // (saved with the streamer), so it keeps evolving over weeks. Names and thresholds are placeholders.
+  // The central chibi grows from ALL viewers' sprites combined, across every stream.
+  // austin: its growth is its own thing for now and not tied to viewer evolution. Names/thresholds are placeholders.
   centralChibi: {
     stages: [
       { name: 'Egg', at: 0 },
