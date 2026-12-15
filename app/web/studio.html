@@ -7,8 +7,7 @@
   <link rel="stylesheet" href="/css/theme.css">
   <style>
     /* A 1920x1080 canvas of separate mini windows with gaps between them.
-       In TikTok LIVE Studio, capture this browser window once per region and crop each to one panel.
-       /studio?phone shows the same panes arranged on a 1080x1920 phone screen, to check they all fit. */
+       In TikTok LIVE Studio, capture this browser window once per region and crop each to one panel. */
     body { overflow: hidden; }
     #canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
     .slot { position: absolute; }
@@ -49,11 +48,10 @@
     import { loadAssets } from '/js/assets.js';
     import { mountWindow } from '/js/frame.js';
 
-    const PHONE = new URLSearchParams(location.search).has('phone');
-    const CW = PHONE ? 1080 : 1920, CH = PHONE ? 1920 : 1080;
-    const KEY = PHONE ? 'cg-phone-layout-v1' : 'cg-studio-layout-v4';
+    const CW = 1920, CH = 1080;
+    const KEY = 'cg-studio-layout-v4';
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    const layout = Object.fromEntries(WINDOWS.map((w) => [w.id, { ...(PHONE ? { x: w.phone[0], y: w.phone[1], w: w.phone[2], h: w.phone[3] } : { x: w.pos[0], y: w.pos[1], w: w.size[0], h: w.size[1] }), hidden: false, ...(saved.panels?.[w.id] || {}) }]));
+    const layout = Object.fromEntries(WINDOWS.map((w) => [w.id, { x: w.pos[0], y: w.pos[1], w: w.size[0], h: w.size[1], hidden: false, ...(saved.panels?.[w.id] || {}) }]));
     let bg = new URLSearchParams(location.search).get('bg') || saved.bg || 'cream';
     let snap = true;
     const save = () => localStorage.setItem(KEY, JSON.stringify({ panels: layout, bg }));

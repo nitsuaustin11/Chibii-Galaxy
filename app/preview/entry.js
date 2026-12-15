@@ -5,19 +5,20 @@ import { useInlineAssets } from '../web/js/assets.js';
 
 useInlineAssets(window.__CG_ASSETS || {});
 
-// the 4 panes arranged on a 1080x1920 phone screen
+// the 4 panes as they sit on the /studio screen (1920x1080)
 const canvas = document.getElementById('canvas');
 const fit = () => {
   const wrap = document.getElementById('wrap');
-  const s = wrap.clientWidth / 1080;
+  const s = wrap.clientWidth / 1920;
+  const bottom = Math.max(...WINDOWS.map((w) => w.pos[1] + w.size[1])) + 30;
   canvas.style.transform = `scale(${s})`;
-  wrap.style.height = `${1920 * s}px`;
+  wrap.style.height = `${bottom * s}px`;
 };
 new ResizeObserver(fit).observe(document.getElementById('wrap'));
 for (const def of WINDOWS) {
   const el = document.createElement('div');
   el.className = 'slot';
-  const [x, y, w, h] = def.phone;
+  const [x, y] = def.pos, [w, h] = def.size;
   Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   canvas.append(el);
   mountWindow(el, def);

@@ -36,7 +36,7 @@ There are 4 panes, each showing one screen at a time and rotating every 15 secon
 | `/w/sprites` | 800×200 | community sprites / how to play |
 | `/w/bars` | 800×300 | sprites per minute + top 3 earners / likes per minute |
 
-Add `?view=leaderboard` (any screen id) to pin one screen. `/studio?phone` shows the 4 panes on a 1080×1920 phone screen.
+Add `?view=leaderboard` (any screen id) to pin one screen.
 Add `?bg=green` (or `magenta`, `cream`, `meadow`, `dark`, `transparent`) to any window or the studio.
 
 ### Two ways to capture in LIVE Studio
