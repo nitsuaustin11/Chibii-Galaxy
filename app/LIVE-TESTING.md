@@ -59,7 +59,8 @@ With the game running, open each pane in **its own browser window** (File → Ne
 
 | Pane | Address | Shape |
 | --- | --- | --- |
-| Chibi world | <http://localhost:4747/w/chibi> | tall, about 600 × 880 |
+| Title | <http://localhost:4747/w/title> | wide, about 800 × 180 (top of the screen) |
+| Chibi world (the villain fight) | <http://localhost:4747/w/chibi> | tall, about 600 × 880 |
 | Viewers (top keepers ↔ keeper cards) | <http://localhost:4747/w/viewers> | tall, about 440 × 880 |
 | Total sprites | <http://localhost:4747/w/sprites> | wide, about 800 × 200 |
 | Per-minute bars | <http://localhost:4747/w/bars> | wide, about 800 × 300 |
@@ -90,7 +91,8 @@ Or try it anywhere with nothing set up, using pretend viewers: <https://claude.a
 Use a second account on your phone (or a friend):
 
 - [ ] **First like** → a welcome card with their name, level and chibi, then the chibi jumps onto the field.
-- [ ] **Taps** → sprites fly out of *their* chibi into the growth bar, with a "+N" chip over them.
+- [ ] **Taps** → sprites fly out of *their* chibi into the villain, its HP bar goes down, and red damage numbers pop off it.
+- [ ] **Beat a villain** (a big gift helps) → "K.O.!", it goes poof, a 5 second countdown, then the next villain rises out of the ground.
 - [ ] **Their name** shows over their chibi.
 - [ ] The **spotlight** lands on them within a minute: sprites a minute, their bar, total added to the chibi.
 - [ ] **#profile** in chat → their keeper card on the viewers pane.

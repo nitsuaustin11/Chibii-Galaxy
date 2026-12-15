@@ -16,7 +16,7 @@ export function momentLine(e) {
     case 'follow': return { ic: 'follow', html: `${n}followed <span class="muted">· 2× idle</span>` };
     case 'share': return { ic: 'share', html: `${n}shared <span class="muted">· ${e.mult || 2}× taps</span>` };
     case 'evolve': return { ic: 'evo', html: `${n}evolved${e.choice ? ` into <b>${esc(e.choice)}</b>` : ''}` };
-    case 'stage': return { ic: 'sprite', html: `The chibi grew into <b>${esc(e.name || '')}</b>!` };
+    case 'stage': return { ic: 'trophy', html: `<b>${esc(e.prev || 'The villain')}</b> was defeated! <b>${esc(e.name || '')}</b> is next` };
     case 'upgrade': return { ic: 'stone', html: `${n}${esc(e.label || 'upgrade')} <span class="muted">→ level ${e.level ?? ''}</span>` };
     case 'achievement': return { ic: 'trophy', html: `${n}${esc(e.text)}` };
     default: return { ic: 'sprite', html: `${n}${esc(e.text)}` };

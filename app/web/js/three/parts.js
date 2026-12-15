@@ -182,45 +182,38 @@ export function levelUnlock(id, level) {
   return key ? UNLOCK_NAMES[key](b[key]) : 'a new look';
 }
 
-// ------------------------------------------------------------------ the central chibi's evolutions
-// 20 looks, each one adding a part to the last (names live in server/config/game.js, same order).
-// After the last one the stream starts again from the Egg, and the new round gets a new color.
-export const CENTRAL_EVOLUTIONS = [
-  null, // the egg is drawn on its own
-  { accessory: 'shell' },
-  {},
-  { feet: 'nubs' },
-  { top: 'seedling' },
-  { extra: 'flower' },
-  { ears: 'bunny' },
-  { body: 'fluff' },
-  { eyes: 'shiny' },
-  { arms: 'wings' },
-  { extra: 'bow' },
-  { ears: 'cat' },
-  { top: 'crest' },
-  { body: 'wool' },
-  { feet: 'paws' },
-  { mark: 'hood' },
-  { ears: 'horns' },
-  { top: 'spiky' },
-  { top: 'none', extra: 'none', accessory: 'bloom' },
-  { accessory: 'crown' },
+// ------------------------------------------------------------------ the villains
+// The middle of the field is a villain everyone attacks with their sprites. 20 villains in a row (names
+// in server/config/game.js, same order), then round 2 starts again with the first. Cute but mean:
+// angry brows, fangs, darker colors. Every look is a GUESS for austin to check.
+// tint: body color. face: a detail on the face. acc: cape | spikes | witch | crown. cape: cape color.
+export const VILLAINS = [
+  { design: { body: 'blob', ears: 'horns', top: 'none', feet: 'none' }, tint: 0xa8dc7a },                                    // Grumble
+  { design: { body: 'mochi', ears: 'cat', top: 'none' }, tint: 0x9aa5de, face: 'stache', acc: 'cape', cape: 0xc8475a },        // Sir Sulk
+  { design: { body: 'fluff', ears: 'horns', top: 'trio' }, tint: 0xeea0be, face: 'bandage' },                                 // Pouty Puff
+  { design: { body: 'bean', top: 'none', arms: 'tiny' }, tint: 0xbd9fe3, acc: 'witch' },                                       // Hexie
+  { design: { body: 'mochi', ears: 'fox', top: 'tuft', feet: 'paws' }, tint: 0xe98f7c },                                      // Snarl
+  { design: { body: 'chubby', top: 'none', feet: 'none' }, tint: 0xcdc6dc, face: 'monocle', acc: 'cape', cape: 0x7d4fa8 },     // Baron Boo
+  { design: { body: 'chubby', ears: 'bunny', top: 'none' }, tint: 0x9fcb8a, acc: 'spikes' },                                  // Thornbun
+  { design: { body: 'blob', top: 'crest' }, tint: 0xae90c9, face: 'bandage' },                                               // Gloomcap
+  { design: { body: 'mochi', top: 'fringe' }, tint: 0xf2ad6e, face: 'patch', acc: 'cape', cape: 0x3f5a8f },                   // Captain Cranky
+  { design: { body: 'wool', ears: 'ram', top: 'none' }, tint: 0xb6dcef },                                                     // Frostfang
+  { design: { body: 'mane', ears: 'bear', top: 'none', feet: 'paws' }, tint: 0xc0946e, face: 'stache' },                      // Mudmuffin
+  { design: { body: 'bean', top: 'spiky', arms: 'wings' }, tint: 0xd6e46e },                                                  // Spitespark
+  { design: { body: 'fluff', ears: 'lop', top: 'none', extra: 'bow' }, tint: 0xa3c6ea, face: 'monocle' },                      // Duchess Drizzle
+  { design: { body: 'mane', ears: 'bear', top: 'none', feet: 'paws' }, tint: 0xdc9466, face: 'bandage', acc: 'spikes' },       // Grizzlefang
+  { design: { body: 'chubby', ears: 'fox', top: 'none', arms: 'wings' }, tint: 0x8c93c4, acc: 'cape', cape: 0xc0394f },        // Count Crumb
+  { design: { body: 'blob', ears: 'gills', top: 'none', feet: 'none' }, tint: 0x94c6a0, face: 'stache' },                      // Bogbelly
+  { design: { body: 'mochi', ears: 'cat', top: 'none', feet: 'paws' }, tint: 0x958aa6, acc: 'witch' },                         // Jinx
+  { design: { body: 'bean', ears: 'antlers', top: 'none' }, tint: 0x8a80ab, face: 'monocle', acc: 'cape', cape: 0x4a3a6a },    // Lord Lurk
+  { design: { body: 'wool', ears: 'bull', top: 'none' }, tint: 0xcd8696, face: 'patch', acc: 'spikes' },                      // Rumblehorn
+  { design: { body: 'chubby', ears: 'horns', top: 'none' }, tint: 0xa486cf, face: 'stache', acc: 'crown' },                    // King Grumpus
 ];
-const ROUND_COLORS = ['cream', 'mint', 'sky', 'pink', 'lilac', 'butter', 'peach', 'lemon', 'snow'];
 
-/** The central chibi's look for an evolution count (keeps counting up across rounds). */
-export function centralLook(index) {
-  const n = CENTRAL_EVOLUTIONS.length;
+/** The villain for a defeat count (keeps counting up across rounds). */
+export function villainLook(index) {
+  const n = VILLAINS.length;
   const step = ((index % n) + n) % n, round = Math.floor(index / n);
-  if (step === 0) return { egg: true, step, round };
-  const design = { ...DEFAULT_DESIGN, body: 'chubby', top: 'sprout', feet: 'none', color: ROUND_COLORS[round % ROUND_COLORS.length] };
-  let accessory = null;
-  for (let i = 1; i <= step; i++) {
-    const { accessory: acc, ...patch } = CENTRAL_EVOLUTIONS[i];
-    Object.assign(design, patch);
-    accessory = acc ?? (i === step ? null : accessory);
-    if (acc === 'shell' && i < step) accessory = null; // the eggshell hat only lasts one stage
-  }
-  return { design, accessory, step, round };
+  const v = VILLAINS[step];
+  return { ...v, design: { ...DEFAULT_DESIGN, mouth: 'smile', eyes: 'dot', ...v.design, color: 'cream' }, step, round };
 }

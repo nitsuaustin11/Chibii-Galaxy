@@ -1,5 +1,6 @@
-// The chibi world: a little floating meadow island with the central chibi in the middle and
-// the buddies of recently active viewers wandering around it. Taps make sprites pop off the chibi.
+// The chibi world: a little floating meadow island with a villain in the middle and the buddies of
+// recently active viewers wandering around it. Their taps fire sprites at the villain. When its HP runs
+// out: K.O., it goes poof, and after a 5 second wait the next villain rises out of the ground.
 import * as THREE from 'three';
 import { toon, inked, outline } from './toon.js';
 import { Chibi, specFor, centralSpec } from './chibi.js';
@@ -91,9 +92,8 @@ function smoothNormals(g) {
 }
 
 // ---------------------------------------------------------------- sprites
-// Each sprite pops out of the buddy of the viewer who earned it, then flies up into the growth bar
-// (target), so viewers see their own taps fill the bar that grows the chibi. Celebration bursts
-// (home = false) just pop and fade.
+// Each sprite pops out of the buddy of the viewer who earned it, then flies into the villain (target),
+// so viewers see their own taps hit it. Celebration bursts (home = false) just pop and fade.
 class Sprites {
   constructor(scene, max = 160) {
     const geo = sparkleGeometry(0.085);
@@ -199,11 +199,18 @@ export class ChibiWorld {
     this.lastActive = -999;
     this.stage = -1;
     this.central = null;
+    this.hp = 1; // the villain's HP left, 0..1 (the HUD tells us)
+    // the K.O. show: { phase: 'ko' | 'poof' | 'arrive', t0, next } (null when not running)
+    this.ko = null;
+    this.onKo = null; // HUD callback: (phase, secondsLeft) for the "K.O.!" and "a new enemy is arriving" overlays
+    this.arriveS = 5; // austin: a 5 second wait before the next villain
+    this.portal = null;
     this.onFrame = null;
     this.buildIsland();
     this.sprites = new Sprites(this.scene);
     this.loop = this.loop.bind(this);
     this.last = performance.now();
+    this.wall = this.last / 1000;
     requestAnimationFrame(this.loop);
   }
 
@@ -342,26 +349,122 @@ export class ChibiWorld {
 
   buddyScale() { return BUDDY_SCALE * (1 + (fieldK - 1) * 0.12); }
 
-  // ---------------------------------------------------------------- central chibi
+  // ---------------------------------------------------------------- the villain
+  /** index = villains defeated so far (server). A higher number than before = the villain was beaten. */
   setStage(index) {
     if (index === this.stage) return;
-    const grew = this.stage >= 0 && index > this.stage;
+    const beaten = this.stage >= 0 && index > this.stage;
     this.stage = index;
-    if (this.central) this.central.dispose();
+    if (beaten) {
+      if (!this.ko) this.startKo();
+      return; // the K.O. show builds the newest villain when it's done
+    }
+    this.ko = null;
+    this.placeVillain(index);
+  }
+
+  placeVillain(index, y = 0) {
+    if (this.central) { this.central.dispose(); this.villainBox?.removeFromParent(); }
     const c = new Chibi(centralSpec(index));
-    c.root.position.set(0, 0, 0.3);
+    // a holder that can sink it into the ground (the chibi itself keeps standing on the ground)
+    const box = new THREE.Group();
+    box.position.set(0, y, 0.3);
+    box.add(c.root);
     c.root.scale.setScalar(this.centralScale());
-    this.scene.add(c.root);
+    this.scene.add(box);
     this.central = c;
-    if (grew) {
-      c.kick(-0.5);
-      c.feel('surprised', 1.2);
-      setTimeout(() => c.feel('joy', 2.5), 1200);
-      this.sprites.burst(this.chibiTop(), 30, 1.6, false);
+    this.villainBox = box;
+    this.villainAt = index;
+    return c;
+  }
+
+  startKo() {
+    this.ko = { phase: 'ko', t0: this.wall };
+    const c = this.central;
+    if (c) { c.feel('ko', 99); c.kick(0.35); }
+    this.sprites.burst(this.chibiTop(), 24, 1.3, false);
+    this.onKo?.('ko', 0);
+  }
+
+  /** The K.O. show, run every frame: shake (1.4s), poof (0.4s), then the next villain rises (5s).
+   *  t is the real clock, so the 5 seconds stay 5 seconds even when the computer draws slowly. */
+  updateKo(t) {
+    const k = this.ko;
+    if (!k) return;
+    const u = t - k.t0;
+    const box = this.villainBox;
+    if (k.phase === 'ko') {
+      if (box) { box.position.x = Math.sin(u * 46) * 0.07 * Math.max(0, 1 - u / 1.4); box.rotation.z = Math.sin(u * 23) * 0.08; }
+      if (u > 1.4) { k.phase = 'poof'; k.t0 = t; }
+    } else if (k.phase === 'poof') {
+      const e = Math.min(1, u / 0.4);
+      if (box) { box.scale.setScalar(1 + e * 0.35 - e * e * 1.3); box.rotation.z = e * 1.2; }
+      if (u >= 0.4) {
+        // gone in a puff of sparkles; the ground opens for the next one
+        const p = this.chibiTop(); p.y *= 0.6;
+        this.sprites.burst(p, 46, 1.7, false);
+        this.central?.dispose(); this.villainBox?.removeFromParent();
+        this.central = null; this.villainBox = null;
+        const next = this.placeVillain(this.stage, -this.villainSink());
+        next.feel('content', 99);
+        this.villainBox.visible = false;
+        this.showPortal(true);
+        k.phase = 'arrive'; k.t0 = t;
+        this.onKo?.('arrive', this.arriveS);
+      }
+    } else if (k.phase === 'arrive') {
+      const n = this.arriveS;
+      const e = Math.min(1, u / n);
+      // the first second is just the dark spot on the ground, then it rises slowly with a little rumble
+      const rise = Math.max(0, (e * n - 1) / (n - 1));
+      const ease = 1 - Math.pow(1 - rise, 3);
+      if (box) {
+        box.visible = rise > 0;
+        box.position.y = -this.villainSink() * (1 - ease);
+        box.position.x = Math.sin(u * 30) * 0.025 * (1 - ease);
+      }
+      if (this.portal) this.portal.scale.setScalar(Math.min(1, u * 1.5) * (1 - Math.max(0, e - 0.85) / 0.15));
+      this.onKo?.('arrive', Math.max(0, n - u));
+      if (u >= n) {
+        this.ko = null;
+        if (box) box.position.set(0, 0, 0.3);
+        this.showPortal(false);
+        const c = this.central;
+        if (c) { c.feel('joy', 2.2); c.kick(-0.5); c.hop(0.3); }
+        this.onKo?.('appear', 0);
+        // more than one beaten during the show (a huge gift): bring the newest one now
+        if (this.villainAt !== this.stage) this.placeVillain(this.stage);
+      }
     }
   }
 
-  /** The chibi gets a little bigger with every evolution, and stays easy to see when the field grows. */
+  /** How far down the next villain starts, so it is fully hidden under the meadow. */
+  villainSink() { return (this.central?.height ?? 1.2) * this.centralScale() * 1.25 + 0.3; }
+
+  showPortal(on) {
+    if (on && !this.portal) {
+      const g = new THREE.CircleGeometry(1, 40);
+      g.rotateX(-Math.PI / 2);
+      this.portal = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x4b3566, transparent: true, opacity: 0.55, depthWrite: false }));
+      this.portal.position.set(0, groundY(0, 0.3) + 0.015, 0.3);
+      this.portal.renderOrder = 1;
+      this.scene.add(this.portal);
+    }
+    if (this.portal) {
+      this.portal.visible = on;
+      const r = (this.central?.width ?? 0.7) * this.centralScale() * 1.25;
+      this.portal.geometry.dispose();
+      const g = new THREE.CircleGeometry(r, 40);
+      g.rotateX(-Math.PI / 2);
+      this.portal.geometry = g;
+      this.portal.scale.setScalar(0.01);
+    }
+  }
+
+  /** Tells the villain how hurt it is (0 = dead, 1 = full HP): it looks worried when it's low. */
+  setHp(hp) { this.hp = hp; }
+
+  /** The villain gets a little bigger with each one, and stays easy to see when the field grows. */
   centralScale() {
     const step = Math.max(0, this.stage) % 20;
     return (1.4 + step * 0.034) * (1 + (fieldK - 1) * 0.22);
@@ -376,7 +479,7 @@ export class ChibiWorld {
     return out.copy(this.camera.position).addScaledVector(dir, d);
   }
 
-  /** Where flying sprites go: the end of the growth bar's fill, in pane pixels (re-aimed every frame). */
+  /** Where flying sprites go when there's no villain (during the K.O. show): pane pixels. */
   setSpriteTarget(x, y) { this.spriteAim = { x, y }; }
 
   // ---------------------------------------------------------------- spotlight camera
@@ -414,7 +517,13 @@ export class ChibiWorld {
 
   chibiTop() {
     const c = this.central;
-    return new THREE.Vector3(0, (c?.height ?? 1) * c.root.scale.y * 0.8, 0.5);
+    return new THREE.Vector3(0, (c?.height ?? 1) * (c?.root.scale.y ?? 1.4) * 0.8, 0.5);
+  }
+
+  /** The middle of the villain's body: where sprites hit. */
+  villainCenter(out) {
+    const c = this.central;
+    return out.set(0, (c?.height ?? 1) * (c?.root.scale.y ?? 1.4) * 0.5 + (this.villainBox?.position.y ?? 0), 0.5);
   }
 
   // ---------------------------------------------------------------- buddies
@@ -526,8 +635,7 @@ export class ChibiWorld {
 
   // ---------------------------------------------------------------- reactions to game events
   fx(f) {
-    const c = this.central;
-    if (!c) return;
+    const c = this.ko ? null : this.central; // during the K.O. show the villain doesn't react
     const uid = f.user?.id;
     const b = uid && this.buddies.get(uid);
     if (b && !b.leaving) {
@@ -542,7 +650,6 @@ export class ChibiWorld {
         this.lastActive = this.clock;
         if (f.reason === 'like') {
           this.queueSprites(Math.min(3, 1 + Math.floor(Math.log10(1 + f.amount))), 1, uid);
-          if (c.mood !== 'joy') c.feel('happy', 2);
         } else if (f.reason === 'comment') {
           this.queueSprites(2, 1, uid);
         } else if (f.reason === 'gift') {
@@ -554,16 +661,16 @@ export class ChibiWorld {
       case 'likeShout':
       case 'gift':
       case 'evolve': {
-        c.hop(0.35);
-        c.feel('joy', 2.6);
+        c?.kick(0.3);
+        c?.feel(f.kind === 'gift' ? 'surprised' : 'sad', 1.6); // a big hit: shocked / ouch
         const src = this.spriteSource(uid); // the celebration pops around the viewer who did it
         if (src) this.sprites.burst(src.p, f.kind === 'gift' ? 10 : 16, 1.1, false);
         break;
       }
       case 'share':
       case 'follow':
-        c.hop(0.25);
-        c.feel('joy', 1.8);
+        c?.kick(0.2);
+        c?.feel('surprised', 1.2);
         break;
       case 'levelup':
         if (f.user) this.relook(f.user.id, f.level);
@@ -627,11 +734,13 @@ export class ChibiWorld {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.clock += dt;
+    this.wall = now / 1000;
     const t = this.clock;
 
-    // the chibi's resting mood follows how busy the room is
+    // the villain's resting mood: smug, worried when its HP is low, cackling when nobody is attacking
     const quiet = t - this.lastActive;
-    this.central?.setBaseMood(this.stage % 20 === 0 ? 'content' : quiet < 12 ? 'happy' : quiet < 150 ? 'content' : 'sad');
+    if (!this.ko) this.central?.setBaseMood(this.hp < 0.25 ? 'sad' : quiet > 20 ? 'joy' : quiet > 6 ? 'happy' : 'content');
+    this.updateKo(this.wall);
     this.central?.update(dt, t, this.camera, groundY);
 
     // the spotlight camera: follow the buddy, face-on, a little above its eyes
@@ -663,14 +772,10 @@ export class ChibiWorld {
       b.chibi.root.visible = show;
     }
 
-    // release queued sprites at a steady rate, each from the buddy that earned it
-    if (this.spriteAim) {
-      // aim at the bar on the chibi's plane; during the spotlight, on the featured buddy's plane, so the
-      // sprites don't rush at the camera
-      const e = s.w * s.w * (3 - 2 * s.w);
-      const planeZ = sb ? 1.2 + (sb.chibi.root.position.z - 1.2) * e : 1.2;
-      this.screenToWorld(this.spriteAim.x, this.spriteAim.y, planeZ, this.sprites.target);
-    }
+    // release queued sprites at a steady rate, each from the buddy that earned it, aimed at the villain
+    // (while there is none, at the HP bar)
+    if (this.central && !this.ko) this.villainCenter(this.sprites.target);
+    else if (this.spriteAim) this.screenToWorld(this.spriteAim.x, this.spriteAim.y, 1.2, this.sprites.target);
     const q = this.spriteQueue;
     if (q.length) {
       this.spriteAcc = (this.spriteAcc || 0) + dt * 26;
@@ -729,10 +834,13 @@ export class ChibiWorld {
       if (cl.mesh.position.x > 9) cl.mesh.position.x = -9;
     }
     this.sprites.update(dt);
-    // sprites landing in the growth bar feed the big chibi: it gives a little bounce
+    // sprites hitting the villain: it flinches, and now and then says ouch
     const got = this.sprites.arrived - (this.lastArrived || 0);
     this.lastArrived = this.sprites.arrived;
-    if (got > 0 && this.central) this.central.kick(Math.min(0.1, 0.03 + got * 0.012));
+    if (got > 0 && this.central && !this.ko) {
+      this.central.kick(Math.min(0.12, 0.04 + got * 0.015));
+      if (t > (this.nextOuch || 0) && Math.random() < 0.3) { this.central.feel('sad', 0.6); this.nextOuch = t + 3 + Math.random() * 3; }
+    }
     this.renderer.render(this.scene, this.camera);
     this.onFrame?.(t);
   }

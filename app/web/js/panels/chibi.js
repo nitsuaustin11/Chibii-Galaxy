@@ -1,5 +1,6 @@
-// Chibi world pane: the 3D meadow with the central chibi and the buddies of active viewers.
-// On top, kept small: the growth bar, a small name over every buddy (a bigger chip with +sprites over
+// Chibi world pane: the 3D meadow with a villain in the middle and the buddies of active viewers.
+// Everyone's sprites hit the villain; when its HP is gone there's a K.O., it goes poof, and the next
+// villain arrives after a 5 second wait. On top, kept small: the villain's HP bar, a small name over every buddy (a bigger chip with +sprites over
 // whoever just helped), one banner at a time for big moments, the how-to-play sheet that slides up now
 // and then, and the spotlight: every 15s the camera follows one viewer's buddy for 5s with their stats.
 import { on } from '../client.js';
@@ -21,7 +22,9 @@ export function mount(root) {
         <div class="cg-meter grow"><i></i></div>
         <div class="sub"></div>
       </div>
-      <div class="evowin"><div class="ew-pics"><span class="ew-now"></span><i></i><span class="ew-next"></span></div><div class="ew-lbl"></div></div>
+      <div class="evowin"><div class="ew-pics"><span class="ew-now"></span></div><div class="ew-lbl"></div></div>
+      <div class="dmg"></div>
+      <div class="ko"><div class="ko-big"></div><div class="ko-sub"></div></div>
       <div class="banner"></div>
       <div class="hello"></div>
       <div class="names"></div>
@@ -43,7 +46,7 @@ export function mount(root) {
           <div>${icon('follow')}<b>Follow</b><span>2× idle sprites</span></div>
         </div>
         <div class="ht-cmds"><code>#usemulti 1</code><code>#useidle 1</code><code>#useshare 1</code><code>#profile</code><code>#evolve</code></div>
-        <div class="ht-foot">Everyone's sprites grow the chibi together</div>
+        <div class="ht-foot">Every sprite hits the villain. Beat it together!</div>
       </div>
       <div class="nogl">This pane needs 3D (WebGL). Try Chrome or Safari.</div>
     </div>
@@ -51,9 +54,27 @@ export function mount(root) {
       .world-panel { background: linear-gradient(#cfeaf6 0%, #e8f5f3 38%, #fff4df 70%, #fde9cf 100%); }
       .world-panel .world { position: absolute; inset: 0; width: 100%; height: 100%; }
       .world-panel .hud { position: absolute; left: 0; right: 0; top: 26px; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 3; pointer-events: none; }
-      .world-panel .stage { font-size: 46px; -webkit-text-stroke-width: 10px; }
-      .world-panel .grow { width: 320px; height: 20px; }
-      .world-panel .grow > i { background: linear-gradient(90deg, #ffd25e, #ffbf5e); }
+      .world-panel .stage { font-size: 46px; -webkit-text-stroke-width: 10px; color: #f3e6ff; }
+      .world-panel .grow { width: 320px; height: 22px; }
+      .world-panel .grow > i { background: linear-gradient(90deg, #ff6f7d, #ff9d82); transition: width .25s; }
+      .world-panel .grow.low > i { animation: cg-low .7s ease-in-out infinite alternate; }
+      @keyframes cg-low { to { filter: brightness(1.25); } }
+      /* damage numbers popping off the villain */
+      .world-panel .dmg { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+      .world-panel .dn { position: absolute; left: 0; top: 0; font: 700 26px var(--font); color: #ff5a6e; -webkit-text-stroke: 5px var(--paper); paint-order: stroke;
+        animation: cg-dmg .9s ease-out forwards; white-space: nowrap; }
+      @keyframes cg-dmg { 0% { opacity: 0; translate: 0 6px; scale: .6; } 15% { opacity: 1; scale: 1.15; } 100% { opacity: 0; translate: 0 -54px; scale: 1; } }
+      /* K.O. and "a new enemy is arriving" */
+      .world-panel .ko { position: absolute; left: 0; right: 0; top: 300px; z-index: 7; display: grid; justify-items: center; gap: 8px; pointer-events: none; opacity: 0; transition: opacity .3s; }
+      .world-panel .ko.show { opacity: 1; }
+      .world-panel .ko-big { font: 800 96px var(--font); line-height: 1; color: #ffd25e; -webkit-text-stroke: 14px var(--ink); paint-order: stroke; letter-spacing: 2px; }
+      .world-panel .ko.arrive { top: 250px; }
+      .world-panel .ko.arrive .ko-big { font-size: 84px; color: #f3e6ff; }
+      .world-panel .ko.appear .ko-big { font-size: 50px; color: #f3e6ff; -webkit-text-stroke-width: 10px; }
+      .world-panel .ko-big.pop { animation: cg-ko .6s cubic-bezier(.3,1.8,.5,1); }
+      @keyframes cg-ko { 0% { transform: scale(.3) rotate(-8deg); } 100% { transform: none; } }
+      .world-panel .ko-sub { font-size: 24px; font-weight: 700; color: var(--ink); background: rgba(255, 250, 240, 0.94); padding: 6px 20px; border: 3px solid var(--ink); border-radius: 999px; box-shadow: var(--lift); }
+      .world-panel .ko-sub:empty { display: none; }
       .world-panel .sub { font-size: 19px; font-weight: 600; color: var(--ink); background: rgba(255, 250, 240, 0.85); padding: 3px 14px; border-radius: 999px; }
       .world-panel .sub .cg-icon { width: 18px; height: 18px; }
       .world-panel .banner { position: absolute; left: 24px; right: 24px; top: 170px; z-index: 6; pointer-events: none; display: grid; justify-items: center; }
@@ -126,13 +147,12 @@ export function mount(root) {
       .world-panel .ht-cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
       .world-panel .ht-cmds code { font: 600 16px var(--font); background: var(--paper-2); border-radius: 10px; padding: 3px 9px; }
       .world-panel .ht-foot { margin-top: 12px; font-size: 16px; color: var(--ink-2); }
-      /* the chibi now, and what it turns into next */
-      .world-panel .evowin { position: absolute; left: 14px; top: 14px; z-index: 3; width: 128px; padding: 6px 6px 7px; background: rgba(255, 250, 240, 0.92);
+      /* the villain now, and which one of the 20 it is */
+      .world-panel .evowin { position: absolute; left: 14px; top: 14px; z-index: 3; width: 92px; padding: 6px 6px 7px; background: rgba(255, 250, 240, 0.92);
         border: 3px solid var(--ink); border-radius: 20px; box-shadow: var(--lift); text-align: center; pointer-events: none; }
       .world-panel .ew-pics { display: flex; align-items: center; justify-content: center; gap: 2px; }
-      .world-panel .ew-pics img { width: 52px; height: 52px; display: block; }
-      .world-panel .ew-next img { opacity: .9; filter: saturate(.85); }
-      .world-panel .ew-pics i { width: 0; height: 0; border: 7px solid transparent; border-left: 9px solid var(--ink-3); margin-right: -6px; }
+      .world-panel .ew-pics img { width: 64px; height: 64px; display: block; }
+      .world-panel .evowin.gone .ew-pics img { filter: brightness(0) opacity(.45); }
       .world-panel .ew-lbl { font-size: 14px; font-weight: 600; color: var(--ink-2); line-height: 1.1; }
       .world-panel .ew-lbl b { color: var(--ink); }
       .world-panel .evowin.pop { animation: cg-ew .7s cubic-bezier(.3,1.6,.5,1); }
@@ -195,24 +215,99 @@ export function mount(root) {
     if (st.index === evoShown) return;
     const first = evoShown < 0;
     evoShown = st.index;
-    const img = (i) => { const u = centralPortrait(i, 104); return u ? `<img src="${u}" alt="">` : ''; };
-    evowin.querySelector('.ew-now').innerHTML = img(st.index);
-    evowin.querySelector('.ew-next').innerHTML = img(st.index + 1);
-    evowin.querySelector('.ew-lbl').innerHTML = `<b>${st.step + 1}</b>/${st.count}${st.round ? ` · round ${st.round + 1}` : ''}`;
+    const u = centralPortrait(st.index, 128);
+    evowin.querySelector('.ew-now').innerHTML = u ? `<img src="${u}" alt="">` : '';
+    evowin.querySelector('.ew-lbl').innerHTML = `Enemy <b>${st.step + 1}</b>/${st.count}${st.round ? `<br>round ${st.round + 1}` : ''}`;
     if (!first) replayClass(evowin, 'pop');
+  };
+  // the villain's HP: 25K sprites each (server), counting down as everyone's sprites hit it
+  let shown = null; // the villain the HUD shows (it keeps showing the beaten one during the K.O.)
+  let lastSt = null;
+  let koPhase = null, koCount = -1, koHide = 0; // the K.O. show (declared before the first state arrives)
+  const showVillain = (st) => {
+    const per = st.nextAt - st.at;
+    const left = Math.max(0, Math.round(per * (1 - st.progress)));
+    stageEl.textContent = st.name;
+    bar.style.width = `${((1 - st.progress) * 100).toFixed(1)}%`;
+    meter.classList.toggle('low', st.progress > 0.75);
+    sub.innerHTML = `${icon('heart')} <b class="num">${short(left)}</b> / ${short(per)} HP`;
+    world.setHp(1 - st.progress);
+    aim(1 - st.progress);
+    showEvolution(st);
+    shown = st;
   };
   on('state', (s) => {
     const st = s.community.stage;
+    const beaten = lastSt && st.index > lastSt.index;
+    const defeated = beaten ? lastSt.name : null;
+    lastSt = st;
     world.setStage(st.index);
-    stageEl.textContent = st.name;
-    bar.style.width = `${(st.progress * 100).toFixed(1)}%`;
-    aim(st.progress);
-    sub.innerHTML = `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> / ${short(st.nextAt)} to <b>${esc(st.nextName)}</b>`;
-    showEvolution(st);
+    if (beaten && koPhase === null) startKoHud(defeated);
+    if (koPhase === null) showVillain(st);
     world.syncBuddies(s.rates?.active || []);
     cards = new Map((s.cards || []).map((v) => [v.id, v]));
     if (spotId) fillSpot(cards.get(spotId));
   });
+
+  // ---- K.O. -> poof -> "a new enemy is arriving" (5s) -> the new one appears ----
+  const koEl = root.querySelector('.ko');
+  const koBig = koEl.querySelector('.ko-big'), koSub = koEl.querySelector('.ko-sub');
+  const koShow = (cls, big, subHtml) => {
+    clearTimeout(koHide);
+    koEl.className = `ko show ${cls}`;
+    koBig.textContent = big;
+    koSub.innerHTML = subHtml;
+    replayClass(koBig, 'pop');
+  };
+  function startKoHud(name) {
+    koPhase = 'ko';
+    if (spotId) endSpot(); // everyone should see the K.O.
+    stageEl.textContent = name;
+    bar.style.width = '0%';
+    sub.innerHTML = `${icon('heart')} <b class="num">0</b> HP`;
+    koShow('', 'K.O.!', `<b>${esc(name)}</b> is defeated!`);
+  }
+  world.onKo = (phase, left) => {
+    if (phase === 'ko') { if (koPhase === null) startKoHud(shown?.name || ''); return; }
+    if (phase === 'arrive') {
+      const n = Math.ceil(left);
+      if (koPhase !== 'arrive') {
+        koPhase = 'arrive';
+        stageEl.textContent = '???';
+        bar.style.width = '0%';
+        sub.textContent = 'A new enemy is arriving…';
+        evowin.classList.add('gone');
+      }
+      if (n !== koCount && n > 0) { koCount = n; koShow('arrive', String(n), 'A new enemy is arriving…'); }
+      return;
+    }
+    if (phase === 'appear') {
+      koPhase = null; koCount = -1;
+      evowin.classList.remove('gone');
+      if (lastSt) showVillain(lastSt);
+      koShow('appear', `${lastSt?.name || ''} appears!`, lastSt ? `Enemy <b>${lastSt.step + 1}</b> of ${lastSt.count} · attack it with your taps!` : '');
+      koHide = setTimeout(() => koEl.classList.remove('show'), 2200);
+    }
+  };
+
+  // ---- damage numbers: everyone's sprites add up and pop off the villain a few times a second ----
+  const dmgEl = root.querySelector('.dmg');
+  let dmg = 0;
+  setInterval(() => {
+    if (!dmg) return;
+    const n = dmg; dmg = 0;
+    if (koPhase !== null || world.spot.w > 0 || document.hidden) return;
+    const p = world.centralHead();
+    if (!p || !p.visible) return;
+    const el = document.createElement('div');
+    el.className = 'dn';
+    el.textContent = `-${short(n)}`;
+    el.style.left = `${(p.x - 30 + (Math.random() - 0.5) * 140).toFixed(0)}px`;
+    el.style.top = `${(p.y + 20 + Math.random() * 60).toFixed(0)}px`;
+    dmgEl.append(el);
+    setTimeout(() => el.remove(), 950);
+    while (dmgEl.childElementCount > 8) dmgEl.firstElementChild.remove();
+  }, 320);
 
   // ---- name chips: who just helped, and how much ----
   const tagsEl = root.querySelector('.tags');
@@ -305,9 +400,6 @@ export function mount(root) {
   const BANNERS = {
     gift: (f) => ({ who: f.user, title: 'Thank you!', text: `<b>${esc(f.user.nickname)}</b> sent ${esc(f.giftName)}${f.sprites ? ` · +${short(f.sprites)} ${icon('sprite')}` : ''}`, ms: 3200, prio: 2 }),
     evolve: (f) => ({ who: f.user, title: 'Evolution!', text: `<b>${esc(f.user.nickname)}</b> evolved ×${f.count} · ${esc(f.choice)}`, ms: 4000, prio: 3 }),
-    stage: (f) => (f.step === 0
-      ? { ic: 'sprite', title: 'A new egg!', text: `Round <b>${(f.round || 0) + 1}</b> begins`, ms: 4500, prio: 4 }
-      : { ic: 'sprite', title: 'The chibi evolved!', text: `It's <b>${esc(f.name)}</b> now`, ms: 4500, prio: 4 }),
     likeShout: (f) => ({ who: f.user, big: `+${short(f.sprites)} ${icon('sprite')}`, text: `<b>${esc(f.user.nickname)}</b> · ${short(f.likes)} taps!`, ms: 3000, prio: 1 }),
   };
   const nextBanner = () => {
@@ -324,6 +416,7 @@ export function mount(root) {
   const giftGain = new Map(); // the engine sends a gift's sprites just before the gift itself
   on('fx', (f) => {
     world.fx(f);
+    if (f.kind === 'gain') dmg += f.amount || 0;
     if (f.kind === 'gain' && f.user) showTag(f.user, f.amount);
     if (f.kind === 'levelup' && f.user) showTag(f.user, 0, `Lv ${f.level}!`);
     if (f.kind === 'hello' && f.user) welcome(f);
@@ -419,7 +512,7 @@ export function mount(root) {
     const spm = v.spm || 0;
     const rate = `<div class="sp-r1">${icon('sprite')}<span class="num">${short(spm)}</span> a minute <small>· ${short(Math.round(spm / 60))} a second</small></div>
       ${spmMeter(v.spmTier)}
-      <div class="sp-tot"><b>${short(v.lifetimeSprites || 0)}</b> sprites added to the chibi in total</div>`;
+      <div class="sp-tot"><b>${short(v.lifetimeSprites || 0)}</b> sprites thrown at villains in total</div>`;
     const rateEl = spHead.querySelector('.sp-rate');
     if (rateEl.innerHTML !== rate) rateEl.innerHTML = rate;
     const lv = v.levels || {};
@@ -463,7 +556,7 @@ export function mount(root) {
     const t = (Date.now() - SPOTLIGHT.offsetMs) % SPOTLIGHT.everyMs;
     const due = t >= 0 && t < SPOTLIGHT.showMs;
     if (spotId && (!due || world.spot.id !== spotId)) endSpot();
-    else if (!spotId && due && t < 1000 && !howto.classList.contains('show')) {
+    else if (!spotId && due && t < 1000 && !howto.classList.contains('show') && koPhase === null) {
       const id = pickSpot();
       if (id && world.focus(id)) {
         helloCut?.();
@@ -479,6 +572,6 @@ export function mount(root) {
   const howto = root.querySelector('.howto');
   setInterval(() => {
     const t = (Date.now() - HOW_TO_PLAY.offsetMs) % HOW_TO_PLAY.everyMs;
-    howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs && !spotId && world.spot.w === 0); // never over the spotlight
+    howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs && !spotId && world.spot.w === 0 && koPhase === null); // never over the spotlight or a K.O.
   }, 250);
 }

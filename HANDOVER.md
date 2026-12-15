@@ -7,8 +7,8 @@ austin (the owner) has decided, what's still a guess, and what to do next. Last 
 
 **Chibi Galaxy** is an idle game that runs on austin's TikTok LIVE. Viewer interactions (taps/likes,
 comments, shares, follows, gifts) earn **sprites**, like clicks in an idle game. Each viewer has their own
-progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up to grow one shared
-**central chibi**.
+progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up, and every sprite is a hit
+on the **villain** in the middle of the field (since 2026-12-15; before that a central chibi grew from them).
 
 - It is **not space themed** despite the name. The style is cozy pastel chibi creatures (cream bodies, brown
   outlines, pink cheeks) in a meadow.
@@ -92,7 +92,7 @@ npm run preview:build    # writes preview/dist/preview.html (self-contained prev
 | URL | What |
 | --- | --- |
 | `/control` | Connect to a streamer who is LIVE now (type their username → Connect), simulator buttons, and a live log |
-| `/studio` | All 4 panes on a 1920×1080 canvas. Press **E** to drag, resize or hide panes. |
+| `/studio` | All 5 panes on a 1920×1080 canvas. Press **E** to drag, resize or hide panes. |
 | `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` | Each pane on its own page. `?view=<id>` pins one screen. `?bg=green` gives a chroma background. |
 | `/creator.html` | **Character Studio** (public page): build a chibi from the parts library, try moods, save it on the device, share a code/link. |
 | `/lab.html` | v2 character lab: the 20 starters, every chibi stage and every mood side by side (`?row=grid` shows the starters straight on; `?row=species`, `?row=stages`, `?row=moods` zoom in). |
@@ -108,7 +108,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
   - `engine/game.js` is the `GameEngine`: per-viewer promise chains so no event is dropped, likes/comments/shares/follows/gifts, `#` chat commands, idle payout on next interaction, combo, tap shout-outs, rolling 60s rates with per-second slices, leaderboard, feed and fx.
     It also sends `hello` fx on a viewer's first like of a stream (`isNew` when they never liked, commented or gifted before),
     and `levelup` fx when a viewer's lifetime sprites cross a level line (`viewerLevel` in `math.js`).
-    The central chibi is linear: `centralStage(total)` gives the step (0–19), the round, and the next look. The other engine files: `math.js` (curves), `achievements.js`, `profile.js` (the saved viewer shape).
+    The villains are linear: `centralStage(total)` gives which villain (0–19), the round, its HP progress and the next one (config key is still `centralChibi`, so old saves keep their count). The other engine files: `math.js` (curves), `achievements.js`, `profile.js` (the saved viewer shape).
   - `config/game.js` holds **every tunable number**. Values marked `GUESS` weren't settled by austin.
   - `store/` has `FirestoreStore` (used if the key file exists) and a `LocalJsonStore` fallback. Firestore layout: `streamers/{s}` plus `streamers/{s}/viewers/{tiktokUserId}`, as plain objects with no logins. Saves are batched every 5s.
 - **Web** (`web/`): vanilla JS ES modules, no framework.
@@ -123,7 +123,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
       Also the 20 **starters** copied from austin's chibi sheets, the share code (`CG1-` + one character per slot),
       and `designFor(id)` (a viewer's buddy: a starter with a seeded color/extra, same every stream).
       To add a part: add it to `SLOTS` here, then draw it in `chibi.js` (`build()` has one `case` per option).
-    - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` dresses the central chibi per stage; `closeupSpec(design)` is the sharper version for the studio.
+    - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` builds the villain for a defeat count (`villain: true`: body tint, mean face, cape / spikes / witch hat / crown); `closeupSpec(design)` is the sharper version for the studio.
     - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, and reactions to game events.
       Sprites pop out of the **buddy of the viewer who earned them** and fly into the growth bar; the big chibi
       bounces as they land. Sprites never come from the big chibi: a brand-new viewer's first sprites come out
@@ -137,7 +137,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
       `hold(user)` / `release(id, spot)` let the welcome card keep a buddy off the field until it "jumps in".
     - Levels and looks (`parts.js`): `levelTrack(id)` / `buddyDesign(id, level)` give each viewer's buddy one new
       piece per level (an extra, shiny eyes, a head piece, markings, wings, paws, then a new coat color each level).
-      `CENTRAL_EVOLUTIONS` is the central chibi's 20 looks; `centralLook(index)` adds the round's coat color.
+      `VILLAINS` is the 20 villain looks (same order as the names in config); `villainLook(index)` picks one. `face.js` draws villain moods (smug, mean grin, cackle, hurt, shocked, `ko`). `world.js` runs the K.O. show (`updateKo`: shake 1.4s, poof 0.4s, 5s arrival timed on the real clock); `panels/chibi.js` shows the HP bar, damage numbers and the K.O. / countdown overlays. `/lab.html?row=villains` shows all 20 (`&mood=ko` etc.).
     - `portrait.js`: renders a viewer's buddy (or any design) once to a picture for the flat panes and the studio's thumbnails.
   - `creator.html` + `js/creator.js`: the public **Character Studio** (no server calls; saves to the browser's localStorage key `chibi-galaxy.my-chibi`).
   - `js/icons.js`: the one SVG icon set used everywhere.
@@ -153,8 +153,11 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 
 ## 6. Decisions austin has made (don't change without asking)
 
-- Exactly **4 panes**:
-  - **chibi world**: the central chibi in the meadow, with viewer buddies wandering. Big moments pop up here.
+- **5 panes** (the title was added 2026-12-15 to fill the empty top of a phone-shaped LIVE):
+  - **title**: "CHIBI Galaxy" and which villain everyone is fighting. Never rotates.
+  - **chibi world**: the villain in the meadow, with viewer buddies wandering. Big moments pop up here.
+    Every sprite flies from the viewer's buddy into the villain; its HP bar counts down. HP gone: "K.O.!", poof,
+    "A new enemy is arriving…" with a 5 second countdown while the next one rises out of the ground (austin's ask).
   - **viewers**: one screen has the leaderboard on top and big moments on the bottom. The other shows keeper cards (3 random viewers, 5s each).
   - **total sprites**: the community total. It **never rotates**.
   - **progress bars**: one screen has the sprites/min 5-tier bar plus 3 vertical top-earner bars. The other has the likes/min "room heat" bar with animated per-second slices.
@@ -166,7 +169,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
   sprites/min screen are rows with buddy pictures instead of 3 vertical tubes, and both per-minute screens show
   the per-second history as a soft area line instead of bar slices. Ask austin whether he wants the old shapes back.
 - Idle earnings have **no cap**. Unspent stones **reset on evolve**. Achievements **never reset** across evolutions (firm rule).
-- The central chibi's growth is "its own thing", not important for now.
+- The middle character is a **villain** everyone defeats together, not a chibi that grows (austin, 2026-12-15). The total sprites still show.
 - Existing followers get the follower idle bonus (2x) without a follow event. (Fixed 2026-12-15; not yet confirmed on a real stream.)
 - TikTok rules to respect: no QR codes or other-platform info on screen, no gambling-style paid random pulls, don't leave it unattended.
 
@@ -175,10 +178,11 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 - Idle starts at **0x**: no idle sprites until a viewer spends `#useidle 1`. The 2x follower bonus multiplies that rate. austin has been asked whether everyone should start with some idle; no answer yet.
 - Sprites/min tier names and thresholds (Sprinkle 0 / Shower 1K / Downpour 10K / Rainbow 100K / Starstorm 1M).
 - Room heat tiers (Cozy / Lively / Buzzing / Party at 0 / 100 / 1K / 10K likes/min).
-- Central chibi: **25,000 sprites per evolution**, 20 evolutions, then a new egg and a new round with a new coat color
-  (the egg stays in the loop). The 20 names (Egg, Hatchling, Sprout, Sproutling, Leafy, Blossom, Bunbun, Fluffy,
-  Sparkly, Wingling, Bowtie, Kitty, Crested, Woolly, Pawsy, Masked, Horned, Sunny, Bloom, Grand), what each one adds,
-  and the round colors.
+- Villains: **25,000 HP each**, 20 in a row, then round 2 starts with the first. Extra damage carries over to the
+  next villain (a huge gift can arrive it half-beaten). The 20 names (Grumble, Sir Sulk, Pouty Puff, Hexie, Snarl,
+  Baron Boo, Thornbun, Gloomcap, Captain Cranky, Frostfang, Mudmuffin, Spitespark, Duchess Drizzle, Grizzlefang,
+  Count Crumb, Bogbelly, Jinx, Lord Lurk, Rumblehorn, King Grumpus) and their looks. The villain cackles when nobody
+  has attacked for 20s and looks worried under 25% HP. The title's line "Tap together to defeat X!".
 - Viewer levels: **1,000 lifetime sprites per level**, and the unlock order (an extra, shiny eyes, then a head piece,
   markings, wings and paws in a seeded order, then a new coat color every level).
 - First-like welcome card: one per viewer per stream; "A new keeper joined!" only when they have never liked,

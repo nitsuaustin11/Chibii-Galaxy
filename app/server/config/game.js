@@ -111,17 +111,17 @@ export const GAME = {
     score: { generic: 1, common: 100, rare: 10_000, epic: 1_000_000, legendary: 100_000_000 },
   },
 
-  // ---------- Central chibi (stream-wide) ----------
-  // The central chibi grows from ALL viewers' sprites combined, across every stream.
-  // austin: its growth is its own thing for now and not tied to viewer evolution. Names/thresholds are placeholders.
+  // ---------- The villains (stream-wide) ----------
+  // austin (2026-12-15): the middle of the field is a villain everyone attacks. Every sprite anyone earns is
+  // a hit; each villain has spritesPerStage HP. When it's gone: K.O., then the next villain after 5s.
+  // After the last one, round 2 starts with the first again. (Key kept as centralChibi so old saves work.)
   centralChibi: {
-    // Linear for now (austin, 2026-12-15): every evolution costs the same, so the chibi changes often.
-    // After the last one it starts again from the Egg in a new color. GUESS: 25K sprites per evolution.
+    // GUESS: 25K HP per villain (same as the old evolutions).
     spritesPerStage: 25_000,
-    // Names are GUESSes; the looks are in web/js/three/parts.js (CENTRAL_EVOLUTIONS), one per name, same order.
+    // Names are GUESSes; the looks are in web/js/three/parts.js (VILLAINS), one per name, same order.
     stages: [
-      'Egg', 'Hatchling', 'Sprout', 'Sproutling', 'Leafy', 'Blossom', 'Bunbun', 'Fluffy', 'Sparkly', 'Wingling',
-      'Bowtie', 'Kitty', 'Crested', 'Woolly', 'Pawsy', 'Masked', 'Horned', 'Sunny', 'Bloom', 'Grand',
+      'Grumble', 'Sir Sulk', 'Pouty Puff', 'Hexie', 'Snarl', 'Baron Boo', 'Thornbun', 'Gloomcap', 'Captain Cranky', 'Frostfang',
+      'Mudmuffin', 'Spitespark', 'Duchess Drizzle', 'Grizzlefang', 'Count Crumb', 'Bogbelly', 'Jinx', 'Lord Lurk', 'Rumblehorn', 'King Grumpus',
     ],
   },
 

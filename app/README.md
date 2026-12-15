@@ -1,7 +1,7 @@
 # Chibi Galaxy (web app)
 
 A cozy idle game for a TikTok LIVE. Viewers' taps, comments, shares, follows and gifts earn sprites,
-level up their own progress, and grow the central chibi everyone shares.
+level up their own progress, and team up to defeat a line of cute villains with their sprites.
 
 Everything on screen lives in one of 4 **panes**, so TikTok LIVE Studio can capture each one as a separate,
 shapeable region. Nothing depends on being next to anything else.
@@ -31,11 +31,12 @@ Then open:
 | http://localhost:4747/ | Every window with its own link and size. |
 | http://localhost:4747/w/&lt;name&gt; | One window on its own page, scaled to fill the browser window. |
 
-There are 4 panes, each showing one screen at a time. Panes that rotate take turns: the viewers pane switches, 5 seconds later the bars pane switches, 5 seconds after that the how-to-play sheet slides up in the chibi pane, and the cycle repeats every 15 seconds:
+There are 5 panes, each showing one screen at a time. Panes that rotate take turns: the viewers pane switches, 5 seconds later the bars pane switches, 5 seconds after that the how-to-play sheet slides up in the chibi pane, and the cycle repeats every 15 seconds:
 
 | Pane | Size | Screens |
 | --- | --- | --- |
-| `/w/chibi` | 600×880 | 3D meadow: the central chibi plus a buddy for every viewer who liked, commented, shared, followed or gifted in the last 30 seconds (watching alone doesn't count). Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that fly into the growth bar. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, the chibi growing, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
+| `/w/title` | 800×180 | "CHIBI Galaxy" and which villain everyone is fighting (never rotates) |
+| `/w/chibi` | 600×880 | 3D meadow: the villain (HP bar, enemy N/20) plus a buddy for every viewer who liked, commented, shared, followed or gifted in the last 30 seconds (watching alone doesn't count). Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that hit the villain (damage numbers pop off it). HP gone: K.O., poof, then a 5 second countdown while the next villain rises out of the ground. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
 | `/w/bars` | 800×300 | sprites per minute (5 tiers) + top 3 earners right now / room heat (likes per minute) |

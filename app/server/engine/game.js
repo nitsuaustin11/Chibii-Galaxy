@@ -215,8 +215,11 @@ export class GameEngine extends EventEmitter {
     const stage = centralStage(this.community.totalSprites);
     if (stage.index > this.lastStageIndex) {
       this.lastStageIndex = stage.index;
-      this.fx({ kind: 'stage', stage: stage.index, step: stage.step, round: stage.round, name: stage.name });
-      this.pushFeed({ kind: 'stage', name: stage.name, text: stage.step === 0 ? `A new egg! Round ${stage.round + 1} begins` : `The chibi evolved into ${stage.name}!` });
+      // the villain's HP ran out: it's defeated and the next one comes (the pane shows the K.O.)
+      const stages = GAME.centralChibi.stages;
+      const prev = stages[(stage.index - 1) % stages.length];
+      this.fx({ kind: 'stage', stage: stage.index, step: stage.step, round: stage.round, name: stage.name, prev });
+      this.pushFeed({ kind: 'stage', name: stage.name, prev, text: `${prev} was defeated! ${stage.name} is next${stage.step === 0 ? ` (round ${stage.round + 1})` : ''}` });
     }
     this.fx({ kind: 'gain', user: this.userRef(p), amount: n, reason });
     const lv = viewerLevel(p.lifetimeSprites).level;

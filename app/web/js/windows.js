@@ -1,4 +1,4 @@
-// The four capturable panes. Each is its own page at /w/<id> and its own region in /studio.
+// The capturable panes. Each is its own page at /w/<id> and its own region in /studio.
 // A pane shows ONE screen at a time and rotates through its screens every ROTATE_MS, staggered by `turn`.
 // Add ?view=<screen id> to a pane's page to pin one screen (no rotation), e.g. /w/viewers?view=board.
 //
@@ -16,8 +16,13 @@ export const SPOTLIGHT = { everyMs: 15_000, showMs: 5_000, offsetMs: HOW_TO_PLAY
 
 export const WINDOWS = [
   {
+    // austin: fills the empty strip at the top of a phone-shaped LIVE
+    id: 'title', title: 'Title', size: [800, 180], pos: [1110, 570],
+    views: [{ id: 'title', title: 'CHIBI Galaxy title', load: () => import('./panels/title.js') }],
+  },
+  {
     id: 'chibi', title: 'Chibi world', size: [600, 880], pos: [30, 20],
-    views: [{ id: 'chibi', title: 'Central chibi', load: () => import('./panels/chibi.js') }],
+    views: [{ id: 'chibi', title: 'Villain fight', load: () => import('./panels/chibi.js') }],
   },
   {
     id: 'viewers', title: 'Viewers', size: [440, 880], pos: [650, 20],

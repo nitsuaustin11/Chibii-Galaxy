@@ -102,7 +102,7 @@ export function mount(root) {
     const html = `
       <div class="nick" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
-      <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.lifetimeSprites)}</span><small>sprites added<br>to the chibi</small></div>
+      <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.lifetimeSprites)}</span><small>sprites thrown<br>at villains</small></div>
       <div class="rate"><div class="r1">${icon('combo')}<b>${short(v.spm || 0)}</b> a minute right now<small>${short(Math.round((v.spm || 0) / 60))} a second</small></div>${spmMeter(v.spmTier)}</div>
       <div class="lvl">
         <div class="now cg-hero"><small>Level</small>${lv}</div>

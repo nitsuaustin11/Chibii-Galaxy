@@ -28,6 +28,7 @@ const PATHS = {
   'crown-2': crown('#dfe3ea'),
   'crown-3': crown('#eab384'),
   heat: `<path d="M33 5c3 11 17 17 17 32 0 11-8 20-18 20S14 48 14 37c0-8 5-12 8-16 1 6 3 8 6 9-2-9 0-17 5-25Z" fill="#ffb37a" ${S}/><path d="M32 57c-6 0-10-4-10-10 0-5 4-8 6-11 1 4 3 5 5 6 0-4 1-7 4-9 2 5 5 8 5 14 0 6-4 10-10 10Z" fill="#ffd25e"/>`,
+  heart: `<path d="M32 55C15 43 7 33 7 22.5 7 15 13 9 20 9c5 0 9.3 2.8 12 7 2.7-4.2 7-7 12-7 7 0 13 6 13 13.5C57 33 49 43 32 55Z" fill="#ff8f8f" ${S}/><path d="M18 17c-3 1-5 4-5 7" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".7"/>`,
   star: `<path d="M32 6l7.6 16.5 18 2-13.4 12.3 3.8 17.8L32 45.6l-16 9 3.8-17.8L6.4 24.5l18-2Z" fill="#ffd25e" ${S}/>`,
 };
 

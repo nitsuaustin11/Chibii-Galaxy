@@ -2,7 +2,7 @@ import { WINDOWS } from '../web/js/windows.js';
 import { mountWindow } from '../web/js/frame.js';
 import { sim, randomEvent } from './mock-client.js';
 
-// the 4 panes as they sit on the /studio screen (1920x1080)
+// the panes as they sit on the /studio screen (1920x1080)
 const canvas = document.getElementById('canvas');
 const fit = () => {
   const wrap = document.getElementById('wrap');
@@ -35,5 +35,5 @@ $('share').onclick = () => sim({ user: who(), type: 'share' });
 $('follow').onclick = () => sim({ user: who(), type: 'follow' });
 $('profile').onclick = () => sim({ user: who(), type: 'comment', text: '#profile' });
 $('multi').onclick = () => sim({ user: who(), type: 'comment', text: '#usemulti 5' });
-$('big').onclick = () => sim({ user: who(), type: 'gift', diamonds: 10000, giftName: 'Universe' });
+$('big').onclick = () => sim({ user: who(), type: 'gift', diamonds: 260, giftName: 'Galaxy' }); // 26K sprites: at least one K.O.
 $('evolve').onclick = () => sim({ user: who(), type: 'comment', text: '#evolve like' });

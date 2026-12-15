@@ -191,18 +191,19 @@ test('existing followers are read from TikTok event data', async () => {
   assert.equal(followsStreamer({}), false);
 });
 
-test('central chibi evolves linearly through 20 stages, then loops from the egg', async () => {
+test('villains: 20 in a row with the same HP each, then round 2 starts with the first', async () => {
   const { centralStage } = await import('../server/engine/math.js');
   const { GAME } = await import('../server/config/game.js');
   const per = GAME.centralChibi.spritesPerStage;
   assert.equal(GAME.centralChibi.stages.length, 20);
-  assert.equal(centralStage(0).name, 'Egg');
+  assert.equal(centralStage(0).name, 'Grumble');
   assert.equal(centralStage(per - 1).step, 0);
   assert.equal(centralStage(per).step, 1);
   assert.equal(centralStage(per * 5.5).progress, 0.5);
   const loop = centralStage(per * 20);
-  assert.deepEqual([loop.step, loop.round, loop.name, loop.index], [0, 1, 'Egg', 20]);
-  assert.equal(centralStage(per * 19).nextName, 'Egg');
+  assert.deepEqual([loop.step, loop.round, loop.name, loop.index], [0, 1, 'Grumble', 20]);
+  assert.equal(centralStage(per * 19).name, 'King Grumpus');
+  assert.equal(centralStage(per * 19).nextName, 'Grumble');
   assert.equal(centralStage(per * 19).nextRound, 1);
 });
 
@@ -248,4 +249,14 @@ test('only viewers who interact are on the field; watching alone is not enough',
   assert.deepEqual(onField(), ['sharer', 'tapper']);
   tick(31_000);
   assert.deepEqual(onField(), []);
+});
+
+test('beating a villain sends a stage fx naming the one defeated and the next one', async () => {
+  const { engine, send } = await setup();
+  const { GAME } = await import('../server/config/game.js');
+  const fx = [];
+  engine.on('fx', (f) => f.kind === 'stage' && fx.push(f));
+  await send('gift', 'big', { diamonds: Math.ceil(GAME.centralChibi.spritesPerStage / 100) + 5, giftName: 'Rose' });
+  assert.equal(fx.length, 1);
+  assert.deepEqual([fx[0].prev, fx[0].name, fx[0].stage], ['Grumble', 'Sir Sulk', 1]);
 });

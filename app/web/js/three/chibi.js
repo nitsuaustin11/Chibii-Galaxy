@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, inked, blobShadow, shadeOf, INK } from './toon.js';
 import { Face } from './face.js';
-import { PALETTE, normalize, buddyDesign, centralLook } from './parts.js';
+import { PALETTE, normalize, buddyDesign, villainLook } from './parts.js';
 
 // ---------------------------------------------------------------- palette
 export const COLORS = {
@@ -211,12 +211,14 @@ export function specFor(id, { design, lv = 1, lite = false } = {}) {
 /** A design shown up close (studio, profile pictures): smoother and with a sharper face. */
 export const closeupSpec = (design) => ({ design: normalize(design), ink: 0.026, segs: 48, faceSize: 512 });
 
-/** The central chibi for an evolution count (0 egg ... 19 grand, then a new round from the egg). */
+/** The villain in the middle for a defeat count (0 Grumble ... 19 King Grumpus, then round 2). */
 export function centralSpec(index) {
-  const look = centralLook(index);
-  if (look.egg) return { kind: 'egg', ink: 0.022, segs: 48, faceSize: 512, round: look.round };
-  return { design: look.design, accessory: look.accessory, ink: 0.022, segs: 48, faceSize: 512, hero: true, stage: look.step };
+  const v = villainLook(index);
+  return { design: v.design, villain: true, tint: v.tint, detail: v.face || null, accessory: v.acc || null, cape: v.cape, ink: 0.024, segs: 48, faceSize: 512, hero: true, stage: v.step };
 }
+
+// darker horns for villains
+const VILLAIN_PART = { horn: 0x6a5577, bull: 0x6a5577, antler: 0x7a6286 };
 
 // ---------------------------------------------------------------- the character
 export class Chibi {
@@ -269,7 +271,8 @@ export class Chibi {
 
     const d = (this.design = normalize(s.design));
     const bp = BODIES[d.body];
-    const body = PALETTE[d.color].hex;
+    const body = s.tint ?? PALETTE[d.color].hex;
+    const PARTS = s.villain ? { ...PART, ...VILLAIN_PART } : PART;
     const dark = lum(body) < 0.8;
     const accent = dark ? 0xfff1d6 : lighten(body, 0.62);
     const inner = dark ? lighten(body, 0.45) : COLORS.innerPink;
@@ -296,7 +299,11 @@ export class Chibi {
       mark: d.mark === 'none' ? null : { type: d.mark, color: css(accent) },
       eyeGap: 0.42,
       eyeY,
+      villain: !!s.villain,
+      detail: s.detail,
+      cheek: s.villain ? '#ee8fa8' : undefined,
     });
+    if (s.villain) this.baseMood = 'content';
     const fp = facePatch(bodyGeo, faceCy, faceSize, 0.004);
     const faceMesh = new THREE.Mesh(fp, toon(0xffffff, { decal: this.face.texture }));
     faceMesh.renderOrder = 2;
@@ -404,7 +411,7 @@ export class Chibi {
       }
       case 'horns': {
         const x = w * 0.3, y = top(x) - 0.05;
-        horns([[x, y, 0], [x + 0.03, y + 0.12, -0.01], [x + 0.08, y + 0.21, -0.03], [x + 0.07, y + 0.28, -0.05]], 0.055, 0.016, PART.horn);
+        horns([[x, y, 0], [x + 0.03, y + 0.12, -0.01], [x + 0.08, y + 0.21, -0.03], [x + 0.07, y + 0.28, -0.05]], 0.055, 0.016, PARTS.horn);
         break;
       }
       case 'ram': {
@@ -416,12 +423,12 @@ export class Chibi {
           const rho = 0.17 * (1 - 0.62 * t);
           pts.push([cx + Math.cos(phi) * rho, cy + Math.sin(phi) * rho, 0.06 + t * 0.03]);
         }
-        horns(pts, 0.068, 0.032, PART.horn);
+        horns(pts, 0.068, 0.032, PARTS.horn);
         break;
       }
       case 'bull': {
         const x = w * 0.42, y = top(x) - 0.05;
-        horns([[x, y, 0], [x + 0.17, y + 0.05, 0], [x + 0.27, y + 0.15, 0], [x + 0.28, y + 0.28, -0.02]], 0.065, 0.02, PART.bull);
+        horns([[x, y, 0], [x + 0.17, y + 0.05, 0], [x + 0.27, y + 0.15, 0], [x + 0.28, y + 0.28, -0.02]], 0.065, 0.02, PARTS.bull);
         break;
       }
       case 'antlers':
@@ -437,8 +444,8 @@ export class Chibi {
             [[side * 0.2, 0.3, 0], [side * 0.24, 0.4, 0], [side * 0.23, 0.5, 0]],
           ];
           for (const b of beams) {
-            add(tube(b, r), PART.antler, { parent: g });
-            add(ellipsoid(r * 1.05), PART.antler, { parent: g, pos: b[b.length - 1] });
+            add(tube(b, r), PARTS.antler, { parent: g });
+            add(ellipsoid(r * 1.05), PARTS.antler, { parent: g, pos: b[b.length - 1] });
           }
           this.ears.push({ mesh: g, side, tilt: 0 });
         }
@@ -548,8 +555,48 @@ export class Chibi {
       add(ellipsoid(0.04), PART.bow, { pos: [bx, by, 0.09] });
     } else if (acc === 'crown') {
       this.crown(add, h);
+      this.cape(add, prof, h, s.cape ?? 0xc8475a);
+    } else if (acc === 'cape') {
+      this.cape(add, prof, h, s.cape ?? 0xc8475a);
+    } else if (acc === 'spikes') {
+      // a row of little spikes down the back
+      const col = darken(body, 0.3);
+      for (let i = 0; i < 4; i++) {
+        const y = h * (0.86 - i * 0.19), r = radiusAt(prof, y);
+        const k = 1 - i * 0.12;
+        add(new THREE.ConeGeometry(0.075 * k, 0.2 * k, 14), col, { pos: [0, y, -r + 0.03], rot: [-1.05 - i * 0.12, 0, 0] });
+      }
+    } else if (acc === 'witch') {
+      // a floppy witch hat
+      const g = new THREE.Group();
+      g.position.set(0, h - 0.07, -0.02);
+      g.rotation.z = 0.12;
+      this.squash.add(g);
+      const hat = 0x5a3f7e;
+      add(new THREE.CylinderGeometry(w * 0.82, w * 0.82, 0.035, 40), hat, { parent: g });
+      const cone = new THREE.ConeGeometry(w * 0.45, 0.62, 32, 1, true);
+      cone.translate(0, 0.31, 0);
+      add(cone, hat, { parent: g, rot: [0, 0, 0.18] });
+      add(new THREE.CylinderGeometry(w * 0.47, w * 0.47, 0.07, 32, 1, true), 0xf2c14e, { parent: g, pos: [0, 0.06, 0] });
+      this.ears.push({ mesh: g, side: 0, tilt: 0 });
     } else if (acc === 'shell') {
       this.shell(add, w, h);
+    }
+  }
+
+  // a short cape over the back, open at the front
+  cape(add, prof, h, color) {
+    const y0 = h * 0.08, y1 = h * 0.66;
+    const r0 = radiusAt(prof, y0) + 0.06, r1 = radiusAt(prof, y1) + 0.025;
+    const geo = new THREE.CylinderGeometry(r1, r0, y1 - y0, 40, 1, true, Math.PI * 0.62, Math.PI * 0.76);
+    const m = inked(geo, toon(color, { side: THREE.DoubleSide }), this.spec.ink);
+    m.position.y = (y0 + y1) / 2;
+    this.squash.add(m);
+    this.disposables.push(geo);
+    // a tall collar standing up behind the head, so the cape shows from the front too
+    for (const side of [-1, 1]) {
+      const r = radiusAt(prof, h * 0.62);
+      add(petal({ w: 0.2, h: 0.42, a: 0.9, b: 0.7, depth: 0.25 }), color, { pos: [side * r * 0.62, h * 0.6, -r * 0.62], rot: [-0.35, side * 0.6, -side * 0.55] });
     }
   }
 
