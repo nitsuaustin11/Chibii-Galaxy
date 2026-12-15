@@ -11,12 +11,14 @@ game only listens.
 2. Open the downloaded file and click through the installer.
 
 ### 2. Download the game
-1. Open <https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/project-thread-1ghz71.zip>
-   (sign in to GitHub if asked). A zip downloads.
-2. Double-click the zip in Downloads. You get a folder like `Chibii-Galaxy-claude-project-thread-1ghz71`.
+1. Open <https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/intelligent-heisenberg-pogd49.zip>
+   (sign in to GitHub if asked). A zip downloads. This is **v2**, the new clean 3D look.
+2. Double-click the zip in Downloads. You get a folder like `Chibii-Galaxy-claude-intelligent-heisenberg-pogd49`.
    Move it somewhere you'll find it, like your Desktop.
 
-   Once PR 1 is merged, use the normal **Code → Download ZIP** button on the repo page instead.
+   Want the old look (v1) instead? Use
+   <https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/project-thread-1ghz71.zip> and follow
+   the same steps with that folder. Both can sit side by side; just run one at a time.
 
 ### 3. Open Terminal in the game's folder
 1. Press **⌘ Space**, type **Terminal**, press Enter.
