@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "preview:build": "node preview/build.mjs"
   },
   "engines": {
     "node": ">=20.12"
@@ -18,5 +19,8 @@
     "firebase-admin": "^14.6.0",
     "tiktok-live-connector": "^2.6.0",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
   }
 }

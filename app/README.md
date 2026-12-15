@@ -94,6 +94,11 @@ put an Euler Stream key in `.env` as `EULER_API_KEY`.
 | Change a window's look | `web/js/panels/<name>.js` |
 | Add a new window | add a panel file and one line in `web/js/windows.js` |
 
+## Preview without the server
+
+`npm run preview:build` writes `preview/dist/preview.html`: one self-contained page with every window and pretend
+viewers, running the real game engine in the browser. Handy for sharing a look without running anything.
+
 ## Tests
 
 ```bash

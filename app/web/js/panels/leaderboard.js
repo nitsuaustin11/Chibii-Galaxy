@@ -14,7 +14,7 @@ export function mount(root) {
     </div>
     <style>
       .lb-panel .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-      .lb-panel li { display: flex; align-items: center; gap: 10px; padding: 3px 12px 3px 8px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 18px; animation: cg-slide-in .3s ease-out; }
+      .lb-panel li { display: flex; align-items: center; gap: 10px; padding: 3px 12px 3px 8px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 18px; }
       .lb-panel li.r1 { background: #fff3c4; } .lb-panel li.r2 { background: #f1f3f6; } .lb-panel li.r3 { background: #fbe3cf; }
       .lb-panel .rank { width: 34px; text-align: center; font-weight: 700; font-size: 22px; flex: none; }
       .lb-panel .rank .cg-icon { width: 32px; height: 32px; }

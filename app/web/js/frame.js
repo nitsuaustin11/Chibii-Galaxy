@@ -10,8 +10,8 @@ export async function mountWindow(box, def, { fit = 'contain' } = {}) {
   Object.assign(stage.style, { position: 'absolute', left: '50%', top: '50%', width: `${w}px`, height: `${h}px`, transformOrigin: '50% 50%' });
   box.append(stage);
   const scale = () => {
-    const r = box.getBoundingClientRect();
-    const sx = r.width / w, sy = r.height / h;
+    // layout size, not on-screen size, so a scaled parent (the studio canvas) isn't counted twice
+    const sx = box.clientWidth / w, sy = box.clientHeight / h;
     const s = fit === 'stretch' ? null : Math.min(sx, sy);
     stage.style.transform = s ? `translate(-50%, -50%) scale(${s})` : `translate(-50%, -50%) scale(${sx}, ${sy})`;
   };
