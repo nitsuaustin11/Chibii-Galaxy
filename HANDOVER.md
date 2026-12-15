@@ -157,12 +157,15 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 - **6 panes** (the title was added 2026-12-15 to fill the empty top of a phone-shaped LIVE; Pip's pane the same day):
   - **bunny**: Pip, the AI helper bunny (austin, 2026-12-15): a **full-screen green-screen window** (1080×1920) that
     austin chroma-keys on top of the whole LIVE, so Pip appears **in front of every panel**. Pip pops in and out from
-    the edges (left, right, top, bottom) like a random pop-up character, hops around the whole screen, and answers
+    the edges like a random pop-up character. **Rule (austin): Pip only peeks in from a side, a corner or the top,
+    tilted as if poking its face in from outside, and never walks into the screen**; a puffy tan cloud comes in with
+    it so the panels behind get a soft edge (solid, not a fade, so the chroma key stays clean). Pip answers
     **one chat message every 5 seconds, one sentence max**, preferring viewers it hasn't answered yet; chirpy murmur
     voice. Nothing half-transparent on the green (no shadow under Pip). (A first version put Pip in its own small
     strip with the viewer's buddy next to it: austin said that was the wrong idea.) Brain: free built-in replies, a free local AI (Ollama), or Claude with austin's key.
     austin plays his own non-copyright music from YouTube in a separate tab.
-  - **Sound effects** for joins, big events and the K.O. play from the chibi pane only (austin, 2026-12-15).
+  - **Sound effects** for joins, big events and the K.O. play from the chibi pane only (austin, 2026-12-15), kept
+    sparse ("too many dings"): no sound for level ups, achievements or roses; each sound waits before repeating.
   - **title**: "CHIBI Galaxy" and which villain everyone is fighting. Never rotates.
   - **chibi world**: the villain in the meadow, with viewer buddies wandering. Big moments pop up here.
     Every sprite flies from the viewer's buddy into the villain; its HP bar counts down. HP gone: "K.O.!", poof,
@@ -230,9 +233,9 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
   - Every comment earns 10 sprites, even short or repeated ones (only stones check length and repeats).
     Fine as is, or should spam earn nothing?
 
-- Pip's name, look (snow-white tall-eared bunny with a bow), size (about a fifth of the screen width) and its built-in
-  lines; the "Pip · AI bunny" line in the bubble. Visits: 8-16s when nobody chats (up to 45s while answering),
-  then away 15-40s; chat brings Pip back at once.
+- Pip's name, look (snow-white tall-eared bunny with a bow), size (`SIZE` in `panels/bunny.js`: 0.15 of the screen
+  width; austin wants it "way smaller" eventually) and its built-in lines; the "Pip · AI bunny" line in the bubble.
+  Peeks: 6-10s when nobody chats (up to 40s while answering), then away 15-40s; chat brings Pip back at once.
   Someone Pip already answered waits 15s unless nobody else is waiting. When nothing needs answering for 35s, Pip says
   a game tip. Pip also cheers when a villain is beaten.
 - Claude model for Pip: the control page offers **Opus 5.5** (Anthropic's default pick, about $0.005 a reply, so up to

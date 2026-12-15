@@ -75,7 +75,8 @@ It's a plain **green screen** shaped like a phone (1080 × 1920). In LIVE Studio
 2. Move it to the **top** of your sources list, so it's in front of every panel.
 3. Add a **Chroma Key** filter to it (key color: green). The green disappears and only Pip and the speech bubble show.
 
-Pip pops in from an edge now and then, hops around over your panels, answers chat, and hops away again.
+Pip peeks in from an edge now and then (a side, a corner or the top) with a little tan cloud around it, answers chat,
+and ducks back out. It never walks into the middle of your panels.
 
 **Sound:** click once inside the **Chibi world** window and once inside the **Pip** window after opening them (the
 little "click for sound" chip disappears). Browsers keep a window silent until it's clicked. In LIVE Studio, make

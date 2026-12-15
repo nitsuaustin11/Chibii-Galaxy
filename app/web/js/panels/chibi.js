@@ -282,7 +282,7 @@ export function mount(root) {
         sub.textContent = 'A new enemy is arriving…';
         evowin.classList.add('gone');
       }
-      if (n !== koCount && n > 0) { koCount = n; koShow('arrive', String(n), 'A new enemy is arriving…'); play('tick'); }
+      if (n !== koCount && n > 0) { koCount = n; koShow('arrive', String(n), 'A new enemy is arriving…'); if (n <= 3) play('tick'); }
       return;
     }
     if (phase === 'appear') {

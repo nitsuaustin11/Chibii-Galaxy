@@ -111,33 +111,35 @@ const SOUNDS = {
   },
 };
 
-// Don't stack a sound on itself, and never more than a few at once (a gift storm stays pleasant).
-const GAP = { join: 220, gift: 160, bigGift: 400, levelup: 300, shout: 600, follow: 250, share: 250, achievement: 500, evolve: 600, tick: 0, ko: 0, poof: 0, appear: 0 };
+// austin: "too many dings". Each sound waits a while before it can play again, and small sounds keep at least
+// 1.5 seconds apart from each other, so a busy LIVE still sounds calm. The villain's K.O. show always plays.
+const GAP = { join: 6000, gift: 3000, bigGift: 2000, shout: 5000, follow: 4000, share: 4000, evolve: 3000, levelup: 8000, achievement: 8000, tick: 0, ko: 0, poof: 0, appear: 0 };
+const IMPORTANT = new Set(['ko', 'poof', 'appear', 'tick', 'bigGift', 'evolve']);
+const SMALL_GAP = 1500;
 const last = {};
-let windowStart = 0, inWindow = 0;
+let lastSmall = 0;
 export function play(name) {
   if (!SOUNDS[name] || !audio() || ctx.state !== 'running' || sfxVol <= 0) return;
   const t = performance.now();
-  if (t - (last[name] || 0) < (GAP[name] ?? 200)) return;
-  if (t - windowStart > 1000) { windowStart = t; inWindow = 0; }
-  const important = name === 'ko' || name === 'poof' || name === 'appear' || name === 'tick';
-  if (!important && inWindow >= 5) return;
+  if (t - (last[name] || 0) < (GAP[name] ?? 2000)) return;
+  if (!IMPORTANT.has(name)) {
+    if (t - lastSmall < SMALL_GAP) return;
+    lastSmall = t;
+  }
   last[name] = t;
-  inWindow++;
   SOUNDS[name]();
 }
 
 /** The fx the game sends -> which sound. */
 export function soundFor(f) {
   switch (f.kind) {
-    case 'hello': return 'join';
+    case 'hello': return f.isNew ? 'join' : null; // only brand-new keepers, not everyone's first like of the stream
     case 'follow': return 'follow';
     case 'share': return 'share';
-    case 'gift': return (f.diamonds || 0) >= 99 ? 'bigGift' : 'gift';
-    case 'levelup': return 'levelup';
+    case 'gift': return (f.diamonds || 0) >= 99 ? 'bigGift' : (f.diamonds || 0) >= 5 ? 'gift' : null; // roses stay quiet
     case 'likeShout': return 'shout';
-    case 'achievement': return 'achievement';
     case 'evolve': return 'evolve';
+    // level ups and achievements happen all the time: no sound
     default: return null;
   }
 }

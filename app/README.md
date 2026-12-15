@@ -39,7 +39,7 @@ There are 5 panes, each showing one screen at a time. Panes that rotate take tur
 | `/w/chibi` | 600×880 | 3D meadow: the villain (HP bar, enemy N/20) plus a buddy for every viewer who liked, commented, shared, followed or gifted in the last 30 seconds (watching alone doesn't count). Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that hit the villain (damage numbers pop off it). HP gone: K.O., poof, then a 5 second countdown while the next villain rises out of the ground. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
-| `/w/bunny` | 1080×1920 | **Pip**, the AI helper bunny, on a **green screen** (chroma key). Put it on top of the whole LIVE and key out the green: Pip pops in from an edge (left/right hop in, bottom peek, top drop), hops around in front of every panel, answers one chat message every 5s in one sentence (speech bubble, chirpy voice), then leaves. Chat brings Pip right back. `?bg=transparent` for a see-through background instead. In `/studio` and the preview it's laid over the whole canvas. |
+| `/w/bunny` | 1080×1920 | **Pip**, the AI helper bunny, on a **green screen** (chroma key). Put it on top of the whole LIVE and key out the green: Pip only **peeks in from an edge** (a side, a corner or the top, tilted as if poking its face in from outside) with a puffy tan cloud behind it so the panels get a soft edge, answers one chat message every 5s in one sentence (speech bubble, chirpy voice), then ducks back out. It never walks into the screen. Chat brings Pip right back. `?bg=transparent` for a see-through background instead. In `/studio` and the preview it's laid over the whole canvas. |
 | `/w/bars` | 800×300 | sprites per minute (5 tiers) + top 3 earners right now / room heat (likes per minute) |
 
 Add `?view=board` (any screen id) to pin one screen.
@@ -103,8 +103,9 @@ put an Euler Stream key in `.env` as `EULER_API_KEY`.
 
 ## Sounds and Pip
 
-- **Sound effects** (join, follow, share, gift, level up, shout-out, achievement, evolve, K.O., poof, countdown, new
-  villain) are made in code by `web/js/sfx.js` and play from the **chibi** pane only. Pip's chirpy voice plays from
+- **Sound effects**, kept sparse on purpose (austin: "too many dings"): a brand-new keeper, follow, share, gifts of 5+
+  diamonds, 100-tap shout-out, evolve, K.O., poof, the last 3 countdown ticks and the new villain. Each waits a few
+  seconds before it can repeat and small ones stay 1.5s apart; level ups, achievements and roses are silent. They are made in code by `web/js/sfx.js` and play from the **chibi** pane only. Pip's chirpy voice plays from
   the **bunny** pane. Browsers keep a page silent until it's clicked once: a small "click for sound" chip shows until then.
   Volumes are sliders on the control page (stored in the browser as `cg-sfx-vol` / `cg-voice-vol`).
 - **Pip** (`server/bunny.js`, replies and safety checks in `server/bunny-lines.js`): every 5 seconds it answers one

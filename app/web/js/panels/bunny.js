@@ -1,10 +1,11 @@
 // Pip, the AI helper bunny, as a full-screen overlay. austin puts this window on top of the whole LIVE and keys
-// out the green, so Pip appears IN FRONT of every panel. Now and then Pip pops in from an edge of the screen
-// (hops in from the left or right, peeks up from the bottom, drops in from the top), hops around the whole screen,
-// answers the chat in a speech bubble with a chirpy voice, then leaves the same playful way. Chat brings Pip
-// straight back. The server picks who to answer (one viewer every 5 seconds at most), see server/bunny.js.
+// out the green, so Pip shows up IN FRONT of the panels. austin's rule: Pip only PEEKS in from the edges (a side,
+// a corner or the top), tilted as if poking its face in from outside the window, and never walks into the screen,
+// so it doesn't get in the way of the panels. A puffy tan cloud comes in with Pip, so the panels behind get a soft
+// edge instead of a harsh cut. Pip answers the chat in a speech bubble with a chirpy voice, then ducks back out.
+// Chat brings Pip back. The server picks who to answer (one viewer every 5 seconds at most), see server/bunny.js.
 //
-// Green-screen safe: no shadow under Pip and no soft drop shadows, so nothing half-transparent sits on the green.
+// Green-screen safe: everything on the green is solid (no shadow, no fades), so the chroma key cuts cleanly.
 import * as THREE from 'three';
 import { on } from '../client.js';
 import { esc } from '../util.js';
@@ -14,42 +15,72 @@ import { chirp, boing, soundChip } from '../sfx.js';
 
 // GUESS: Pip's look. A snow-white tall-eared bunny with a bow.
 export const PIP_DESIGN = { ...DEFAULT_DESIGN, color: 'snow', ears: 'tall', top: 'none', eyes: 'shiny', mouth: 'cat', extra: 'bow', feet: 'paws' };
-// GUESS: how long Pip stays and how long Pip is away (seconds) when nobody is chatting
-const VISIT = [8, 16], AWAY = [15, 40], MAX_VISIT = 45;
+// GUESS: how long Pip peeks in and how long Pip is away (seconds) when nobody is chatting
+const VISIT = [6, 10], AWAY = [15, 40], MAX_VISIT = 40;
+const SIZE = 0.15; // GUESS: Pip's height is about 0.15 x the screen's width (austin: smaller)
+const CLOUD = '#f4e9d2', CLOUD_RIM = '#e9d6b2'; // the cream background of the panels
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+const easeOutBack = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
+const easeIn = (u) => u * u;
+
+// where Pip can peek in from: the point on the edge (as a fraction of the screen) and the way Pip faces (into the screen)
+const EDGES = [
+  { id: 'left', at: () => [0, rnd(0.18, 0.82)], dir: [1, 0] },
+  { id: 'right', at: () => [1, rnd(0.18, 0.82)], dir: [-1, 0] },
+  { id: 'top', at: () => [rnd(0.2, 0.8), 0], dir: [0, 1] },
+  { id: 'topLeft', at: () => [0, 0], dir: [Math.SQRT1_2, Math.SQRT1_2] },
+  { id: 'topRight', at: () => [1, 0], dir: [-Math.SQRT1_2, Math.SQRT1_2] },
+  { id: 'bottomLeft', at: () => [0, 1], dir: [Math.SQRT1_2, -Math.SQRT1_2] },
+  { id: 'bottomRight', at: () => [1, 1], dir: [-Math.SQRT1_2, -Math.SQRT1_2] },
+];
+
+/** A puffy cloud, drawn pointing "up" (into the screen once it's turned), centred on Pip's head. */
+function cloudSvg() {
+  const bumps = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    bumps.push([Math.cos(a) * 62, Math.sin(a) * 62, i % 2 ? 34 : 40]);
+  }
+  const circles = (fill, grow) => [[0, 0, 70], ...bumps].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r + grow}" fill="${fill}"/>`).join('');
+  return `<svg viewBox="-115 -115 230 230" width="230" height="230">${circles(CLOUD_RIM, 5)}${circles(CLOUD, 0)}</svg>`;
+}
 
 export function mount(root) {
   // the pane's own size: 1080x1920 (a phone screen) on its own page; the whole canvas in the studio and preview
   const W = root.clientWidth || 1080, H = root.clientHeight || 1920;
-  const k = Math.min(W, H) / 1080; // text and Pip scale with the screen
+  const k = Math.min(W, H) / 1080; // text scales with the screen
   root.innerHTML = `
     <div class="pip-overlay" style="--k:${k}">
+      <div class="cloud">${cloudSvg()}</div>
       <canvas class="pip3d"></canvas>
-      <div class="bubble"><div class="who"><b>Pip</b> · AI bunny</div><div class="q"></div><div class="say"></div></div>
+      <div class="bubble"><div class="who"><b>Pip</b> · AI bunny</div><div class="q"></div><div class="say"></div><i class="tail"></i></div>
     </div>
     <style>
       .pip-overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
       .pip-overlay .pip3d { position: absolute; inset: 0; width: 100%; height: 100%; }
-      .pip-overlay .bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: calc(640px * var(--k)); min-width: calc(220px * var(--k));
-        background: #fff; color: #5a3a22; border: calc(6px * var(--k)) solid #5a3a22; border-radius: calc(32px * var(--k));
-        padding: calc(10px * var(--k)) calc(24px * var(--k)) calc(14px * var(--k)); opacity: 0; transform: scale(.85); transform-origin: var(--tail, 50%) 100%;
-        transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
-      .pip-overlay .bubble.below { transform-origin: var(--tail, 50%) 0%; }
+      .pip-overlay .cloud { position: absolute; left: 0; top: 0; width: 230px; height: 230px; margin: -115px 0 0 -115px; visibility: hidden; }
+      .pip-overlay .cloud svg { display: block; }
+      .pip-overlay .bubble { position: absolute; left: 0; top: 0; width: max-content; max-width: calc(560px * var(--k)); min-width: calc(200px * var(--k));
+        background: #fff; color: #5a3a22; border: calc(6px * var(--k)) solid #5a3a22; border-radius: calc(30px * var(--k));
+        padding: calc(8px * var(--k)) calc(22px * var(--k)) calc(12px * var(--k)); opacity: 0; transform: scale(.85); transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
       .pip-overlay .bubble.show { opacity: 1; transform: none; }
-      .pip-overlay .bubble::after { content: ''; position: absolute; bottom: calc(-22px * var(--k)); left: var(--tail, 50%); margin-left: calc(-16px * var(--k));
-        width: calc(30px * var(--k)); height: calc(30px * var(--k)); background: #fff; transform: rotate(45deg);
-        border-right: calc(6px * var(--k)) solid #5a3a22; border-bottom: calc(6px * var(--k)) solid #5a3a22; }
-      .pip-overlay .bubble.below::after { bottom: auto; top: calc(-22px * var(--k)); transform: rotate(225deg); }
-      .pip-overlay .who { font-size: calc(22px * var(--k)); font-weight: 600; color: #b08d6c; }
+      .pip-overlay .tail { position: absolute; width: calc(28px * var(--k)); height: calc(28px * var(--k)); background: #fff; margin: calc(-14px * var(--k));
+        border: calc(6px * var(--k)) solid #5a3a22; border-width: 0 calc(6px * var(--k)) calc(6px * var(--k)) 0; }
+      .pip-overlay .bubble.t-down .tail { top: 100%; left: var(--tail); transform: rotate(45deg); margin-top: calc(-11px * var(--k)); }
+      .pip-overlay .bubble.t-up .tail { top: 0; left: var(--tail); transform: rotate(225deg); margin-top: calc(-17px * var(--k)); }
+      .pip-overlay .bubble.t-left .tail { left: 0; top: var(--tail); transform: rotate(135deg); margin-left: calc(-17px * var(--k)); }
+      .pip-overlay .bubble.t-right .tail { left: 100%; top: var(--tail); transform: rotate(-45deg); margin-left: calc(-11px * var(--k)); }
+      .pip-overlay .who { font-size: calc(20px * var(--k)); font-weight: 600; color: #b08d6c; }
       .pip-overlay .who b { color: #e06b95; }
-      .pip-overlay .q { font-size: calc(24px * var(--k)); font-weight: 500; color: #9a7a5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(590px * var(--k)); }
+      .pip-overlay .q { font-size: calc(22px * var(--k)); font-weight: 500; color: #9a7a5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(510px * var(--k)); }
       .pip-overlay .q:empty { display: none; }
-      .pip-overlay .say { font-size: calc(36px * var(--k)); font-weight: 700; line-height: 1.2; min-height: calc(43px * var(--k)); }
+      .pip-overlay .say { font-size: calc(32px * var(--k)); font-weight: 700; line-height: 1.2; min-height: calc(38px * var(--k)); }
     </style>`;
   const panel = root.querySelector('.pip-overlay');
   const canvas = root.querySelector('.pip3d');
+  const cloud = root.querySelector('.cloud');
   const bubble = root.querySelector('.bubble');
   const qEl = bubble.querySelector('.q');
   const sayEl = bubble.querySelector('.say');
@@ -70,94 +101,52 @@ export function mount(root) {
   sharpen();
   addEventListener('resize', sharpen);
 
-  const S = Math.min(W, H) * 0.19; // Pip is about 1.1 units tall: ~230px on a 1080-wide phone screen
+  const S = Math.min(W, H) * SIZE; // pixels per unit; Pip is about 1.1 units tall
   const pip = new Chibi(closeupSpec(PIP_DESIGN));
-  pip.shadow.visible = false; // a see-through shadow would smudge the green screen
-  const body = new THREE.Group(); // where Pip's feet are, in screen pixels
+  pip.shadow.visible = false; // nothing see-through on the green
+  const body = new THREE.Group(); // at Pip's feet, turned so Pip's head points into the screen
   body.scale.setScalar(S);
-  body.rotation.x = 0.18; // seen a little from above, like the meadow
   body.add(pip.root);
   scene.add(body);
-  const pos = { x: -400, y: H * 0.7 };
-  const place = () => body.position.set(pos.x, -pos.y, 0);
-  place();
+  const HEAD = 0.62; // the middle of Pip's face, in units above the feet
+  const cloudScale = (S * 2.3) / 230;
 
-  // where Pip may wander: anywhere on screen, with room above for the bubble
-  const box = { x0: 0.14 * W, x1: 0.86 * W, y0: Math.max(0.3 * H, S * 2.4), y1: H - S * 0.25 };
-  const spot = () => ({ x: rnd(box.x0, box.x1), y: rnd(box.y0, box.y1) });
-
-  // ---------- a little plan of moves, done one after another ----------
-  let plan = [];
-  let state = 'away', nextVisit = performance.now() / 1000 + 2, leaveAt = 0, visitStart = 0;
-  const face = (dx) => { pip.yawTarget = Math.abs(dx) < 5 ? 0 : Math.sign(dx) * 0.75; };
-  function move(to, dur, ease = (u) => u, start, end) {
-    let t0 = null, from;
-    return (t) => {
-      if (t0 === null) { t0 = t; from = { ...pos }; start?.(); }
-      const u = Math.min(1, (t - t0) / dur), e = ease(u);
-      pos.x = from.x + (to.x - from.x) * e;
-      pos.y = from.y + (to.y - from.y) * e;
-      if (u >= 1) end?.();
-      return u >= 1;
+  // ---------- peeking ----------
+  // depth: how far Pip's feet are along the way in, in units (-1.7 = out of sight, -0.06 = all but the feet in)
+  const peek = { edge: EDGES[0], ax: 0, ay: 0, depth: -1.6, wobble: 0 };
+  let state = 'away', anim = null, nextVisit = performance.now() / 1000 + 2, leaveAt = 0, visitStart = 0, nextLook = 0;
+  const IN = -0.06, OUT = -1.7;
+  function slide(to, dur, ease, done) {
+    const from = peek.depth;
+    let t0 = null;
+    anim = (t) => {
+      if (t0 === null) t0 = t;
+      const u = Math.min(1, (t - t0) / dur);
+      peek.depth = from + (to - from) * ease(u);
+      if (u >= 1) { anim = null; done?.(); }
     };
   }
-  const HOP_S = (2 * Math.sqrt(2 * 22 * 0.5)) / 22; // how long one hop (height 0.5) stays in the air
-  const hop = (to) => move(to, HOP_S, (u) => u, () => { face(to.x - pos.x); pip.hop(0.5); });
-  function wait(s) { let end = null; return (t) => { if (end === null) { end = t + s; pip.yawTarget = 0; } return t >= end; }; }
-  const call = (fn) => () => { fn(); return true; };
-  /** Hop to a point, in hops of about one and a third body widths. */
-  function hopTo(to) {
-    let from = null, n = 1;
-    for (let i = 1; i <= 12; i++) {
-      plan.push((t) => {
-        if (from === null) { from = { ...pos }; n = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (S * 1.3))); }
-        if (i > n) return true;
-        const p = { x: from.x + ((to.x - from.x) * i) / n, y: from.y + ((to.y - from.y) * i) / n };
-        plan[0] = hop(p);
-        return plan[0](t);
-      });
-      plan.push((t) => (i > n ? true : (plan[0] = wait(rnd(0.08, 0.22)), plan[0](t))));
-    }
-  }
-
   function enter() {
+    const e = pickOne(EDGES);
+    const [fx, fy] = e.at();
+    Object.assign(peek, { edge: e, ax: fx * W, ay: fy * H, depth: OUT });
     state = 'entering';
     visitStart = performance.now() / 1000;
     leaveAt = visitStart + rnd(...VISIT);
-    const target = spot();
-    const edge = pickOne(['left', 'right', 'bottom', 'top']);
-    if (edge === 'left' || edge === 'right') {
-      Object.assign(pos, { x: edge === 'left' ? -S : W + S, y: target.y });
-      hopTo(target);
-    } else if (edge === 'bottom') {
-      // peeks up from below the screen, looks around, then hops out
-      Object.assign(pos, { x: target.x, y: H + S * 1.4 });
-      plan.push(move({ x: target.x, y: H - S * 0.05 }, 0.55, (u) => 1 - (1 - u) ** 3, () => { pip.yawTarget = 0; }));
-      plan.push(call(() => pip.feel('surprised', 0.9)));
-      plan.push(wait(0.7));
-      hopTo({ x: target.x, y: Math.min(target.y, H - S * 0.7) });
-    } else {
-      // drops in from above and lands with a squish
-      Object.assign(pos, { x: target.x, y: -S * 0.6 });
-      plan.push(move(target, 0.75, (u) => u * u, () => { pip.yawTarget = 0; pip.feel('surprised', 1.2); }, () => { pip.kick(0.35); boing(); }));
-      plan.push(wait(0.4));
-    }
-    plan.push(call(() => { state = 'roam'; pip.feel('joy', 1.2); }));
+    pip.yawTarget = 0;
+    pip.feel('surprised', 1);
+    slide(IN, 0.7, easeOutBack, () => { state = 'peek'; pip.kick(0.25); pip.feel('joy', 1.2); boing(); });
   }
-
   function leave() {
     state = 'leaving';
-    const edge = pickOne(['left', 'right', 'bottom', 'top']);
-    if (edge === 'left' || edge === 'right') hopTo({ x: edge === 'left' ? -S * 1.2 : W + S * 1.2, y: pos.y });
-    else if (edge === 'bottom') {
-      hopTo({ x: pos.x, y: H - S * 0.3 });
-      plan.push(move({ x: pos.x, y: H + S * 1.5 }, 0.45, (u) => u * u));
-    } else {
-      // a big jump straight up and off the top
-      plan.push(wait(0.25));
-      plan.push(move({ x: pos.x, y: -S * 2 }, 0.6, (u) => u * u, () => { pip.kick(-0.25); boing(); }));
-    }
-    plan.push(call(() => { state = 'away'; nextVisit = performance.now() / 1000 + rnd(...AWAY); }));
+    pip.yawTarget = 0;
+    slide(OUT, 0.45, easeIn, () => { state = 'away'; nextVisit = performance.now() / 1000 + rnd(...AWAY); });
+  }
+  /** Where Pip's feet and face are now, in screen pixels. */
+  function where() {
+    const [dx, dy] = peek.edge.dir;
+    const fx = peek.ax + dx * peek.depth * S, fy = peek.ay + dy * peek.depth * S;
+    return { fx, fy, hx: fx + dx * HEAD * S, hy: fy + dy * HEAD * S, dx, dy };
   }
 
   // ---------- speaking ----------
@@ -182,50 +171,74 @@ export function mount(root) {
     }, perChar);
     const now = performance.now() / 1000;
     hideAt = now + Math.max(4.5, (text.length * perChar) / 1000 + 3.2);
-    leaveAt = Math.min(Math.max(leaveAt, hideAt + 3), visitStart + MAX_VISIT);
+    leaveAt = Math.min(Math.max(leaveAt, hideAt + 1.5), visitStart + MAX_VISIT);
     speaking = true;
     pip.yawTarget = 0;
     pip.feel(/[?]/.test(text) ? 'surprised' : 'joy', 1.4);
-    pip.hop(0.3);
+    pip.kick(0.2);
+  }
+
+  /** The bubble goes beside Pip's face, toward the middle of the screen, with its tail pointing at Pip. */
+  function placeBubble(p) {
+    const bw = bubble.offsetWidth, bh = bubble.offsetHeight, gap = S * 1.05;
+    let left, top, side;
+    if (Math.abs(p.dx) > 0.9) { // from a side: beside the face
+      side = p.dx > 0 ? 't-left' : 't-right';
+      left = p.dx > 0 ? p.hx + gap : p.hx - gap - bw;
+      top = p.hy - bh / 2;
+    } else if (p.dy > 0) { // from the top: under the face
+      side = 't-up';
+      left = p.hx - bw / 2 + p.dx * bw * 0.35;
+      top = p.hy + gap;
+    } else { // from a bottom corner: over the face
+      side = 't-down';
+      left = p.hx - bw / 2 + p.dx * bw * 0.35;
+      top = p.hy - gap - bh;
+    }
+    left = THREE.MathUtils.clamp(left, 10, W - bw - 10);
+    top = THREE.MathUtils.clamp(top, 10, H - bh - 10);
+    bubble.className = `bubble show ${side}`;
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${top}px`;
+    const along = side === 't-left' || side === 't-right' ? p.hy - top : p.hx - left;
+    bubble.style.setProperty('--tail', `${THREE.MathUtils.clamp(along, 30 * k, (side === 't-left' || side === 't-right' ? bh : bw) - 30 * k)}px`);
   }
 
   // ---------- every frame ----------
   let last = performance.now();
-  const head = new THREE.Vector3();
   function frame(ms) {
     const dt = Math.min(0.05, (ms - last) / 1000);
     last = ms;
     const t = ms / 1000;
     while (queue.length && t - queue[0].at > 20) queue.shift(); // too old to answer now
 
-    if (speaking && t > hideAt) { speaking = false; bubble.classList.remove('show'); plan.push(wait(0.5)); }
-    if (plan.length) {
-      if (!speaking && plan[0](t)) plan.shift();
-    } else if (state === 'away') {
-      if (queue.length || t > nextVisit) enter();
-    } else if (state === 'roam' && !speaking) {
+    if (speaking && t > hideAt) { speaking = false; bubble.classList.remove('show'); }
+    if (anim) anim(t);
+    else if (state === 'away') { if (queue.length || t > nextVisit) enter(); }
+    else if (state === 'peek' && !speaking) {
       if (queue.length) speak(queue.shift());
       else if (t > leaveAt) leave();
-      else { hopTo(spot()); plan.push(wait(rnd(0.8, 2.2))); }
+      else if (t > nextLook) {
+        // little peeking moves: look one way, then the other, now and then a tiny bob
+        pip.yawTarget = pickOne([-0.45, 0, 0.45, 0]);
+        if (Math.random() < 0.4) pip.kick(0.18);
+        nextLook = t + rnd(0.9, 2.2);
+      }
     }
 
+    // curious little sway while peeking
+    peek.wobble = state === 'away' ? 0 : Math.sin(t * 1.7) * 0.08;
+    const p = where();
+    const turn = Math.atan2(-p.dx, -p.dy) + peek.wobble; // Pip's head points along the way in
+    body.position.set(p.fx, -p.fy, 0);
+    body.rotation.z = turn;
     pip.update(dt, t, null);
-    place();
     body.visible = state !== 'away';
 
-    // the bubble sits over Pip's head (under Pip near the top of the screen), kept on screen
-    if (speaking) {
-      pip.headPosition(head);
-      const hx = head.x, hy = -head.y; // screen pixels
-      const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
-      const below = hy - bh - 40 * k < 10;
-      const left = THREE.MathUtils.clamp(hx - bw / 2, 10, W - bw - 10);
-      const top = below ? pos.y + 26 * k : hy - bh - 30 * k;
-      bubble.classList.toggle('below', below);
-      bubble.style.left = `${left}px`;
-      bubble.style.top = `${THREE.MathUtils.clamp(top, 10, H - bh - 10)}px`;
-      bubble.style.setProperty('--tail', `${THREE.MathUtils.clamp(hx - left, 40 * k, bw - 40 * k)}px`);
-    }
+    // the tan cloud sits behind Pip's head and turns with Pip; it slides in and out with Pip
+    cloud.style.visibility = state === 'away' ? 'hidden' : 'visible';
+    cloud.style.transform = `translate(${p.hx}px, ${p.hy}px) rotate(${-turn}rad) scale(${cloudScale})`;
+    if (speaking) placeBubble(p);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
