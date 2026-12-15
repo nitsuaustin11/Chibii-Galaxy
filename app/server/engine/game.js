@@ -577,10 +577,11 @@ export class GameEngine extends EventEmitter {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([id, spm]) => ({ ...this.userRef(this.profiles.get(id)), spm }));
-    // viewers who interacted in the last minute, newest first: their chibis are on the field.
-    // Watching alone doesn't count, so a chibi leaves about a minute after its viewer's last interaction.
+    // viewers who interacted lately (fieldLeaveMs), newest first: their chibis are on the field.
+    // Watching alone doesn't count, so a chibi leaves 30s (fieldLeaveMs) after its viewer's last interaction.
     const active = [];
-    for (const [id, ts] of this.lastAct) if (ts < cut) this.lastAct.delete(id);
+    const fieldCut = now - GAME.rates.fieldLeaveMs;
+    for (const [id, ts] of this.lastAct) if (ts < fieldCut) this.lastAct.delete(id);
     const recent = [...this.lastAct.keys()];
     for (let i = recent.length - 1; i >= 0 && active.length < GAME.rates.meadowFriends; i--) {
       const p = this.profiles.get(recent[i]);

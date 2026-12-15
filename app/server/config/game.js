@@ -145,6 +145,8 @@ export const GAME = {
     historySeconds: 30,
     // how many recently active viewers' chibi buddies can be on the island at once (the field grows at 25/50/100)
     meadowFriends: 100,
+    // austin: a chibi leaves the field 30s after its viewer's last like/comment/share/follow/gift (watching doesn't count)
+    fieldLeaveMs: 30_000,
     // Sprites-per-minute bar: 5 tiers. GUESS on names and thresholds.
     spmTiers: [
       { name: 'Sprinkle', at: 0 },

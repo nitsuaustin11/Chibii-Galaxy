@@ -15,7 +15,7 @@ const LITE_FROM = 40; // with more buddies than this, new ones are built a littl
 // On a busy stream the list of recent helpers changes every second. A buddy stays at least this long
 // after its viewer last helped, so the island doesn't fill up with buddies dropping in and popping out.
 const MIN_STAY_S = 10;
-const QUIET_LEAVE_S = 75; // a little longer than the server's one-minute "active" list, so it drops them first
+const QUIET_LEAVE_S = 31; // austin: leave 30s after the viewer's last interaction (server: rates.fieldLeaveMs)
 // where buddies may stand on the starting island: the part the camera can see (scaled by the field size)
 const AREA = { xMin: -2.15, xMax: 2.15, zMin: -2.0, zMax: 3.3 };
 let fieldK = 1;
@@ -395,6 +395,7 @@ export class ChibiWorld {
     for (const [id, b] of this.buddies) {
       const p = b.chibi.root.position;
       if (b.leaving || this.clock - b.born < 2) continue; // not one still dropping in
+      if (this.clock - b.lastActive > QUIET_LEAVE_S - 7) continue; // nor one about to leave mid-spotlight
       if (p.z < 0.6 && Math.abs(p.x) < 0.8 * ck + 0.4) continue;
       out.push(id);
     }

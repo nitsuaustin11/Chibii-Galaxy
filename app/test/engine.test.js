@@ -240,12 +240,12 @@ test('only viewers who interact are on the field; watching alone is not enough',
   await send('comment', 'chatter', { text: 'hello there!' });
   await send('like', 'tapper', { count: 3 });
   assert.deepEqual(onField(), ['chatter', 'follower', 'sharer', 'tapper']); // not the watcher
-  tick(40_000);
+  tick(20_000);
   await send('like', 'tapper');
-  tick(25_000); // 65s after the others' last interaction, 25s after tapper's
+  tick(15_000); // 35s after the others' last interaction, 15s after tapper's
   assert.deepEqual(onField(), ['tapper']);
   await send('comment', 'sharer', { text: 'back again' }); // any interaction brings them back
   assert.deepEqual(onField(), ['sharer', 'tapper']);
-  tick(61_000);
+  tick(31_000);
   assert.deepEqual(onField(), []);
 });

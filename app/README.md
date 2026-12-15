@@ -31,7 +31,7 @@ There are 4 panes, each showing one screen at a time. Panes that rotate take tur
 
 | Pane | Size | Screens |
 | --- | --- | --- |
-| `/w/chibi` | 600×880 | 3D meadow: the central chibi plus a buddy for every viewer active in the last minute. Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that fly into the growth bar. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, the chibi growing, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
+| `/w/chibi` | 600×880 | 3D meadow: the central chibi plus a buddy for every viewer who liked, commented, shared, followed or gifted in the last 30 seconds (watching alone doesn't count). Every buddy wears its name. Each tap pops sprites out of that viewer's buddy that fly into the growth bar. Every 15s the camera spotlights one viewer for 5s (sprites a minute, power, stones, upgrades). Big moments (gifts, evolutions, the chibi growing, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 5s every 30s (never during a spotlight). |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
 | `/w/bars` | 800×300 | sprites per minute (5 tiers) + top 3 earners right now / room heat (likes per minute) |
