@@ -7,6 +7,11 @@ import { Chibi, specFor, centralSpec } from './chibi.js';
 const ISLAND_R = 4.2;
 const STAGE_SCALE = [1.4, 1.55, 1.7, 1.82, 1.94, 2.05];
 const BUDDY_SCALE = 0.58;
+const MAX_BUDDIES = 8;
+// On a busy stream the list of recent helpers changes every second. A buddy stays at least this long
+// after its viewer last helped, so the island doesn't fill up with buddies dropping in and popping out.
+const MIN_STAY_S = 10;
+const QUIET_LEAVE_S = 75; // a little longer than the server's one-minute "active" list, so it drops them first
 // where buddies may stand: the part of the island the camera can see
 const AREA = { xMin: -2.15, xMax: 2.15, zMin: -1.4, zMax: 3.3 };
 
@@ -330,13 +335,19 @@ export class ChibiWorld {
   // ---------------------------------------------------------------- buddies
   /** Keep a buddy on the island for each recently active viewer. */
   syncBuddies(list) {
-    const ids = new Set(list.map((u) => u.id));
-    for (const [id, b] of this.buddies) if (!ids.has(id) && !b.leaving) this.leave(id);
     for (const u of list) {
       const b = this.buddies.get(u.id);
       if (b) { b.nickname = u.nickname; continue; }
+      const here = [...this.buddies.values()].filter((x) => !x.leaving);
+      if (here.length >= MAX_BUDDIES) {
+        // make room only by sending home the buddy that has been quiet the longest, and only if it had its turn
+        const quietest = here.reduce((a, x) => (x.lastActive < a.lastActive ? x : a));
+        if (this.clock - quietest.lastActive < MIN_STAY_S) continue;
+        this.leave(quietest.id);
+      }
       this.arrive(u);
     }
+    for (const [id, b] of this.buddies) if (!b.leaving && this.clock - b.lastActive > QUIET_LEAVE_S) this.leave(id);
   }
 
   arrive(u) {
@@ -344,10 +355,10 @@ export class ChibiWorld {
     const [x, z] = this.freeSpot();
     c.root.position.set(x, 0, z);
     c.root.scale.setScalar(BUDDY_SCALE);
-    c.hy = 4.5; // drops in from the sky
+    c.hy = 2.6; // plops in from above
     c.speed = 0.7 + Math.random() * 0.35;
     this.scene.add(c.root);
-    this.buddies.set(u.id, { chibi: c, nickname: u.nickname, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false, grow: 1 });
+    this.buddies.set(u.id, { id: u.id, chibi: c, nickname: u.nickname, lastActive: this.clock, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false });
   }
 
   leave(id) {
@@ -379,6 +390,7 @@ export class ChibiWorld {
     if (!c) return;
     const b = f.user && this.buddies.get(f.user.id);
     if (b && !b.leaving) {
+      b.lastActive = this.clock;
       b.chibi.hop(f.kind === 'gain' ? 0.22 : 0.4);
       b.idleUntil = this.clock + 1.2;
       b.chibi.target = null;
