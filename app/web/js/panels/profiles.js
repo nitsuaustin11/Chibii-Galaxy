@@ -19,7 +19,7 @@ export function mount(root) {
     </div>
     <style>
       .pf-panel .card, .pf-panel .body { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-      .pf-panel .card { flex: 1; padding: 0 26px; }
+      .pf-panel .card { flex: 1; padding: 0 26px; justify-content: center; }
       .pf-panel .body { width: 100%; }
       .pf-panel .card.pop { animation: cg-rise .45s ease-out; }
       .pf-panel .pic { width: 230px; height: 230px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
