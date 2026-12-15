@@ -1,0 +1,56 @@
+// Stand-in for web/js/client.js: runs the real GameEngine in the browser with pretend viewers,
+// so the windows can be previewed without the server, TikTok or Firebase.
+import { GameEngine } from '../server/engine/game.js';
+
+class MemStore {
+  constructor() { this.v = {}; this.meta = null; }
+  async loadStreamer() { return this.meta; }
+  async loadViewer(_s, id) { return this.v[id] ? structuredClone(this.v[id]) : null; }
+  async topViewers() { return []; }
+  async save(_s, ps, meta) { ps.forEach((p) => { this.v[p.id] = structuredClone(p); }); if (meta) this.meta = meta; }
+  async wipe() {}
+  get label() { return 'preview (in memory)'; }
+}
+
+const listeners = { state: new Set(), fx: new Set(), status: new Set(), conn: new Set() };
+export let state = null;
+export let status = { state: 'connected', message: 'Preview with pretend viewers' };
+export let connected = true;
+
+const engine = new GameEngine({ store: new MemStore() });
+let dirty = true;
+engine.on('changed', () => { dirty = true; });
+engine.on('feed', () => { dirty = true; });
+engine.on('fx', (f) => listeners.fx.forEach((fn) => fn(f)));
+await engine.open('preview');
+// head start so the chibi isn't an egg on first look
+engine.community.totalSprites = 8_000;
+setInterval(() => {
+  if (!dirty) return;
+  dirty = false;
+  state = engine.publicState();
+  listeners.state.forEach((f) => f(state));
+}, 200);
+setInterval(() => { dirty = true; }, 2000);
+
+export const on = (kind, fn) => {
+  listeners[kind].add(fn);
+  if (kind === 'state' && state) fn(state);
+  if (kind === 'status') fn(status);
+  return () => listeners[kind].delete(fn);
+};
+
+const NAMES = ['mochi_moo', 'pudding.pop', 'sunnybun', 'leafy_lu', 'tofu_tummy', 'peachy_paws', 'bao_bean', 'kiwi_kit', 'dango_daisy', 'cocoa_cub', 'marshy', 'yuzu_yay'];
+const rand = (a) => a[Math.floor(Math.random() * a.length)];
+export function sim({ user, ...ev }) {
+  const name = user || rand(NAMES);
+  return engine.handle({ ...ev, user: { id: `sim_${name}`, handle: name, nickname: name, avatar: '' }, ts: Date.now(), source: 'preview' });
+}
+export function randomEvent() {
+  const r = Math.random();
+  const ev = r < 0.78 ? { type: 'like', count: 1 + Math.floor(Math.random() * 15) }
+    : r < 0.9 ? { type: 'comment', text: rand(['so cute!!', 'hiii chibi', 'go go go', 'love this stream', '#profile', '#usemulti 1', '#useidle 1']) }
+    : r < 0.95 ? { type: 'share' } : r < 0.98 ? { type: 'follow' } : { type: 'gift', diamonds: rand([1, 1, 5, 99]), giftName: rand(['Rose', 'Finger Heart', 'Doughnut']) };
+  return sim(ev);
+}
+export const op = async () => {};

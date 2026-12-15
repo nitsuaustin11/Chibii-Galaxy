@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chibi Galaxy · All windows</title>
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    body { background: #f3e6c8; padding: 24px; }
+    header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+    header h1 { margin: 0; font-size: 34px; }
+    header a { font-weight: 700; color: var(--cg-ink); background: #fff; border: 3px solid var(--cg-ink); border-radius: 12px; padding: 4px 12px; text-decoration: none; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px; }
+    .card a.t { display: block; font-weight: 700; font-size: 19px; color: var(--cg-ink); margin-bottom: 6px; }
+    .card .box { position: relative; aspect-ratio: var(--ar); }
+    .card small { color: var(--cg-ink-soft); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Chibi Galaxy windows</h1>
+    <a href="/control">Control panel</a><a href="/studio">Studio layout</a>
+  </header>
+  <div class="grid" id="grid"></div>
+  <script type="module">
+    import { WINDOWS } from '/js/windows.js';
+    import { loadAssets } from '/js/assets.js';
+    import { mountWindow } from '/js/frame.js';
+    await loadAssets();
+    for (const def of WINDOWS) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<a class="t" target="_blank"></a><div class="box"></div><small></small>`;
+      card.querySelector('a').href = `/w/${def.id}`;
+      card.querySelector('a').textContent = `${def.title} ↗`;
+      card.querySelector('small').textContent = `/w/${def.id} · ${def.size[0]}×${def.size[1]}`;
+      card.querySelector('.box').style.setProperty('--ar', `${def.size[0]} / ${def.size[1]}`);
+      document.getElementById('grid').append(card);
+      mountWindow(card.querySelector('.box'), def);
+    }
+  </script>
+</body>
+</html>

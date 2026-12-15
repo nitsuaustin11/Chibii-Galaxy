@@ -1,0 +1,9 @@
+# root .gitignore ignores *.json (old Python db files); keep the app's own json files
+!package.json
+!package-lock.json
+!web/assets/**/*.json
+node_modules/
+data/
+.env
+firebase-service-account*.json
+preview/dist/
