@@ -214,7 +214,11 @@
     on('bunny', (s) => { $('pipSaid').textContent = `${s.to ? `@${s.to.nickname}: "${s.q}"  →  ` : ''}Pip: ${s.text}  (${s.brain})`; });
     const pipSet = () => run('bunny', { settings: { on: $('pipOn').value === '1', brain: $('pipBrain').value, model: $('pipModel').value } });
     $('pipOn').onchange = pipSet; $('pipBrain').onchange = pipSet; $('pipModel').onchange = pipSet;
-    $('pipSaveKey').onclick = async () => { const k = $('pipKey').value.trim(); if (!k) return; await run('bunny', { apiKey: k }); $('pipKey').value = ''; };
+    $('pipSaveKey').onclick = async () => {
+      const k = $('pipKey').value.trim(); if (!k) return;
+      try { await op('bunny', { apiKey: k }); $('pipKey').value = ''; alert('Key saved. Use "Ask Pip" below to test it.'); }
+      catch (e) { alert(`Pip couldn't use that key: ${e.message}`); }
+    };
     $('pipClearKey').onclick = () => { if (confirm('Remove the saved Claude key from this computer?')) run('bunny', { clearKey: true }); };
     $('pipTestGo').onclick = () => run('bunnySay', { text: $('pipTest').value });
 

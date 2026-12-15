@@ -135,8 +135,10 @@ export class Bunny extends EventEmitter {
     if (brain !== 'builtin') {
       try {
         const raw = brain === 'local' ? await this.askLocal(text, ctx) : await this.askClaude(text, ctx);
+        this.why = '';
         const ok = cleanReply(raw, ctx.name);
         if (ok) { this.stats.lastError = ''; return { text: ok, brain }; }
+        this.fail(this.why || `The ${brain === 'local' ? 'local AI' : 'Claude'} reply didn't pass Pip's safety check, so Pip used a built-in reply`);
       } catch (e) {
         this.fail(e);
         if (brain === 'local') this.local.checked = 0; // look again soon
@@ -179,20 +181,25 @@ export class Bunny extends EventEmitter {
     };
     let res;
     try {
-      res = model === 'claude-haiku-5-5'
-        ? await this.client.messages.create(params)
-        // Opus: if it declines, the API retries on a fallback model by itself
-        : await this.client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+      if (model === 'claude-haiku-5-5' || this.plainOnly) res = await this.client.messages.create(params);
+      else {
+        // Opus: if it declines, the API retries on a fallback model by itself. If this account turns the
+        // fallback option down, ask again without it, and keep doing that if it works.
+        try {
+          res = await this.client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+        } catch (e) {
+          if (!(e instanceof Anthropic.BadRequestError)) throw e;
+          res = await this.client.messages.create(params);
+          this.plainOnly = true;
+        }
+      }
     } catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) throw new Error('Claude did not accept the API key');
-      if (e instanceof Anthropic.RateLimitError) throw new Error('Claude is busy (rate limit), using built-in replies');
-      if (e instanceof Anthropic.APIError) throw new Error(`Claude error ${e.status ?? ''}: ${e.message}`);
-      throw e;
+      throw new Error(explainClaudeError(e, model));
     }
     const price = CLAUDE_MODELS[model];
     this.stats.claudeReplies += 1;
     this.stats.dollars += ((res.usage?.input_tokens || 0) * price.in + (res.usage?.output_tokens || 0) * price.out) / 1e6;
-    if (res.stop_reason === 'refusal') return null;
+    if (res.stop_reason === 'refusal') { this.why = 'Claude chose not to answer that message, so Pip used a built-in reply'; return null; }
     return res.content.filter((b) => b.type === 'text').map((b) => b.text).join(' ');
   }
 
@@ -260,7 +267,8 @@ export class Bunny extends EventEmitter {
     }
     if (typeof apiKey === 'string' && apiKey.trim()) {
       const k = apiKey.trim();
-      if (!/^sk-ant-[\w-]{20,}$/.test(k)) throw new Error('That does not look like a Claude API key (it starts with sk-ant-)');
+      if (/^sk-ant-oat/.test(k)) throw new Error('That is a Claude app sign-in code, not an API key. Make an API key at console.anthropic.com (it starts with sk-ant-api)');
+      if (!/^sk-ant-[\w-]{20,}$/.test(k)) throw new Error('That does not look like a Claude API key (it starts with sk-ant-api)');
       this.apiKey = k;
     }
     if (clearKey) this.apiKey = '';
@@ -269,6 +277,18 @@ export class Bunny extends EventEmitter {
     await this.checkLocal(true);
     this.emit('status');
   }
+}
+
+/** Turn a Claude error into a plain sentence for the control page. */
+export function explainClaudeError(e, model = '') {
+  const msg = String(e?.error?.error?.message || e?.message || e);
+  if (e instanceof Anthropic.AuthenticationError) return 'Claude did not accept the key. Use an API key from console.anthropic.com (it starts with sk-ant-api)';
+  if (e instanceof Anthropic.BadRequestError && /credit|billing|balance/i.test(msg)) return 'Your Claude account is out of credit. Add some at console.anthropic.com under Billing';
+  if (e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError) return `This key can't use ${model || 'that model'}. Pick the other Claude model on this page`;
+  if (e instanceof Anthropic.RateLimitError) return 'Claude is busy (too many requests), so Pip used a built-in reply';
+  if (e instanceof Anthropic.APIConnectionError) return "Couldn't reach Claude. Is the internet on?";
+  if (e instanceof Anthropic.APIError) return `Claude error ${e.status ?? ''}: ${msg}`.slice(0, 200);
+  return msg;
 }
 
 function shortName(n) {

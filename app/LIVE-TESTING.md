@@ -95,6 +95,10 @@ Pip works with no setup using free built-in replies. To make it smarter:
 - **Claude (costs a little):** on the control page under **Pip, the helper bunny**, paste your Claude API key into
   **Claude API key** and click **Save key**, then set **Brain** to **Claude**. Get a key at console.anthropic.com →
   API keys. Paste it only there: never in chat with Claude, never in a screenshot. The status box shows a running cost.
+- **Pip only gives simple "Hi name" replies?** Then Claude isn't answering and Pip is using its free built-in lines.
+  Type a question into **Ask Pip** and look at **Last problem** in Pip's status box: it says why (wrong key, no credit
+  left on the Claude account, and so on). The key must be an API key from console.anthropic.com (it starts with
+  `sk-ant-api`); a Claude app subscription doesn't include API use, so the account needs a little credit under Billing.
 
 ### 4. Connect once
 

@@ -73,3 +73,40 @@ test('the Claude key is saved locally and never sent out', async () => {
   assert.equal(again.brainNow(), 'claude');
   assert.equal(again.settings.model, 'claude-haiku-5-5');
 });
+
+test('when Claude fails, Pip says why on the control page and still answers', async () => {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const apiErr = (status, message) => Anthropic.APIError.generate(status, { type: 'error', error: { type: 'x', message } }, undefined, new Headers());
+  const key = 'sk-ant-api03-' + 'x'.repeat(40) + 'WXYZ';
+  const make = async (fake, model = 'claude-opus-5-5') => {
+    const pip = new Bunny({ engine: fakeEngine(), dataDir: tmpDir() });
+    pip.checkLocal = async () => pip.local;
+    await pip.configure({ apiKey: key, settings: { brain: 'claude', model } });
+    pip.client = fake; pip.clientKey = key;
+    return pip;
+  };
+  const ok = { content: [{ type: 'text', text: 'Yay, welcome to the galaxy, Mo!' }], usage: { input_tokens: 300, output_tokens: 20 }, stop_reason: 'end_turn' };
+  const ctx = { name: 'Mo', lv: 1, villain: 'Sir Sulk', hp: '10', hpMax: '1,000' };
+
+  // a wrong key: a built-in reply, and a plain reason
+  let pip = await make({ messages: { create: async () => { throw apiErr(401, 'invalid x-api-key'); } }, beta: { messages: { create: async () => { throw apiErr(401, 'invalid x-api-key'); } } } });
+  let r = await pip.think('what is this game', ctx);
+  assert.equal(r.brain, 'builtin');
+  assert.match(pip.stats.lastError, /did not accept the key/);
+
+  // no credit left
+  pip = await make({ messages: { create: async () => { throw apiErr(400, 'Your credit balance is too low to access the Anthropic API.'); } } }, 'claude-haiku-5-5');
+  await pip.think('hi', ctx);
+  assert.match(pip.stats.lastError, /out of credit/);
+
+  // the account turns the fallback option down: ask again without it, and keep doing that
+  let plain = 0;
+  pip = await make({ messages: { create: async () => { plain++; return ok; } }, beta: { messages: { create: async () => { throw apiErr(400, 'fallbacks: unknown field'); } } } });
+  r = await pip.think('hi pip', ctx);
+  assert.deepEqual([r.brain, r.text, pip.plainOnly, pip.stats.lastError], ['claude', ok.content[0].text, true, '']);
+  await pip.think('hi again', ctx);
+  assert.equal(plain, 2);
+
+  // a Claude app sign-in code is not an API key
+  await assert.rejects(() => pip.configure({ apiKey: 'sk-ant-oat01-' + 'y'.repeat(40) }), /sign-in code/);
+});
