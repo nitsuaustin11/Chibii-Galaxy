@@ -59,25 +59,39 @@ export function powerScore(power) {
   return GAME.power.tiers.reduce((s, t) => s + (power[t] || 0) * GAME.power.score[t], 0);
 }
 
-/**
- * The central chibi's evolution from the stream-wide total. Linear: every stage costs the same.
- * index counts every evolution ever (it keeps going up); step is the place in the 20-stage loop and
- * round is how many times the loop has restarted (the client gives each round a new color).
- */
+// The villains, from the stream-wide total. index counts every villain ever beaten (it keeps going up);
+// step is the place in the 20-villain line and round is how many times the line has started over.
+/** HP of the villain number `index` (0 = the first one ever), from hpTiers. */
+export function villainHp(index) {
+  let i = index;
+  for (const [n, hp] of GAME.centralChibi.hpTiers) { if (i < n) return hp; i -= n; }
+  return GAME.centralChibi.hpTiers.at(-1)[1];
+}
+
+/** Which villain everyone is fighting for a community total, and how far its HP is down (progress 0..1). */
 export function centralStage(total) {
-  const { spritesPerStage: per, stages } = GAME.centralChibi;
-  const index = Math.floor(Math.max(0, total) / per);
+  const { stages } = GAME.centralChibi;
+  let index = 0, at = 0;
+  const t = Math.max(0, total);
+  // walk the tiers: whole tiers first, then the villains inside the last one reached
+  for (const [n, hp] of GAME.centralChibi.hpTiers) {
+    const span = n * hp;
+    if (t < at + span) { const k = Math.floor((t - at) / hp); index += k; at += k * hp; break; }
+    index += n; at += span;
+  }
+  const per = villainHp(index);
   const step = index % stages.length;
   const round = Math.floor(index / stages.length);
   const nextStep = (step + 1) % stages.length;
   return {
     index, step, round, count: stages.length,
     name: stages[step],
-    at: index * per,
-    nextAt: (index + 1) * per,
+    at,
+    nextAt: at + per,
+    hp: per,
     nextName: stages[nextStep],
     nextRound: nextStep === 0 ? round + 1 : round,
-    progress: Math.max(0, Math.min(1, (total - index * per) / per)),
+    progress: Math.max(0, Math.min(1, (t - at) / per)),
   };
 }
 

@@ -40,7 +40,7 @@ export class GameEngine extends EventEmitter {
     this.transient = new Map(); // id -> per-session, unsaved state
     this.chains = new Map(); // id -> promise chain, so one viewer's events run in order
     this.dirty = new Set();
-    this.community = { totalSprites: 0, sessionSprites: 0, players: 0 };
+    this.community = { totalSprites: 0, sessionSprites: 0, players: 0, villainDamage: 0 };
     this.communityDirty = false;
     this.likeLog = []; // [ts, count] for stream-wide likes per minute
     this.gainLog = []; // [ts, sprites, viewerId] for sprites per minute (stream-wide and per viewer)
@@ -68,8 +68,10 @@ export class GameEngine extends EventEmitter {
     this.greeted = new Set(); // viewers who got their welcome this stream
     this.lastAct = new Map();
     const meta = (await this.store.loadStreamer(streamer)) || {};
-    this.community = { totalSprites: meta.totalSprites || 0, sessionSprites: 0, players: meta.players || 0 };
-    this.lastStageIndex = centralStage(this.community.totalSprites).index;
+    // villainDamage: sprites thrown at villains since the villain fight began (2026-12-15). Older saves start
+    // it at 0, so they meet the villains from the first one; the total sprites stay as they were.
+    this.community = { totalSprites: meta.totalSprites || 0, sessionSprites: 0, players: meta.players || 0, villainDamage: meta.villainDamage || 0 };
+    this.lastStageIndex = centralStage(this.community.villainDamage).index;
     // seed the leaderboard with the top saved viewers
     const top = await this.store.topViewers(streamer, 50);
     for (const p of top) this.profiles.set(p.id, upgradeProfile(p));
@@ -89,7 +91,7 @@ export class GameEngine extends EventEmitter {
     const ids = [...this.dirty];
     this.dirty.clear();
     const profiles = ids.map((id) => this.profiles.get(id)).filter(Boolean);
-    const meta = this.communityDirty ? { totalSprites: this.community.totalSprites, players: this.community.players, updatedAt: this.now() } : null;
+    const meta = this.communityDirty ? { totalSprites: this.community.totalSprites, villainDamage: this.community.villainDamage, players: this.community.players, updatedAt: this.now() } : null;
     this.communityDirty = false;
     if (!profiles.length && !meta) return;
     try {
@@ -208,11 +210,12 @@ export class GameEngine extends EventEmitter {
     p.sprites += n;
     p.lifetimeSprites += n;
     this.community.totalSprites += n;
+    this.community.villainDamage += n;
     this.community.sessionSprites += n;
     this.communityDirty = true;
     this.gainLog.push([now, n, p.id]);
     this.addPower(p, n);
-    const stage = centralStage(this.community.totalSprites);
+    const stage = centralStage(this.community.villainDamage);
     if (stage.index > this.lastStageIndex) {
       this.lastStageIndex = stage.index;
       // the villain's HP ran out: it's defeated and the next one comes (the pane shows the K.O.)
@@ -620,7 +623,7 @@ export class GameEngine extends EventEmitter {
       streamer: this.streamer,
       community: {
         ...this.community,
-        stage: centralStage(this.community.totalSprites),
+        stage: centralStage(this.community.villainDamage),
         likesPerMinute: rates.likesPerMinute,
         heat: roomHeat(rates.likesPerMinute),
         spritesPerSecond: Math.round(rates.spritesPerMinute / 60),

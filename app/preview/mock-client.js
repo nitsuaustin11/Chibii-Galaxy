@@ -23,8 +23,9 @@ engine.on('changed', () => { dirty = true; });
 engine.on('feed', () => { dirty = true; });
 engine.on('fx', (f) => listeners.fx.forEach((fn) => fn(f)));
 await engine.open('preview');
-// start just short of hatching, so the first "the chibi evolved!" moment comes within a minute
+// lots of sprites already, and the first villain a little hurt, so a K.O. comes quickly
 engine.community.totalSprites = 22_000;
+engine.community.villainDamage = 600; // Grumble starts a little hurt
 setInterval(() => {
   if (!dirty) return;
   dirty = false;
@@ -63,3 +64,6 @@ export function randomEvent() {
   return sim(ev);
 }
 export const op = async () => {};
+
+/** Sprites still needed to beat the villain on the field now. */
+export const villainHpLeft = () => { const st = engine.publicState().community.stage; return Math.max(1, Math.ceil(st.nextAt - st.at - st.progress * (st.nextAt - st.at))); };

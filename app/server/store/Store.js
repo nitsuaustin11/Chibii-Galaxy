@@ -3,7 +3,7 @@
 //   LocalJsonStore  - a JSON file under app/data/ (works with no setup, for testing)
 //
 // Data layout (same in both):
-//   streamers/{streamer}                    { totalSprites, players, updatedAt }
+//   streamers/{streamer}                    { totalSprites, villainDamage, players, updatedAt }
 //   streamers/{streamer}/viewers/{viewerId} a viewer profile (see engine/profile.js)
 //
 // Every viewer is a plain data object keyed by their TikTok user id. No logins.

@@ -191,20 +191,24 @@ test('existing followers are read from TikTok event data', async () => {
   assert.equal(followsStreamer({}), false);
 });
 
-test('villains: 20 in a row with the same HP each, then round 2 starts with the first', async () => {
-  const { centralStage } = await import('../server/engine/math.js');
+test('villains: 1,000 HP for the first 5, 5,000 for the next 5, then 10,000 each, 20 in a row', async () => {
+  const { centralStage, villainHp } = await import('../server/engine/math.js');
   const { GAME } = await import('../server/config/game.js');
-  const per = GAME.centralChibi.spritesPerStage;
   assert.equal(GAME.centralChibi.stages.length, 20);
+  assert.deepEqual([0, 4, 5, 9, 10, 19, 20, 55].map(villainHp), [1000, 1000, 5000, 5000, 10000, 10000, 10000, 10000]);
   assert.equal(centralStage(0).name, 'Grumble');
-  assert.equal(centralStage(per - 1).step, 0);
-  assert.equal(centralStage(per).step, 1);
-  assert.equal(centralStage(per * 5.5).progress, 0.5);
-  const loop = centralStage(per * 20);
-  assert.deepEqual([loop.step, loop.round, loop.name, loop.index], [0, 1, 'Grumble', 20]);
-  assert.equal(centralStage(per * 19).name, 'King Grumpus');
-  assert.equal(centralStage(per * 19).nextName, 'Grumble');
-  assert.equal(centralStage(per * 19).nextRound, 1);
+  assert.deepEqual([centralStage(999).index, centralStage(1000).index, centralStage(4999).index, centralStage(5000).index], [0, 1, 4, 5]);
+  assert.equal(centralStage(1500).progress, 0.5);
+  // 5 x 1K + 5 x 5K = 30K for the first 10
+  const s10 = centralStage(30_000);
+  assert.deepEqual([s10.index, s10.at, s10.nextAt, s10.hp], [10, 30_000, 40_000, 10_000]);
+  assert.equal(centralStage(29_999).index, 9);
+  assert.equal(centralStage(32_500).progress, 0.25);
+  // the 20th is King Grumpus; then round 2 starts with Grumble at 10K HP
+  const last = centralStage(30_000 + 9 * 10_000);
+  assert.deepEqual([last.index, last.name, last.nextName, last.nextRound], [19, 'King Grumpus', 'Grumble', 1]);
+  const loop = centralStage(30_000 + 10 * 10_000);
+  assert.deepEqual([loop.step, loop.round, loop.name, loop.index, loop.hp], [0, 1, 'Grumble', 20, 10_000]);
 });
 
 test('first like of a stream sends one welcome; levels go up every 1,000 lifetime sprites', async () => {
@@ -253,10 +257,23 @@ test('only viewers who interact are on the field; watching alone is not enough',
 
 test('beating a villain sends a stage fx naming the one defeated and the next one', async () => {
   const { engine, send } = await setup();
-  const { GAME } = await import('../server/config/game.js');
   const fx = [];
   engine.on('fx', (f) => f.kind === 'stage' && fx.push(f));
-  await send('gift', 'big', { diamonds: Math.ceil(GAME.centralChibi.spritesPerStage / 100) + 5, giftName: 'Rose' });
+  await send('gift', 'big', { diamonds: 12, giftName: 'Rose' });
   assert.equal(fx.length, 1);
   assert.deepEqual([fx[0].prev, fx[0].name, fx[0].stage], ['Grumble', 'Sir Sulk', 1]);
+});
+
+test('an old save keeps its total sprites but meets the villains from the first one; damage is saved', async () => {
+  const store = new MemStore();
+  store.meta = { totalSprites: 111_202, players: 210 };
+  const engine = new GameEngine({ store, now: () => 1_000_000 });
+  await engine.open('tester');
+  clearInterval(engine.saveTimer);
+  assert.equal(engine.community.totalSprites, 111_202);
+  assert.equal(engine.publicState().community.stage.name, 'Grumble');
+  await engine.handle({ type: 'comment', text: 'hi', user: { id: 'a', handle: 'a', nickname: 'a', avatar: '' }, ts: 1_000_000 });
+  await engine.flush();
+  assert.ok(store.meta.villainDamage > 0 && store.meta.villainDamage < 1000);
+  assert.equal(store.meta.totalSprites, 111_202 + store.meta.villainDamage);
 });

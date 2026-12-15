@@ -178,7 +178,11 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practi
 - Idle starts at **0x**: no idle sprites until a viewer spends `#useidle 1`. The 2x follower bonus multiplies that rate. austin has been asked whether everyone should start with some idle; no answer yet.
 - Sprites/min tier names and thresholds (Sprinkle 0 / Shower 1K / Downpour 10K / Rainbow 100K / Starstorm 1M).
 - Room heat tiers (Cozy / Lively / Buzzing / Party at 0 / 100 / 1K / 10K likes/min).
-- Villains: **25,000 HP each**, 20 in a row, then round 2 starts with the first. Extra damage carries over to the
+- Villain HP is austin's (2026-12-15): **1,000 for villains 1–5, 5,000 for 6–10, 10,000 for every one after** (round 2+
+  stays at 10,000: my reading, ask if round 2 should start cheap again). `hpTiers` in config. Villain progress is
+  `community.villainDamage`, counted separately from total sprites and starting at 0 for older saves, so austin's
+  save met Grumble first instead of jumping to villain 19 (my call: ask if he'd rather it follow the total).
+- Villains: 20 in a row, then round 2 starts with the first. Extra damage carries over to the
   next villain (a huge gift can arrive it half-beaten). The 20 names (Grumble, Sir Sulk, Pouty Puff, Hexie, Snarl,
   Baron Boo, Thornbun, Gloomcap, Captain Cranky, Frostfang, Mudmuffin, Spitespark, Duchess Drizzle, Grizzlefang,
   Count Crumb, Bogbelly, Jinx, Lord Lurk, Rumblehorn, King Grumpus) and their looks. The villain cackles when nobody

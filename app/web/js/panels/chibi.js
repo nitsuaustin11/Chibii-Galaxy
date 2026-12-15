@@ -220,7 +220,7 @@ export function mount(root) {
     evowin.querySelector('.ew-lbl').innerHTML = `Enemy <b>${st.step + 1}</b>/${st.count}${st.round ? `<br>round ${st.round + 1}` : ''}`;
     if (!first) replayClass(evowin, 'pop');
   };
-  // the villain's HP: 25K sprites each (server), counting down as everyone's sprites hit it
+  // the villain's HP (1K for the first 5, then 5K, then 10K: server config hpTiers), counting down as everyone's sprites hit it
   let shown = null; // the villain the HUD shows (it keeps showing the beaten one during the K.O.)
   let lastSt = null;
   let koPhase = null, koCount = -1, koHide = 0; // the K.O. show (declared before the first state arrives)

@@ -113,11 +113,12 @@ export const GAME = {
 
   // ---------- The villains (stream-wide) ----------
   // austin (2026-12-15): the middle of the field is a villain everyone attacks. Every sprite anyone earns is
-  // a hit; each villain has spritesPerStage HP. When it's gone: K.O., then the next villain after 5s.
+  // a hit; each villain has the HP from hpTiers. When it's gone: K.O., then the next villain after 5s.
   // After the last one, round 2 starts with the first again. (Key kept as centralChibi so old saves work.)
   centralChibi: {
-    // GUESS: 25K HP per villain (same as the old evolutions).
-    spritesPerStage: 25_000,
+    // austin (2026-12-15): villains 1-5 have 1,000 HP, 6-10 have 5,000, every one after that 10,000
+    // (also in round 2 and later). [how many villains, HP each]; the last tier goes on forever.
+    hpTiers: [[5, 1_000], [5, 5_000], [Infinity, 10_000]],
     // Names are GUESSes; the looks are in web/js/three/parts.js (VILLAINS), one per name, same order.
     stages: [
       'Grumble', 'Sir Sulk', 'Pouty Puff', 'Hexie', 'Snarl', 'Baron Boo', 'Thornbun', 'Gloomcap', 'Captain Cranky', 'Frostfang',
