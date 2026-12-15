@@ -3,6 +3,7 @@
 import { on } from '../client.js';
 import { icon } from '../icons.js';
 import { buddyImg } from '../three/portrait.js';
+import { levelUnlock } from '../three/parts.js';
 import { esc, short, replay } from '../util.js';
 
 const SWITCH_MS = 5000;
@@ -22,8 +23,19 @@ export function mount(root) {
       .pf-panel .card { flex: 1; padding: 0 26px; justify-content: center; }
       .pf-panel .body { width: 100%; }
       .pf-panel .card.pop { animation: cg-rise .45s ease-out; }
-      .pf-panel .pic { width: 230px; height: 230px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
-      .pf-panel .pic .buddy { width: 220px; height: 220px; }
+      .pf-panel .pic { width: 200px; height: 200px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
+      .pf-panel .pic .buddy { width: 196px; height: 196px; }
+      .pf-panel .lvl { width: 100%; display: grid; grid-template-columns: auto 1fr 74px; align-items: center; gap: 12px; background: var(--paper-2); border-radius: 22px; padding: 8px 10px 8px 16px; }
+      .pf-panel .lvl .now { font-size: 30px; line-height: 1; }
+      .pf-panel .lvl .now small { display: block; font: 600 15px var(--font); color: var(--ink-2); -webkit-text-stroke: 0; letter-spacing: 0; }
+      .pf-panel .lvl .mid { min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 17px; font-weight: 600; }
+      .pf-panel .lvl .mid span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); font-weight: 500; }
+      .pf-panel .lvl .mid span b { color: var(--ink); font-weight: 600; }
+      .pf-panel .lvl .cg-meter { height: 16px; }
+      .pf-panel .lvl .cg-meter > i { background: var(--leaf); }
+      .pf-panel .lvl .next { position: relative; width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 3px dashed var(--ink-3); display: grid; place-items: center; }
+      .pf-panel .lvl .next .buddy { width: 70px; height: 70px; }
+      .pf-panel .lvl .next em { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); font: 700 13px var(--font); font-style: normal; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
       .pf-panel .nick { line-height: 1.15; text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
       .pf-panel .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -6px; }
       .pf-panel .total { display: flex; align-items: center; gap: 10px; font-size: 52px; margin-top: 4px; }
@@ -72,7 +84,7 @@ export function mount(root) {
       current = null; lastHtml = '';
       return;
     }
-    const changed = v.id !== current?.id;
+    const changed = v.id !== current?.id || v.lv !== current?.lv;
     current = v;
     rankEl.textContent = v.rank ? `#${v.rank} of ${short(v.players || 0)}` : '';
     const tags = [
@@ -81,10 +93,17 @@ export function mount(root) {
       v.achievements ? `<span class="cg-chip">${icon('trophy')} ${v.achievements} badges</span>` : '',
     ].join('');
     const power = TIERS.filter((t) => v.power?.[t]).map((t) => `<span>${icon(`power-${t}`)} ${short(v.power[t])}</span>`).join('');
+    const lv = v.lv || 1;
     const html = `
       <div class="nick" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
       <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.sprites)}</span><small>sprites</small></div>
+      <div class="lvl">
+        <div class="now cg-hero"><small>Level</small>${lv}</div>
+        <div class="mid"><span>Next: <b>${esc(levelUnlock(v.id, lv + 1))}</b></span>
+          <div class="cg-meter"><i style="width:${((v.levelProgress || 0) * 100).toFixed(1)}%"></i></div></div>
+        <div class="next">${buddyImg(v.id, 70, 'buddy', lv + 1)}<em>Lv ${lv + 1}</em></div>
+      </div>
       <div class="evo ${v.canEvolve ? 'ready' : ''}">
         <div class="lbl">${v.canEvolve ? 'Ready to evolve!' : 'Evolution'}<span>${v.canEvolve ? 'type #evolve' : `${Math.floor(v.evolveProgress * 100)}%`}</span></div>
         <div class="cg-meter"><i style="width:${(v.evolveProgress * 100).toFixed(1)}%"></i></div>
@@ -98,7 +117,7 @@ export function mount(root) {
       <div class="power">${power || '<span class="hint">No power stones yet</span>'}</div>`;
     // the picture only changes with the viewer; the numbers update in place
     if (changed || !card.querySelector('.body')) {
-      card.innerHTML = `<div class="pic">${buddyImg(v.id, 220)}</div><div class="body"></div>`;
+      card.innerHTML = `<div class="pic">${buddyImg(v.id, 196, 'buddy', v.lv || 1)}</div><div class="body"></div>`;
       lastHtml = '';
     }
     if (html !== lastHtml) { card.querySelector('.body').innerHTML = html; lastHtml = html; }

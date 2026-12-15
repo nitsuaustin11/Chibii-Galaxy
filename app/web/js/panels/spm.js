@@ -37,7 +37,7 @@ export function mount(root) {
       let li = rows.get(p.id);
       if (!li) {
         li = document.createElement('li');
-        li.innerHTML = `${buddyImg(p.id, 50)}<span class="nm">${esc(p.nickname)}</span><span class="amt num"></span>`;
+        li.innerHTML = `${buddyImg(p.id, 50, 'buddy', p.lv)}<span class="nm">${esc(p.nickname)}</span><span class="amt num"></span>`;
         rows.set(p.id, li);
       }
       if (top.children[i] !== li) top.insertBefore(li, top.children[i] || null);

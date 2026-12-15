@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { toon, inked, blobShadow, shadeOf, INK } from './toon.js';
 import { Face } from './face.js';
-import { PALETTE, DEFAULT_DESIGN, normalize, designFor } from './parts.js';
+import { PALETTE, normalize, buddyDesign, centralLook } from './parts.js';
 
 // ---------------------------------------------------------------- palette
 export const COLORS = {
@@ -200,20 +200,22 @@ const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
 const PART = { comb: 0xe8553f, horn: 0xeac27e, bull: 0xdcaa74, antler: 0xa87d58, gills: 0xf29a8e, leaf: 0x8fcf6b, spiky: 0xffe39a, bow: 0xf7a7bd };
 
-/** A viewer's buddy: the same id always gets the same design, unless they made their own. */
-export function specFor(id, design) {
-  return { design: design ? normalize(design) : designFor(id), ink: 0.034, segs: 32, faceSize: 256 };
+/**
+ * A viewer's buddy: their own studio design once accounts exist, otherwise the look for their level
+ * (same id, same chibi). lite: a lighter build for big crowds.
+ */
+export function specFor(id, { design, lv = 1, lite = false } = {}) {
+  return { design: design ? normalize(design) : buddyDesign(id, lv), ink: 0.034, segs: lite ? 24 : 32, faceSize: lite ? 128 : 256 };
 }
 
 /** A design shown up close (studio, profile pictures): smoother and with a sharper face. */
 export const closeupSpec = (design) => ({ design: normalize(design), ink: 0.026, segs: 48, faceSize: 512 });
 
-/** The central chibi for a growth stage (0 egg ... 5 grand). Placeholder growth: austin's call later. */
-export function centralSpec(stage) {
-  if (stage <= 0) return { kind: 'egg', ink: 0.022, segs: 48, faceSize: 512 };
-  const acc = ['shell', null, null, 'bloom', 'crown'][Math.min(4, stage - 1)];
-  const design = { ...DEFAULT_DESIGN, body: 'chubby', top: 'sprout', feet: stage >= 3 ? 'nubs' : 'none' };
-  return { design, accessory: acc, ink: 0.022, segs: 48, faceSize: 512, hero: true, stage };
+/** The central chibi for an evolution count (0 egg ... 19 grand, then a new round from the egg). */
+export function centralSpec(index) {
+  const look = centralLook(index);
+  if (look.egg) return { kind: 'egg', ink: 0.022, segs: 48, faceSize: 512, round: look.round };
+  return { design: look.design, accessory: look.accessory, ink: 0.022, segs: 48, faceSize: 512, hero: true, stage: look.step };
 }
 
 // ---------------------------------------------------------------- the character

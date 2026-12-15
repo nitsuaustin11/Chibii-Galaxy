@@ -190,3 +190,43 @@ test('existing followers are read from TikTok event data', async () => {
   assert.equal(followsStreamer({ user: { followInfo: { followStatus: '0' } }, userIdentity: { isFollowerOfAnchor: false } }), false);
   assert.equal(followsStreamer({}), false);
 });
+
+test('central chibi evolves linearly through 20 stages, then loops from the egg', async () => {
+  const { centralStage } = await import('../server/engine/math.js');
+  const { GAME } = await import('../server/config/game.js');
+  const per = GAME.centralChibi.spritesPerStage;
+  assert.equal(GAME.centralChibi.stages.length, 20);
+  assert.equal(centralStage(0).name, 'Egg');
+  assert.equal(centralStage(per - 1).step, 0);
+  assert.equal(centralStage(per).step, 1);
+  assert.equal(centralStage(per * 5.5).progress, 0.5);
+  const loop = centralStage(per * 20);
+  assert.deepEqual([loop.step, loop.round, loop.name, loop.index], [0, 1, 'Egg', 20]);
+  assert.equal(centralStage(per * 19).nextName, 'Egg');
+  assert.equal(centralStage(per * 19).nextRound, 1);
+});
+
+test('first like of a stream sends one welcome; levels go up every 1,000 lifetime sprites', async () => {
+  const { engine, send } = await setup();
+  const fx = [];
+  engine.on('fx', (f) => fx.push(f));
+  await send('comment', 'cy', { text: 'hello there' });
+  await send('like', 'cy', { count: 5 });
+  await send('like', 'cy', { count: 5 });
+  const hellos = fx.filter((f) => f.kind === 'hello');
+  assert.equal(hellos.length, 1);
+  assert.equal(hellos[0].isNew, false); // they had chatted before liking
+  assert.equal(hellos[0].user.lv, 1);
+  await send('like', 'dee', { count: 1 });
+  assert.equal(fx.filter((f) => f.kind === 'hello' && f.user.id === 'dee')[0].isNew, true);
+  const p = engine.profiles.get('cy');
+  engine.addSprites(p, 1_000, 'gift', 0);
+  const up = fx.filter((f) => f.kind === 'levelup');
+  assert.equal(up.length, 1);
+  assert.equal(up[0].level, 2);
+  // a new stream greets everyone again
+  await engine.open('tester');
+  clearInterval(engine.saveTimer);
+  await send('like', 'cy', { count: 1 });
+  assert.equal(fx.filter((f) => f.kind === 'hello' && f.user.id === 'cy').length, 2);
+});

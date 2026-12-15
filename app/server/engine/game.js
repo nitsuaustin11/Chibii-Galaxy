@@ -13,6 +13,7 @@ import {
   evolutionStonesFor,
   powerScore,
   centralStage,
+  viewerLevel,
   roomHeat,
 } from './math.js';
 
@@ -45,6 +46,7 @@ export class GameEngine extends EventEmitter {
     this.feed = [];
     this.spotlight = { id: null, holdUntil: 0 };
     this.lastStageIndex = 0;
+    this.greeted = new Set();
     this.saveTimer = null;
   }
 
@@ -61,6 +63,7 @@ export class GameEngine extends EventEmitter {
     this.likeLog = [];
     this.gainLog = [];
     this.spotlight = { id: null, holdUntil: 0 };
+    this.greeted = new Set(); // viewers who got their welcome this stream
     const meta = (await this.store.loadStreamer(streamer)) || {};
     this.community = { totalSprites: meta.totalSprites || 0, sessionSprites: 0, players: meta.players || 0 };
     this.lastStageIndex = centralStage(this.community.totalSprites).index;
@@ -148,9 +151,17 @@ export class GameEngine extends EventEmitter {
     }
 
     switch (ev.type) {
-      case 'like':
+      case 'like': {
+        // first like this stream: the chibi panel shows a welcome card, then their chibi jumps in
+        const fresh = !this.greeted.has(id);
+        const isNew = fresh && p.life.likes === 0 && p.life.comments === 0 && p.life.gifts === 0;
+        if (fresh) {
+          this.greeted.add(id);
+          this.fx({ kind: 'hello', user: this.userRef(p), isNew });
+        }
         this.onLike(p, t, ev.count || 1, now);
         break;
+      }
       case 'comment':
         this.onComment(p, t, ev.text || '', now);
         break;
@@ -185,6 +196,7 @@ export class GameEngine extends EventEmitter {
   addSprites(p, amount, reason, now) {
     if (!(amount > 0)) return 0;
     const n = Math.round(amount);
+    const lvBefore = viewerLevel(p.lifetimeSprites).level;
     p.sprites += n;
     p.lifetimeSprites += n;
     this.community.totalSprites += n;
@@ -195,10 +207,15 @@ export class GameEngine extends EventEmitter {
     const stage = centralStage(this.community.totalSprites);
     if (stage.index > this.lastStageIndex) {
       this.lastStageIndex = stage.index;
-      this.fx({ kind: 'stage', stage: stage.index, name: stage.name });
-      this.pushFeed({ kind: 'stage', name: stage.name, text: `The chibi evolved into ${stage.name}!` });
+      this.fx({ kind: 'stage', stage: stage.index, step: stage.step, round: stage.round, name: stage.name });
+      this.pushFeed({ kind: 'stage', name: stage.name, text: stage.step === 0 ? `A new egg! Round ${stage.round + 1} begins` : `The chibi evolved into ${stage.name}!` });
     }
     this.fx({ kind: 'gain', user: this.userRef(p), amount: n, reason });
+    const lv = viewerLevel(p.lifetimeSprites).level;
+    if (lv > lvBefore) {
+      this.fx({ kind: 'levelup', user: this.userRef(p), level: lv });
+      this.pushFeed({ kind: 'levelup', user: this.userRef(p), level: lv, text: `reached level ${lv}, their chibi changed!` });
+    }
     return n;
   }
 
@@ -462,7 +479,7 @@ export class GameEngine extends EventEmitter {
   }
 
   userRef(p) {
-    return { id: p.id, nickname: p.nickname, handle: p.handle, avatar: p.avatar };
+    return { id: p.id, nickname: p.nickname, handle: p.handle, avatar: p.avatar, lv: viewerLevel(p.lifetimeSprites).level };
   }
 
   // Shout-out when a viewer piles up likes (see GAME.likeShoutout).
@@ -497,6 +514,8 @@ export class GameEngine extends EventEmitter {
       ...this.userRef(p),
       sprites: Math.floor(p.sprites),
       lifetimeSprites: Math.floor(p.lifetimeSprites),
+      levelProgress: viewerLevel(p.lifetimeSprites).progress,
+      nextLevelAt: viewerLevel(p.lifetimeSprites).nextAt,
       upgradeStones: p.upgradeStones,
       evolutionCount: p.evolutionCount,
       canEvolve: p.sprites >= GAME.evolution.requiredSprites,

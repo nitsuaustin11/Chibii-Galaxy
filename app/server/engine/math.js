@@ -59,16 +59,34 @@ export function powerScore(power) {
   return GAME.power.tiers.reduce((s, t) => s + (power[t] || 0) * GAME.power.score[t], 0);
 }
 
+/**
+ * The central chibi's evolution from the stream-wide total. Linear: every stage costs the same.
+ * index counts every evolution ever (it keeps going up); step is the place in the 20-stage loop and
+ * round is how many times the loop has restarted (the client gives each round a new color).
+ */
 export function centralStage(total) {
-  const stages = GAME.centralChibi.stages;
-  let idx = 0;
-  stages.forEach((s, i) => {
-    if (total >= s.at) idx = i;
-  });
-  const next = stages[idx + 1];
-  const cur = stages[idx];
-  const progress = next ? (total - cur.at) / (next.at - cur.at) : 1;
-  return { index: idx, name: cur.name, at: cur.at, nextAt: next ? next.at : null, nextName: next ? next.name : null, progress: Math.max(0, Math.min(1, progress)) };
+  const { spritesPerStage: per, stages } = GAME.centralChibi;
+  const index = Math.floor(Math.max(0, total) / per);
+  const step = index % stages.length;
+  const round = Math.floor(index / stages.length);
+  const nextStep = (step + 1) % stages.length;
+  return {
+    index, step, round, count: stages.length,
+    name: stages[step],
+    at: index * per,
+    nextAt: (index + 1) * per,
+    nextName: stages[nextStep],
+    nextRound: nextStep === 0 ? round + 1 : round,
+    progress: Math.max(0, Math.min(1, (total - index * per) / per)),
+  };
+}
+
+/** A viewer's level (linear in lifetime sprites) and progress to the next one. */
+export function viewerLevel(lifetimeSprites) {
+  const per = GAME.viewerLevels.spritesPerLevel;
+  const s = Math.max(0, lifetimeSprites || 0);
+  const level = 1 + Math.floor(s / per);
+  return { level, progress: (s % per) / per, nextAt: level * per };
 }
 
 export function roomHeat(lpm) {

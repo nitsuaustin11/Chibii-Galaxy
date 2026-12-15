@@ -1,7 +1,7 @@
 // Pictures of viewers' buddies for the flat panes (leaderboard, keeper card, banners), rendered
 // once from the same 3D model the chibi world uses, then cached as an image.
 import * as THREE from 'three';
-import { Chibi, specFor, closeupSpec } from './chibi.js';
+import { Chibi, specFor, closeupSpec, centralSpec } from './chibi.js';
 import { encode } from './parts.js';
 
 let renderer = null, scene = null, camera = null, failed = false;
@@ -50,14 +50,17 @@ function cached(key, make) {
   return url;
 }
 
-/** Data URL of a viewer's buddy. */
-export const portrait = (id, size = 160, mood = 'happy') => cached(`${id}|${size}|${mood}`, () => render(specFor(id), size, mood));
+/** Data URL of a viewer's buddy at a level. */
+export const portrait = (id, size = 160, mood = 'happy', lv = 1) => cached(`${id}|${lv}|${size}|${mood}`, () => render(specFor(id, { lv }), size, mood));
+
+/** Data URL of the central chibi at an evolution count. */
+export const centralPortrait = (index, size = 120) => cached(`central|${index}|${size}`, () => render(centralSpec(index), size, 'happy', -0.25));
 
 /** Data URL of a design (the studio's thumbnails and saved characters). */
 export const designPortrait = (design, size = 160, mood = 'happy') => cached(`${encode(design)}|${size}|${mood}`, () => render({ ...closeupSpec(design), faceSize: size >= 200 ? 512 : 256 }, size, mood));
 
 /** <img> markup for a viewer's buddy. */
-export const buddyImg = (id, size = 96, cls = 'buddy') => {
-  const url = portrait(id, Math.round(size * 2));
+export const buddyImg = (id, size = 96, cls = 'buddy', lv = 1) => {
+  const url = portrait(id, Math.round(size * 2), 'happy', lv);
   return url ? `<img class="${cls}" src="${url}" width="${size}" height="${size}" alt="" draggable="false">` : `<span class="${cls} none"></span>`;
 };

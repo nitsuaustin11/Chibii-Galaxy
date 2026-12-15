@@ -134,3 +134,93 @@ export function randomDesign(r = Math.random) {
 
 /** A viewer's buddy: the same id always gets the same design, until they make their own. */
 export const designFor = (id) => starterVariant(rng(hash(id)));
+
+// ------------------------------------------------------------------ viewer levels
+// Level 1 is a viewer's starter, plain. Each level after that unlocks one change (an accessory, shiny
+// eyes, a sprout, markings, wings, paws...), then a new coat color every level. Same id, same path.
+const COATS = ['cream', 'butter', 'peach', 'pink', 'mint', 'sky', 'lilac', 'lemon', 'snow'];
+const UNLOCK_NAMES = {
+  extra: (v) => `a ${SLOT.extra.options.find((o) => o.id === v).name.toLowerCase()}`,
+  eyes: () => 'shiny eyes', top: (v) => `a ${SLOT.top.options.find((o) => o.id === v).name.toLowerCase()}`,
+  mark: (v) => (v === 'belly' ? 'a belly patch' : 'a face patch'), arms: () => 'wings', feet: () => 'paws',
+  color: (v) => `a ${PALETTE[v].name.toLowerCase()} coat`,
+};
+
+function levelTrack(id) {
+  const r = rng(hash(`${id}|levels`));
+  const start = designFor(id);
+  const base = { ...start, extra: 'none' };
+  const track = [['extra', start.extra !== 'none' ? start.extra : pick(r, ['flower', 'bow', 'leaf'])], ['eyes', 'shiny']];
+  const more = [];
+  if (base.top === 'none') more.push(['top', pick(r, ['tuft', 'trio', 'sprout', 'seedling'])]);
+  if (base.mark === 'none') more.push(['mark', pick(r, ['belly', 'hood'])]);
+  if (base.arms === 'nubs' || base.arms === 'tiny') more.push(['arms', 'wings']);
+  if (base.feet === 'nubs' || base.feet === 'none') more.push(['feet', 'paws']);
+  for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [more[i], more[j]] = [more[j], more[i]]; }
+  return { base, track: [...track, ...more] };
+}
+
+/** What a viewer's chibi looks like at a level. */
+export function buddyDesign(id, level = 1) {
+  const { base, track } = levelTrack(id);
+  const d = { ...base };
+  const n = Math.max(0, Math.floor(level) - 1);
+  for (let i = 0; i < Math.min(n, track.length); i++) d[track[i][0]] = track[i][1];
+  const coats = n - track.length;
+  if (coats > 0) {
+    const others = COATS.filter((c) => c !== base.color);
+    d.color = others[(coats - 1) % others.length];
+  }
+  return d;
+}
+
+/** Plain words for what reaching `level` unlocks, e.g. "a flower" or "a mint coat". */
+export function levelUnlock(id, level) {
+  if (level <= 1) return 'their chibi';
+  const a = buddyDesign(id, level - 1), b = buddyDesign(id, level);
+  const key = ['extra', 'eyes', 'top', 'mark', 'arms', 'feet', 'color'].find((k) => a[k] !== b[k]);
+  return key ? UNLOCK_NAMES[key](b[key]) : 'a new look';
+}
+
+// ------------------------------------------------------------------ the central chibi's evolutions
+// 20 looks, each one adding a part to the last (names live in server/config/game.js, same order).
+// After the last one the stream starts again from the Egg, and the new round gets a new color.
+export const CENTRAL_EVOLUTIONS = [
+  null, // the egg is drawn on its own
+  { accessory: 'shell' },
+  {},
+  { feet: 'nubs' },
+  { top: 'seedling' },
+  { extra: 'flower' },
+  { ears: 'bunny' },
+  { body: 'fluff' },
+  { eyes: 'shiny' },
+  { arms: 'wings' },
+  { extra: 'bow' },
+  { ears: 'cat' },
+  { top: 'crest' },
+  { body: 'wool' },
+  { feet: 'paws' },
+  { mark: 'hood' },
+  { ears: 'horns' },
+  { top: 'spiky' },
+  { top: 'none', extra: 'none', accessory: 'bloom' },
+  { accessory: 'crown' },
+];
+const ROUND_COLORS = ['cream', 'mint', 'sky', 'pink', 'lilac', 'butter', 'peach', 'lemon', 'snow'];
+
+/** The central chibi's look for an evolution count (keeps counting up across rounds). */
+export function centralLook(index) {
+  const n = CENTRAL_EVOLUTIONS.length;
+  const step = ((index % n) + n) % n, round = Math.floor(index / n);
+  if (step === 0) return { egg: true, step, round };
+  const design = { ...DEFAULT_DESIGN, body: 'chubby', top: 'sprout', feet: 'none', color: ROUND_COLORS[round % ROUND_COLORS.length] };
+  let accessory = null;
+  for (let i = 1; i <= step; i++) {
+    const { accessory: acc, ...patch } = CENTRAL_EVOLUTIONS[i];
+    Object.assign(design, patch);
+    accessory = acc ?? (i === step ? null : accessory);
+    if (acc === 'shell' && i < step) accessory = null; // the eggshell hat only lasts one stage
+  }
+  return { design, accessory, step, round };
+}

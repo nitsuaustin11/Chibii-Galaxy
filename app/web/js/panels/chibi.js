@@ -6,9 +6,10 @@ import { icon } from '../icons.js';
 import { esc, short } from '../util.js';
 import { HOW_TO_PLAY } from '../windows.js';
 import { ChibiWorld } from '../three/world.js';
-import { buddyImg } from '../three/portrait.js';
+import { buddyImg, centralPortrait } from '../three/portrait.js';
 
 const W = 600, H = 880;
+const replayClass = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
 
 export function mount(root) {
   root.innerHTML = `
@@ -19,7 +20,9 @@ export function mount(root) {
         <div class="cg-meter grow"><i></i></div>
         <div class="sub"></div>
       </div>
+      <div class="evowin"><div class="ew-pics"><span class="ew-now"></span><i></i><span class="ew-next"></span></div><div class="ew-lbl"></div></div>
       <div class="banner"></div>
+      <div class="hello"></div>
       <div class="tags"></div>
       <div class="howto">
         <div class="ht-title">How to play</div>
@@ -78,6 +81,32 @@ export function mount(root) {
       .world-panel .ht-cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
       .world-panel .ht-cmds code { font: 600 16px var(--font); background: var(--paper-2); border-radius: 10px; padding: 3px 9px; }
       .world-panel .ht-foot { margin-top: 12px; font-size: 16px; color: var(--ink-2); }
+      /* the chibi now, and what it turns into next */
+      .world-panel .evowin { position: absolute; left: 14px; top: 14px; z-index: 3; width: 128px; padding: 6px 6px 7px; background: rgba(255, 250, 240, 0.92);
+        border: 3px solid var(--ink); border-radius: 20px; box-shadow: var(--lift); text-align: center; pointer-events: none; }
+      .world-panel .ew-pics { display: flex; align-items: center; justify-content: center; gap: 2px; }
+      .world-panel .ew-pics img { width: 52px; height: 52px; display: block; }
+      .world-panel .ew-next img { opacity: .9; filter: saturate(.85); }
+      .world-panel .ew-pics i { width: 0; height: 0; border: 7px solid transparent; border-left: 9px solid var(--ink-3); margin-right: -6px; }
+      .world-panel .ew-lbl { font-size: 14px; font-weight: 600; color: var(--ink-2); line-height: 1.1; }
+      .world-panel .ew-lbl b { color: var(--ink); }
+      .world-panel .evowin.pop { animation: cg-ew .7s cubic-bezier(.3,1.6,.5,1); }
+      @keyframes cg-ew { 0% { transform: scale(.7); } 100% { transform: none; } }
+      /* welcome card: a viewer's first like this stream */
+      .world-panel .hello { position: absolute; left: 0; right: 0; bottom: 34px; z-index: 7; display: grid; justify-items: center; pointer-events: none; }
+      .world-panel .hl { display: flex; align-items: center; gap: 14px; padding: 10px 26px 10px 10px; max-width: 92%;
+        background: var(--paper); border: 3px solid var(--ink); border-radius: 30px; box-shadow: var(--lift); animation: cg-up .55s cubic-bezier(.3,1.4,.5,1); }
+      .world-panel .hl.out { transition: opacity .3s, transform .3s; opacity: 0; transform: translateY(16px) scale(.96); }
+      .world-panel .hl-pic { width: 128px; height: 128px; flex: none; border-radius: 50%; background: radial-gradient(circle at 50% 58%, #fff3d3 0 60%, transparent 61%); display: grid; place-items: center; }
+      .world-panel .hl-pic .buddy { width: 124px; height: 124px; }
+      .world-panel .hl-pic.gone .buddy { visibility: hidden; }
+      .world-panel .hl-k { font-size: 18px; font-weight: 600; color: #c98714; }
+      .world-panel .hl-n { font-size: 32px; font-weight: 700; line-height: 1.1; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .world-panel .hl-l { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
+      .world-panel .hl-l .cg-chip { font-size: 17px; background: #e4f5d8; }
+      .world-panel .hl-l span { font-size: 16px; color: var(--ink-2); }
+      .world-panel .flyer { position: absolute; left: 0; top: 0; z-index: 9; width: 124px; height: 124px; pointer-events: none; }
+      @keyframes cg-up { 0% { transform: translateY(40px) scale(.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
       .world-panel .nogl { display: none; position: absolute; inset: auto 30px 40% 30px; text-align: center; font-size: 22px; font-weight: 600; }
     </style>`;
 
@@ -113,15 +142,26 @@ export function mount(root) {
     const k = W / pr.width;
     world.setSpriteTarget((mr.left - pr.left) * k + Math.max(10, mr.width * k * progress), (mr.top - pr.top + mr.height / 2) * k);
   };
+  const evowin = root.querySelector('.evowin');
+  let evoShown = -1;
+  const showEvolution = (st) => {
+    if (st.index === evoShown) return;
+    const first = evoShown < 0;
+    evoShown = st.index;
+    const img = (i) => { const u = centralPortrait(i, 104); return u ? `<img src="${u}" alt="">` : ''; };
+    evowin.querySelector('.ew-now').innerHTML = img(st.index);
+    evowin.querySelector('.ew-next').innerHTML = img(st.index + 1);
+    evowin.querySelector('.ew-lbl').innerHTML = `<b>${st.step + 1}</b>/${st.count}${st.round ? ` · round ${st.round + 1}` : ''}`;
+    if (!first) replayClass(evowin, 'pop');
+  };
   on('state', (s) => {
     const st = s.community.stage;
     world.setStage(st.index);
     stageEl.textContent = st.name;
     bar.style.width = `${(st.progress * 100).toFixed(1)}%`;
     aim(st.progress);
-    sub.innerHTML = st.nextAt
-      ? `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> / ${short(st.nextAt)} to grow into <b>${esc(st.nextName)}</b>`
-      : `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> · fully grown!`;
+    sub.innerHTML = `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> / ${short(st.nextAt)} to <b>${esc(st.nextName)}</b>`;
+    showEvolution(st);
     world.syncBuddies(s.rates?.active || []);
   });
 
@@ -129,7 +169,7 @@ export function mount(root) {
   const tagsEl = root.querySelector('.tags');
   const tags = new Map(); // viewer id -> { el, amount, until }
   const MAX_TAGS = 4;
-  const showTag = (user, amount) => {
+  const showTag = (user, amount, label = '') => {
     let t = tags.get(user.id);
     if (!t) {
       if (tags.size >= MAX_TAGS) {
@@ -146,8 +186,10 @@ export function mount(root) {
       tags.set(user.id, t);
     }
     t.amount += amount;
-    t.until = performance.now() + 1800;
-    t.el.querySelector('.amt').textContent = `+${short(t.amount)}`;
+    const now = performance.now();
+    if (label) { t.label = label; t.labelUntil = now + 2600; }
+    t.until = Math.max(t.until, now + (label ? 2600 : 1800));
+    t.el.querySelector('.amt').textContent = t.labelUntil > now ? t.label : `+${short(t.amount)}`;
     t.w = 0; // re-measure for edge clamping
   };
   const TOP_SAFE = 196; // chips stay below the growth bar
@@ -178,7 +220,9 @@ export function mount(root) {
   const BANNERS = {
     gift: (f) => ({ who: f.user, title: 'Thank you!', text: `<b>${esc(f.user.nickname)}</b> sent ${esc(f.giftName)}${f.sprites ? ` · +${short(f.sprites)} ${icon('sprite')}` : ''}`, ms: 3200, prio: 2 }),
     evolve: (f) => ({ who: f.user, title: 'Evolution!', text: `<b>${esc(f.user.nickname)}</b> evolved ×${f.count} · ${esc(f.choice)}`, ms: 4000, prio: 3 }),
-    stage: (f) => ({ ic: 'sprite', title: 'The chibi grew!', text: `It's a <b>${esc(f.name)}</b> now`, ms: 4500, prio: 4 }),
+    stage: (f) => (f.step === 0
+      ? { ic: 'sprite', title: 'A new egg!', text: `Round <b>${(f.round || 0) + 1}</b> begins`, ms: 4500, prio: 4 }
+      : { ic: 'sprite', title: 'The chibi evolved!', text: `It's <b>${esc(f.name)}</b> now`, ms: 4500, prio: 4 }),
     likeShout: (f) => ({ who: f.user, big: `+${short(f.sprites)} ${icon('sprite')}`, text: `<b>${esc(f.user.nickname)}</b> · ${short(f.likes)} taps!`, ms: 3000, prio: 1 }),
   };
   const nextBanner = () => {
@@ -186,7 +230,7 @@ export function mount(root) {
     busy = true;
     queue.sort((a, b) => b.prio - a.prio);
     const m = queue.shift();
-    const pic = m.who ? buddyImg(m.who.id, 76) : icon(m.ic);
+    const pic = m.who ? buddyImg(m.who.id, 76, 'buddy', m.who.lv) : icon(m.ic);
     bannerEl.innerHTML = `<div class="bn">${pic}<div>${m.big ? `<div class="big">${m.big}</div>` : `<h3>${m.title}</h3>`}<p>${m.text}</p></div></div>`;
     const el = bannerEl.firstElementChild;
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { bannerEl.innerHTML = ''; nextBanner(); }, 360); }, queue.length > 3 ? 1600 : m.ms);
@@ -196,6 +240,8 @@ export function mount(root) {
   on('fx', (f) => {
     world.fx(f);
     if (f.kind === 'gain' && f.user) showTag(f.user, f.amount);
+    if (f.kind === 'levelup' && f.user) showTag(f.user, 0, `Lv ${f.level}!`);
+    if (f.kind === 'hello' && f.user) welcome(f);
     if (f.kind === 'gain' && f.reason === 'gift') giftGain.set(f.user.id, f.amount);
     if (f.kind === 'gift') { f = { ...f, sprites: giftGain.get(f.user.id) }; giftGain.delete(f.user.id); }
     const b = BANNERS[f.kind]?.(f);
@@ -205,6 +251,59 @@ export function mount(root) {
       if (!busy) nextBanner();
     }
   });
+
+  // ---- welcome card: a viewer's first like this stream shows who they are, then their chibi jumps in ----
+  // One card at a time. When many people arrive at once, cards get shorter, and past a few waiting the
+  // oldest just land without a card, so the screen never fills up with them.
+  const helloEl = root.querySelector('.hello');
+  const hellos = [];
+  let helloBusy = false;
+  const MAX_WAITING = 5;
+  function welcome(f) {
+    const held = world.hold(f.user);
+    hellos.push({ ...f, held });
+    while (hellos.length > MAX_WAITING) { const old = hellos.shift(); if (old.held) world.release(old.user.id); }
+    if (!helloBusy) nextHello();
+  }
+  const paneXY = (el) => {
+    const pr = panel.getBoundingClientRect(), r = el.getBoundingClientRect(), k = W / pr.width;
+    return { x: (r.left - pr.left) * k, y: (r.top - pr.top) * k, w: r.width * k };
+  };
+  function nextHello() {
+    if (!hellos.length) { helloBusy = false; return; }
+    helloBusy = true;
+    if (howto.classList.contains('show')) { setTimeout(nextHello, 400); return; } // wait for the how-to sheet
+    const h = hellos.shift();
+    const u = h.user, lv = u.lv || 1;
+    helloEl.innerHTML = `<div class="hl"><div class="hl-pic">${buddyImg(u.id, 124, 'buddy', lv)}</div><div>
+      <div class="hl-k">${h.isNew ? 'A new keeper joined!' : 'Welcome back!'}</div>
+      <div class="hl-n"></div>
+      <div class="hl-l"><span class="cg-chip">${icon('star')} Level ${lv}</span>${h.isNew ? '<span>here is your chibi</span>' : ''}</div></div></div>`;
+    helloEl.querySelector('.hl-n').textContent = u.nickname;
+    const card = helloEl.firstElementChild;
+    const showMs = hellos.length >= 2 ? 1500 : 2600;
+    setTimeout(() => {
+      const pic = card.querySelector('.hl-pic');
+      const img = pic.querySelector('.buddy');
+      if (h.held && img && img.tagName === 'IMG') {
+        // the picture jumps from the card to its spot on the island, then the 3D chibi lands there
+        const from = paneXY(img), spot = world.landingSpot();
+        const fly = img.cloneNode();
+        fly.className = 'flyer';
+        panel.append(fly);
+        pic.classList.add('gone');
+        const size = from.w, x1 = spot.screen.x - size / 2, y1 = spot.screen.y - size * 0.8;
+        const peak = Math.min(from.y, y1) - 120;
+        fly.animate([
+          { transform: `translate(${from.x}px, ${from.y}px) scale(1)` },
+          { transform: `translate(${(from.x + x1) / 2}px, ${peak}px) scale(.75)`, offset: 0.45 },
+          { transform: `translate(${x1}px, ${y1}px) scale(.3)`, opacity: 0.6 },
+        ], { duration: 650, easing: 'cubic-bezier(.4,0,.7,1)' }).finished.then(() => { fly.remove(); world.release(u.id, spot); });
+      } else if (h.held) world.release(u.id);
+      card.classList.add('out');
+      setTimeout(() => { helloEl.innerHTML = ''; nextHello(); }, hellos.length ? 350 : 700);
+    }, showMs);
+  }
 
   // ---- how to play: slides up on the clock so every window agrees ----
   const howto = root.querySelector('.howto');

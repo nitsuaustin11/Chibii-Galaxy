@@ -23,8 +23,8 @@ engine.on('changed', () => { dirty = true; });
 engine.on('feed', () => { dirty = true; });
 engine.on('fx', (f) => listeners.fx.forEach((fn) => fn(f)));
 await engine.open('preview');
-// start just short of hatching, so the first "the chibi grew!" moment comes within a minute
-engine.community.totalSprites = 9_900;
+// start just short of hatching, so the first "the chibi evolved!" moment comes within a minute
+engine.community.totalSprites = 22_000;
 setInterval(() => {
   if (!dirty) return;
   dirty = false;
@@ -42,8 +42,17 @@ export const on = (kind, fn) => {
 
 const NAMES = ['mochi_moo', 'pudding.pop', 'sunnybun', 'leafy_lu', 'tofu_tummy', 'peachy_paws', 'bao_bean', 'kiwi_kit', 'dango_daisy', 'cocoa_cub', 'marshy', 'yuzu_yay'];
 const rand = (a) => a[Math.floor(Math.random() * a.length)];
+// the pretend crowd grows by one viewer every 2 seconds, up to 110, so the island can be seen growing
+const POOL = NAMES.slice(0, 6);
+const EXTRA = ['boba', 'nori', 'sesame', 'momo', 'pocky', 'taiyaki', 'mango', 'latte', 'kinako', 'puff', 'sprinkle', 'honey'];
+setInterval(() => {
+  if (POOL.length >= 110) return;
+  const i = POOL.length;
+  POOL.push(i < NAMES.length ? NAMES[i] : `${EXTRA[i % EXTRA.length]}_${i}`);
+}, 2000);
 export function sim({ user, ...ev }) {
-  const name = user || rand(NAMES);
+  // newest viewers show up more often, so each one gets a first like (and a welcome card) soon after joining
+  const name = user || (Math.random() < 0.25 ? POOL[POOL.length - 1 - Math.floor(Math.random() * 3)] : rand(POOL));
   return engine.handle({ ...ev, user: { id: `sim_${name}`, handle: name, nickname: name, avatar: '' }, ts: Date.now(), source: 'preview' });
 }
 export function randomEvent() {

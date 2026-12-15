@@ -115,15 +115,20 @@ export const GAME = {
   // The central chibi grows from ALL viewers' sprites combined, across every stream.
   // austin: its growth is its own thing for now and not tied to viewer evolution. Names/thresholds are placeholders.
   centralChibi: {
+    // Linear for now (austin, 2026-12-15): every evolution costs the same, so the chibi changes often.
+    // After the last one it starts again from the Egg in a new color. GUESS: 25K sprites per evolution.
+    spritesPerStage: 25_000,
+    // Names are GUESSes; the looks are in web/js/three/parts.js (CENTRAL_EVOLUTIONS), one per name, same order.
     stages: [
-      { name: 'Egg', at: 0 },
-      { name: 'Hatchling', at: 10_000 },
-      { name: 'Puffball', at: 100_000 },
-      { name: 'Chibi', at: 1_000_000 },
-      { name: 'Bloom Chibi', at: 10_000_000 },
-      { name: 'Grand Chibi', at: 100_000_000 },
+      'Egg', 'Hatchling', 'Sprout', 'Sproutling', 'Leafy', 'Blossom', 'Bunbun', 'Fluffy', 'Sparkly', 'Wingling',
+      'Bowtie', 'Kitty', 'Crested', 'Woolly', 'Pawsy', 'Masked', 'Horned', 'Sunny', 'Bloom', 'Grand',
     ],
   },
+
+  // ---------- Viewer levels (each viewer's own chibi) ----------
+  // Level = 1 + lifetime sprites / spritesPerLevel (linear). Every level unlocks a new look for the
+  // viewer's chibi. Separate from #evolve (rebirth). GUESS: 1,000 sprites per level.
+  viewerLevels: { spritesPerLevel: 1_000 },
 
   // ---------- Room heat (stream-wide likes per minute, from rules.txt) ----------
   // GUESS on names; thresholds from rules.txt
@@ -138,8 +143,8 @@ export const GAME = {
   rates: {
     // how many one-second slices the windows get for their animated history
     historySeconds: 30,
-    // how many recently active viewers' chibi buddies wander around the central chibi's meadow
-    meadowFriends: 8,
+    // how many recently active viewers' chibi buddies can be on the island at once (the field grows at 25/50/100)
+    meadowFriends: 100,
     // Sprites-per-minute bar: 5 tiers. GUESS on names and thresholds.
     spmTiers: [
       { name: 'Sprinkle', at: 0 },

@@ -94,7 +94,10 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - **Server** (`server/`): Node ESM, Express 5 and `ws`. It uses `process.loadEnvFile` (no dotenv).
   - `index.js` serves `web/` and `/api/assets` (auto-detects art files, so windows hot-reload them) and `/api/config`. It also runs a WebSocket hub at `/ws` that broadcasts state every 200ms when it changes and batches fx every 80ms. Ops: connect, disconnect, open, sim, wipe (test-lab only), save.
   - `sources/EventSource.js` is a swappable interface with a normalized event shape. `TikTokConnectorSource.js` uses `tiktok-live-connector` 2.6 (unofficial; Euler Stream signing). It also detects **existing followers** from event data (`userIdentity.isFollowerOfAnchor`, `user.followInfo.followStatus`).
-  - `engine/game.js` is the `GameEngine`: per-viewer promise chains so no event is dropped, likes/comments/shares/follows/gifts, `#` chat commands, idle payout on next interaction, combo, tap shout-outs, rolling 60s rates with per-second slices, leaderboard, feed and fx. The other engine files: `math.js` (curves), `achievements.js`, `profile.js` (the saved viewer shape).
+  - `engine/game.js` is the `GameEngine`: per-viewer promise chains so no event is dropped, likes/comments/shares/follows/gifts, `#` chat commands, idle payout on next interaction, combo, tap shout-outs, rolling 60s rates with per-second slices, leaderboard, feed and fx.
+    It also sends `hello` fx on a viewer's first like of a stream (`isNew` when they never liked, commented or gifted before),
+    and `levelup` fx when a viewer's lifetime sprites cross a level line (`viewerLevel` in `math.js`).
+    The central chibi is linear: `centralStage(total)` gives the step (0–19), the round, and the next look. The other engine files: `math.js` (curves), `achievements.js`, `profile.js` (the saved viewer shape).
   - `config/game.js` holds **every tunable number**. Values marked `GUESS` weren't settled by austin.
   - `store/` has `FirestoreStore` (used if the key file exists) and a `LocalJsonStore` fallback. Firestore layout: `streamers/{s}` plus `streamers/{s}/viewers/{tiktokUserId}`, as plain objects with no logins. Saves are batched every 5s.
 - **Web** (`web/`): vanilla JS ES modules, no framework.
@@ -111,6 +114,13 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
       To add a part: add it to `SLOTS` here, then draw it in `chibi.js` (`build()` has one `case` per option).
     - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` dresses the central chibi per stage; `closeupSpec(design)` is the sharper version for the studio.
     - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, sprites that pop off the chibi and fly into its growth bar, and reactions to game events.
+      Up to **100 buddies** (`MAX_BUDDIES`). The field and camera grow at 25 / 50 / 100 buddies (`FIELD_TIERS`);
+      it grows at once and shrinks only after 20s at a smaller size. New buddies land one at a time (faster when
+      many are waiting). From 40 buddies on, new ones are built lighter (fewer polygons) to keep the frame rate up.
+      `hold(user)` / `release(id, spot)` let the welcome card keep a buddy off the field until it "jumps in".
+    - Levels and looks (`parts.js`): `levelTrack(id)` / `buddyDesign(id, level)` give each viewer's buddy one new
+      piece per level (an extra, shiny eyes, a head piece, markings, wings, paws, then a new coat color each level).
+      `CENTRAL_EVOLUTIONS` is the central chibi's 20 looks; `centralLook(index)` adds the round's coat color.
     - `portrait.js`: renders a viewer's buddy (or any design) once to a picture for the flat panes and the studio's thumbnails.
   - `creator.html` + `js/creator.js`: the public **Character Studio** (no server calls; saves to the browser's localStorage key `chibi-galaxy.my-chibi`).
   - `js/icons.js`: the one SVG icon set used everywhere.
@@ -148,12 +158,21 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Idle starts at **0x**: no idle sprites until a viewer spends `#useidle 1`. The 2x follower bonus multiplies that rate. austin has been asked whether everyone should start with some idle; no answer yet.
 - Sprites/min tier names and thresholds (Sprinkle 0 / Shower 1K / Downpour 10K / Rainbow 100K / Starstorm 1M).
 - Room heat tiers (Cozy / Lively / Buzzing / Party at 0 / 100 / 1K / 10K likes/min).
-- Central chibi stages (Egg 0, Hatchling 10K, Puffball 100K, Chibi 1M, Bloom 10M, Grand 100M) and which buddy art is used for each stage.
+- Central chibi: **25,000 sprites per evolution**, 20 evolutions, then a new egg and a new round with a new coat color
+  (the egg stays in the loop). The 20 names (Egg, Hatchling, Sprout, Sproutling, Leafy, Blossom, Bunbun, Fluffy,
+  Sparkly, Wingling, Bowtie, Kitty, Crested, Woolly, Pawsy, Masked, Horned, Sunny, Bloom, Grand), what each one adds,
+  and the round colors.
+- Viewer levels: **1,000 lifetime sprites per level**, and the unlock order (an extra, shiny eyes, then a head piece,
+  markings, wings and paws in a seeded order, then a new coat color every level).
+- First-like welcome card: one per viewer per stream; "A new keeper joined!" only when they have never liked,
+  commented or gifted before, otherwise "Welcome back!". Shown 2.6s (1.5s when others wait), at most 5 waiting
+  (older ones skip the card and just land), and it waits while the how-to-play sheet is up.
+- Field size: zooms out at 25 / 50 / 100 buddies (1.4x / 1.8x / 2.4x wider). Lighter buddies from 40 on.
+- The "Lv N!" tag over a buddy when it levels up, and the small evolution window (top-left: now → next, "12/20 · round 2").
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.
 - How-to-play: every 45s, shown for 10s.
 - Combo stones (+1 per full minute held at 2x+).
 - v2 (decided on austin's behalf, ask him):
-  - How the central chibi looks per stage: spotted egg, eggshell hat, plain, with feet, flower, crown.
   - The chibi's mood follows the room: happy while people help, content after 12 quiet seconds, sad after
     2.5 quiet minutes (the egg stays content).
   - Each viewer's buddy is one of the 20 starters (with a seeded color and extra), picked from their id.
@@ -175,8 +194,12 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
    game side: the profile would store a `design` (the same record as `parts.js`), the server sends it with
    the viewer, and `world.js` already passes `u.design` to `specFor`. Needs: a claim/login method (ask
    austin), a `design` field on the profile, and an endpoint to save it.
-6. More parts as austin sends sheets (each new option is a few lines in `parts.js` + `chibi.js`).
-7. Later: the central chibi's own growth design, more art as austin sends it, and the separate overlay product.
+6. Milestone / achievement showings of a keeper's profile (austin: "have that in mind until we figure out a way").
+   Keep them from crowding the screen; the welcome card's queue is the place to start.
+7. Check the frame rate with 100 chibis on the **stream PC** (tests here only ran on a software renderer).
+   If it stutters, lower `LITE_FROM` or `MAX_BUDDIES` in `world.js`.
+8. More parts as austin sends sheets (each new option is a few lines in `parts.js` + `chibi.js`).
+9. Later: exponential growth instead of linear (austin's plan), the central chibi's own growth design, more art as austin sends it, and the separate overlay product.
 
 ## 9. Reference links
 

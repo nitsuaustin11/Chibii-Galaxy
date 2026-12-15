@@ -71,14 +71,19 @@ export function mount(root) {
       let li = rows.get(r.id);
       if (!li) {
         li = document.createElement('li');
-        li.innerHTML = `<span class="rk"></span>${buddyImg(r.id, 58)}<span class="nm"></span><span class="pts num"></span>`;
+        li.innerHTML = `<span class="rk"></span>${buddyImg(r.id, 58, 'buddy', r.lv)}<span class="nm"></span><span class="pts num"></span>`;
         rows.set(r.id, li);
+      }
+      // a level up changes the viewer's chibi, so the picture follows
+      if (li.dataset.lv !== String(r.lv)) {
+        if (li.dataset.lv) li.querySelector('.buddy').outerHTML = buddyImg(r.id, 58, 'buddy', r.lv);
+        li.dataset.lv = r.lv;
       }
       if (lb.children[i] !== li) lb.insertBefore(li, lb.children[i] || null);
       li.className = `r${r.rank}`;
       const rk = r.rank <= 3 ? icon(`crown-${r.rank}`) : String(r.rank);
       if (li.dataset.rk !== rk) { li.dataset.rk = rk; li.querySelector('.rk').innerHTML = rk; }
-      const nm = `${esc(r.nickname)}${r.evolutionCount ? `<small>★${r.evolutionCount}</small>` : ''}`;
+      const nm = `${esc(r.nickname)}<small>Lv ${r.lv || 1}</small>${r.evolutionCount ? `<small>★${r.evolutionCount}</small>` : ''}`;
       if (li.dataset.nm !== nm) { li.dataset.nm = nm; li.querySelector('.nm').innerHTML = nm; }
       const pts = `${short(r.lifetimeSprites)}${icon('sprite')}`;
       if (li.dataset.pts !== pts) { li.dataset.pts = pts; li.querySelector('.pts').innerHTML = pts; }

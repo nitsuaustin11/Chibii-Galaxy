@@ -5,18 +5,26 @@ import { toon, inked, outline } from './toon.js';
 import { Chibi, specFor, centralSpec } from './chibi.js';
 
 const ISLAND_R = 4.2;
-const STAGE_SCALE = [1.4, 1.55, 1.7, 1.82, 1.94, 2.05];
 const BUDDY_SCALE = 0.58;
-const MAX_BUDDIES = 8;
+const MAX_BUDDIES = 100;
+// The field grows with the crowd: at 25, 50 and 100 buddies the island gets bigger and the camera
+// pulls back, so there is always room to land. (k = how much bigger than the starting island.)
+const FIELD_TIERS = [[100, 2.4], [50, 1.8], [25, 1.4], [0, 1]];
+const fieldFor = (n) => FIELD_TIERS.find(([at]) => n >= at)[1];
+const LITE_FROM = 40; // with more buddies than this, new ones are built a little lighter
 // On a busy stream the list of recent helpers changes every second. A buddy stays at least this long
 // after its viewer last helped, so the island doesn't fill up with buddies dropping in and popping out.
 const MIN_STAY_S = 10;
 const QUIET_LEAVE_S = 75; // a little longer than the server's one-minute "active" list, so it drops them first
-// where buddies may stand: the part of the island the camera can see
-const AREA = { xMin: -2.15, xMax: 2.15, zMin: -1.4, zMax: 3.3 };
+// where buddies may stand on the starting island: the part the camera can see (scaled by the field size)
+const AREA = { xMin: -2.15, xMax: 2.15, zMin: -2.0, zMax: 3.3 };
+let fieldK = 1;
 
 /** Island top height at a point: a gentle dome so it reads as a little hill. */
-export const groundY = (x, z) => 0.12 * Math.max(0, 1 - (x * x + z * z) / (ISLAND_R * ISLAND_R));
+export const groundY = (x, z) => {
+  const R = ISLAND_R * fieldK;
+  return 0.12 * Math.max(0, 1 - (x * x + z * z) / (R * R));
+};
 
 // ---------------------------------------------------------------- small geometry helpers
 function merge(geos) {
@@ -177,7 +185,10 @@ export class ChibiWorld {
     this.camera.position.set(0, 3.4, 12.6);
     this.camera.lookAt(0, 1.3, 0);
     this.clock = 0;
-    this.buddies = new Map(); // viewer id -> { chibi, nickname, idleUntil, leaving }
+    this.buddies = new Map(); // viewer id -> { chibi, nickname, lv, idleUntil, leaving }
+    this.arrivals = []; // viewers waiting to land, one at a time so a rush still looks like a rain of chibis
+    this.held = new Map(); // viewers whose welcome card is showing: they land when it ends
+    this.field = { k: 1, target: 1, shrinkSince: 0 };
     this.lastActive = -999;
     this.stage = -1;
     this.central = null;
@@ -204,23 +215,28 @@ export class ChibiWorld {
     capPts.push(new THREE.Vector2(R + 0.1, -0.06), new THREE.Vector2(R + 0.12, -0.18), new THREE.Vector2(R + 0.02, -0.26));
     // ordered rim -> center so the surface faces up
     const cap = inked(new THREE.LatheGeometry(capPts.reverse(), 72), toon(0xa9d98a, { shade: 0x86bf6c, rim: 0.08 }), 0.05);
-    sc.add(cap);
+    // the ground stretches when the field grows; everything standing on it just moves outward
+    this.ground = new THREE.Group();
+    sc.add(this.ground);
+    this.ground.add(cap);
+    this.decor = []; // { obj, x, z, y, soil } at the starting size
     const soilPts = [[0, -2.1], [R * 0.32, -1.95], [R * 0.62, -1.45], [R * 0.86, -0.85], [R * 0.98, -0.4], [R - 0.02, -0.16]].map(([x, y]) => new THREE.Vector2(x, y));
-    sc.add(inked(new THREE.LatheGeometry(soilPts, 72), toon(0xe0b384, { shade: 0xc18a5c }), 0.05));
+    this.soil = inked(new THREE.LatheGeometry(soilPts, 72), toon(0xe0b384, { shade: 0xc18a5c }), 0.05);
+    this.ground.add(this.soil);
     // a few stones stuck in the soil
     for (const [a, y, r] of [[0.4, -0.7, 0.22], [1.2, -1.1, 0.16], [-0.5, -1.3, 0.19], [-1.0, -0.6, 0.14]]) {
       const rr = R * (y > -0.8 ? 0.93 : 0.8);
       const m = inked(new THREE.SphereGeometry(r, 16, 12), toon(0xcdb59a), 0.04);
-      m.position.set(Math.sin(a) * rr, y, Math.cos(a) * rr);
       m.scale.set(1.2, 0.8, 0.6);
       sc.add(m);
+      this.decor.push({ obj: m, x: Math.sin(a) * rr, z: Math.cos(a) * rr, y, soil: true });
     }
 
     // trees at the back
     const tree = (x, z, s = 1) => {
       const g = new THREE.Group();
-      g.position.set(x, groundY(x, z), z);
       g.scale.setScalar(s);
+      this.decor.push({ obj: g, x, z, y: 0 });
       const trunk = inked(new THREE.CylinderGeometry(0.13, 0.19, 0.9, 14), toon(0xc9956a), 0.045);
       trunk.position.y = 0.45;
       g.add(trunk);
@@ -234,16 +250,16 @@ export class ChibiWorld {
     // bushes at the rim
     for (const [x, z, s] of [[-3.5, 0.6, 1], [3.4, 1.0, 0.9], [1.4, -3.4, 0.8], [-1.8, 3.3, 0.7]]) {
       const b = inked(merge([ball(0.42, 0, 0.2, 0), ball(0.32, -0.36, 0.12, 0.05), ball(0.3, 0.34, 0.1, 0.05)]), toon(0x98cd76, { shade: 0x79b062 }), 0.05);
-      b.position.set(x, groundY(x, z) - 0.04, z);
       b.scale.setScalar(s);
       sc.add(b);
+      this.decor.push({ obj: b, x, z, y: -0.04 });
     }
     // rocks
     for (const [x, z, s] of [[2.3, 2.4, 1], [-2.6, 2.0, 0.8]]) {
       const r = inked(new THREE.SphereGeometry(0.22, 18, 12), toon(0xe6dccd, { shade: 0xc8b8a2 }), 0.05);
-      r.position.set(x, groundY(x, z) + 0.06, z);
       r.scale.set(1.3 * s, 0.75 * s, 1 * s);
       sc.add(r);
+      this.decor.push({ obj: r, x, z, y: 0.06 });
     }
 
     // flowers and grass tufts scattered on the meadow (instanced: one draw each)
@@ -261,22 +277,11 @@ export class ChibiWorld {
     const flInk = new THREE.InstancedMesh(petals, outline(0.018), spots.length);
     const fc = new THREE.InstancedMesh(center, toon(0xffcf4d), spots.length);
     const tufts = new THREE.InstancedMesh(merge([-0.5, 0, 0.5].map((r) => { const g = new THREE.ConeGeometry(0.035, 0.2, 6); g.translate(0, 0.1, 0); g.rotateZ(r * 0.6); return g; })), toon(0x8cc76d, { shade: 0x6fae58 }), spots.length);
-    const o = new THREE.Object3D();
     const cols = [0xf7b6c2, 0xffffff, 0xd8c8f2, 0xffffff, 0xf9c9a8];
-    spots.forEach(([x, z], i) => {
-      o.position.set(x, groundY(x, z) + 0.05, z);
-      o.rotation.set(0, rand() * 6, 0);
-      o.scale.setScalar(0.85 + rand() * 0.5);
-      o.updateMatrix();
-      fl.setMatrixAt(i, o.matrix);
-      flInk.setMatrixAt(i, o.matrix);
-      fc.setMatrixAt(i, o.matrix);
-      fl.setColorAt(i, new THREE.Color(cols[i % cols.length]));
-      o.position.set(x + 0.25, groundY(x, z), z + 0.12);
-      o.updateMatrix();
-      tufts.setMatrixAt(i, o.matrix);
-    });
+    spots.forEach((_, i) => fl.setColorAt(i, new THREE.Color(cols[i % cols.length])));
+    this.flowers = { spots: spots.map(([x, z]) => ({ x, z, rot: rand() * 6, s: 0.85 + rand() * 0.5 })), meshes: [fl, flInk, fc], tufts };
     sc.add(fl, flInk, fc, tufts);
+    this.applyField(1);
 
     // clouds drifting behind
     this.clouds = [];
@@ -295,6 +300,39 @@ export class ChibiWorld {
       sc.add(h);
     }
   }
+
+  /** Size the island for the crowd: k = 1 is the starting island, 2.4 holds 100 buddies. */
+  applyField(k) {
+    fieldK = k;
+    this.ground.scale.set(k, 1, k);
+    const deep = Math.pow(k, 0.6); // the soil gets a bit deeper too
+    this.soil.scale.y = deep;
+    for (const d of this.decor) {
+      const x = d.x * k, z = d.z * k;
+      d.obj.position.set(x, d.soil ? d.y * deep : groundY(x, z) + d.y, z);
+    }
+    const o = new THREE.Object3D();
+    const { spots, meshes, tufts } = this.flowers;
+    spots.forEach((f, i) => {
+      const x = f.x * k, z = f.z * k;
+      o.position.set(x, groundY(x, z) + 0.05, z);
+      o.rotation.set(0, f.rot, 0);
+      o.scale.setScalar(f.s);
+      o.updateMatrix();
+      for (const m of meshes) m.setMatrixAt(i, o.matrix);
+      o.position.set(x + 0.25, groundY(x, z), z + 0.12);
+      o.updateMatrix();
+      tufts.setMatrixAt(i, o.matrix);
+    });
+    for (const m of [...meshes, tufts]) m.instanceMatrix.needsUpdate = true;
+    // camera pulls back with the field, so the island fills the pane the same way
+    this.camera.position.set(0, 3.4 * k, 12.6 * k);
+    this.camera.lookAt(0, 1.3 + (k - 1) * 0.35, 0);
+    if (this.central) this.central.root.scale.setScalar(this.centralScale());
+    for (const b of this.buddies.values()) if (!b.leaving) b.chibi.root.scale.setScalar(this.buddyScale());
+  }
+
+  buddyScale() { return BUDDY_SCALE * (1 + (fieldK - 1) * 0.12); }
 
   // ---------------------------------------------------------------- central chibi
   setStage(index) {
@@ -315,7 +353,11 @@ export class ChibiWorld {
     }
   }
 
-  centralScale() { return STAGE_SCALE[Math.min(Math.max(0, this.stage), STAGE_SCALE.length - 1)]; }
+  /** The chibi gets a little bigger with every evolution, and stays easy to see when the field grows. */
+  centralScale() {
+    const step = Math.max(0, this.stage) % 20;
+    return (1.4 + step * 0.034) * (1 + (fieldK - 1) * 0.22);
+  }
 
   /** Pane pixel -> world point on the plane z = planeZ (used to aim sprites at the HTML growth bar). */
   screenToWorld(x, y, planeZ = 1.2) {
@@ -333,32 +375,87 @@ export class ChibiWorld {
   }
 
   // ---------------------------------------------------------------- buddies
-  /** Keep a buddy on the island for each recently active viewer. */
+  /** Keep a buddy on the island for each recently active viewer (up to 100). */
   syncBuddies(list) {
     for (const u of list) {
       const b = this.buddies.get(u.id);
-      if (b) { b.nickname = u.nickname; continue; }
+      if (b) {
+        b.nickname = u.nickname;
+        if (!b.leaving && u.lv && u.lv !== b.lv) this.relook(u.id, u.lv);
+        continue;
+      }
+      if (this.held.has(u.id)) { this.held.get(u.id).user = u; continue; } // waiting for its welcome card
+      if (this.arrivals.some((x) => x.id === u.id)) continue;
       const here = [...this.buddies.values()].filter((x) => !x.leaving);
-      if (here.length >= MAX_BUDDIES) {
+      if (here.length + this.arrivals.length >= MAX_BUDDIES) {
         // make room only by sending home the buddy that has been quiet the longest, and only if it had its turn
-        const quietest = here.reduce((a, x) => (x.lastActive < a.lastActive ? x : a));
-        if (this.clock - quietest.lastActive < MIN_STAY_S) continue;
+        const quietest = here.reduce((a, x) => (x.lastActive < a.lastActive ? x : a), here[0]);
+        if (!quietest || this.clock - quietest.lastActive < MIN_STAY_S) continue;
         this.leave(quietest.id);
       }
-      this.arrive(u);
+      this.arrivals.push(u);
     }
     for (const [id, b] of this.buddies) if (!b.leaving && this.clock - b.lastActive > QUIET_LEAVE_S) this.leave(id);
   }
 
-  arrive(u) {
-    const c = new Chibi(specFor(u.id, u.design)); // u.design: a viewer's own studio design, once accounts exist
+  /** How many buddies are on (or about to land on) the island. */
+  crowd() { return [...this.buddies.values()].filter((b) => !b.leaving).length + this.arrivals.length + this.held.size; }
+
+  /** Keep a viewer's buddy off the island while their welcome card shows. */
+  hold(user) {
+    if (this.buddies.has(user.id) && !this.buddies.get(user.id).leaving) return false;
+    this.arrivals = this.arrivals.filter((x) => x.id !== user.id);
+    this.held.set(user.id, { user, since: this.clock });
+    return true;
+  }
+
+  /** Pick where a held buddy will land, and where that is on screen (pane pixels). */
+  landingSpot() {
     const [x, z] = this.freeSpot();
+    return { x, z, screen: this.toScreen(new THREE.Vector3(x, groundY(x, z), z)) };
+  }
+
+  /** The welcome card is done: the buddy jumps onto the island (at the spot the card picked). */
+  release(id, spot) {
+    const h = this.held.get(id);
+    if (!h) return;
+    this.held.delete(id);
+    const c = this.arrive(h.user, spot ? [spot.x, spot.z] : null);
+    c.hy = 0.9;
+    c.hv = 3;
+    c.feel('joy', 2);
+    this.sprites.burst(new THREE.Vector3(c.root.position.x, 0.5, c.root.position.z), 10, 0.8, false);
+  }
+
+  arrive(u, at = null) {
+    const lite = this.buddies.size >= LITE_FROM;
+    const c = new Chibi(specFor(u.id, { design: u.design, lv: u.lv || 1, lite })); // u.design: their studio design, once accounts exist
+    const [x, z] = at || this.freeSpot();
     c.root.position.set(x, 0, z);
-    c.root.scale.setScalar(BUDDY_SCALE);
-    c.hy = 2.6; // plops in from above
+    c.root.scale.setScalar(this.buddyScale());
+    c.hy = 2.6 * Math.sqrt(fieldK); // plops in from above
     c.speed = 0.7 + Math.random() * 0.35;
     this.scene.add(c.root);
-    this.buddies.set(u.id, { id: u.id, chibi: c, nickname: u.nickname, lastActive: this.clock, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false });
+    this.buddies.set(u.id, { id: u.id, chibi: c, nickname: u.nickname, lv: u.lv || 1, lastActive: this.clock, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false });
+    return c;
+  }
+
+  /** A viewer levelled up: swap in their new look with a little poof. */
+  relook(id, lv) {
+    const b = this.buddies.get(id);
+    if (!b || b.leaving || b.lv === lv) return;
+    const old = b.chibi;
+    const c = new Chibi(specFor(id, { lv, lite: this.buddies.size >= LITE_FROM }));
+    c.root.position.copy(old.root.position);
+    c.root.scale.setScalar(this.buddyScale());
+    c.yaw = old.yaw;
+    this.scene.add(c.root);
+    old.dispose();
+    b.chibi = c;
+    b.lv = lv;
+    c.hop(0.45);
+    c.feel('joy', 2.2);
+    this.sprites.burst(new THREE.Vector3(c.root.position.x, 0.6, c.root.position.z), 14, 0.9, false);
   }
 
   leave(id) {
@@ -371,17 +468,17 @@ export class ChibiWorld {
 
   freeSpot() {
     let best = null, bestD = -1;
-    for (let i = 0; i < 12; i++) {
-      const x = AREA.xMin + Math.random() * (AREA.xMax - AREA.xMin);
-      const z = AREA.zMin + Math.random() * (AREA.zMax - AREA.zMin);
-      const k = this.centralScale();
-      if (Math.hypot(x, z - 0.3) < 0.75 + 0.55 * k) continue; // not inside the chibi
-      if (z < 0.3 && Math.abs(x) < 0.45 + 0.62 * k) continue; // not hidden behind it either
+    const k = fieldK, ck = this.centralScale();
+    for (let i = 0; i < 14; i++) {
+      const x = (AREA.xMin + Math.random() * (AREA.xMax - AREA.xMin)) * k;
+      const z = (AREA.zMin + Math.random() * (AREA.zMax - AREA.zMin)) * k;
+      if (Math.hypot(x, z - 0.3) < 0.75 + 0.55 * ck) continue; // not inside the chibi
+      if (z < 0.3 && Math.abs(x) < 0.45 + 0.62 * ck) continue; // not hidden behind it either
       let d = 9;
       for (const b of this.buddies.values()) d = Math.min(d, Math.hypot(b.chibi.root.position.x - x, b.chibi.root.position.z - z));
       if (d > bestD) { bestD = d; best = [x, z]; }
     }
-    return best || [AREA.xMax * (Math.random() < 0.5 ? -1 : 1), 2];
+    return best || [AREA.xMax * k * (Math.random() < 0.5 ? -1 : 1), 2 * k];
   }
 
   // ---------------------------------------------------------------- reactions to game events
@@ -424,6 +521,9 @@ export class ChibiWorld {
         c.hop(0.25);
         c.feel('joy', 1.8);
         break;
+      case 'levelup':
+        if (f.user) this.relook(f.user.id, f.level);
+        break;
       default:
         break;
     }
@@ -458,7 +558,7 @@ export class ChibiWorld {
 
     // the chibi's resting mood follows how busy the room is
     const quiet = t - this.lastActive;
-    this.central?.setBaseMood(this.stage === 0 ? 'content' : quiet < 12 ? 'happy' : quiet < 150 ? 'content' : 'sad');
+    this.central?.setBaseMood(this.stage % 20 === 0 ? 'content' : quiet < 12 ? 'happy' : quiet < 150 ? 'content' : 'sad');
     this.central?.update(dt, t, this.camera, groundY);
 
     // release queued sprites at a steady rate
@@ -473,11 +573,31 @@ export class ChibiWorld {
       }
     }
 
+    // land waiting buddies one at a time (faster when many are waiting)
+    this.arriveAcc = (this.arriveAcc || 0) + dt;
+    const gap = this.arrivals.length > 20 ? 0.12 : this.arrivals.length > 5 ? 0.22 : 0.35;
+    if (this.arrivals.length && this.arriveAcc > gap) { this.arriveAcc = 0; this.arrive(this.arrivals.shift()); }
+    for (const [id, h] of this.held) if (t - h.since > 12) this.release(id); // never strand one
+
+    // the field follows the crowd: grows right away, shrinks only after the crowd stays smaller a while
+    const want = fieldFor(this.crowd());
+    const f = this.field;
+    if (want > f.target) { f.target = want; f.shrinkSince = 0; }
+    else if (want < f.target) {
+      f.shrinkSince ||= t;
+      if (t - f.shrinkSince > 20) { f.target = want; f.shrinkSince = 0; }
+    } else f.shrinkSince = 0;
+    if (Math.abs(f.k - f.target) > 0.002) {
+      f.k += (f.target - f.k) * Math.min(1, dt * 1.4);
+      if (Math.abs(f.k - f.target) <= 0.002) f.k = f.target;
+      this.applyField(f.k);
+    }
+
     for (const [id, b] of this.buddies) {
       const c = b.chibi;
       if (b.leaving) {
         const k = Math.max(0, (b.goneAt - t) / 0.45);
-        c.root.scale.setScalar(BUDDY_SCALE * k);
+        c.root.scale.setScalar(this.buddyScale() * k);
         if (k <= 0) { c.dispose(); this.buddies.delete(id); continue; }
       } else if (!c.target && t > b.idleUntil && c.hy === 0) {
         const [x, z] = this.freeSpot();
