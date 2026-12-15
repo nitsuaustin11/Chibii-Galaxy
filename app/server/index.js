@@ -1,4 +1,4 @@
-// Chibi Galaxy server (runs on your computer, or hosted on Render: see render.yaml).
+// Chibi Galaxy server (runs on your computer: app/mac/launch.sh starts it on a Mac).
 // - Serves every mini window as its own page (/w/<name>) plus the studio layout and control panel.
 // - Runs the game engine and pushes live state to all open windows over a WebSocket.
 // - Connects to a TikTok LIVE through a swappable EventSource.
@@ -236,3 +236,4 @@ const shutdown = async () => {
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+process.on('SIGHUP', shutdown); // the Terminal window was closed: save first

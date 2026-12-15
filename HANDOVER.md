@@ -57,9 +57,8 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 
 | Secret | Where it lives | Notes |
 | --- | --- | --- |
-| Euler Stream API key | Hosted: Render → service → Environment → `EULER_API_KEY`. Local: `app/.env` | austin has one. |
-| Firebase service-account key | Hosted: Render → Environment → `FIREBASE_SERVICE_ACCOUNT_JSON` (the whole file pasted). Local: `app/firebase-service-account.json` | austin downloads it: Firebase console → `chibi-galaxy` → Project settings → Service accounts → Generate new private key. The "web config" austin shared earlier is NOT this key. Without the key, saves go to `app/data/<streamer>.json` (lost on every Render deploy). |
-| Control password | Render → Environment → `CONTROL_PASSWORD` | austin picks it. Every control op over the WebSocket needs it when set; panes are read-only and don't. |
+| Euler Stream API key | austin's Mac: `~/ChibiGalaxy/settings/.env` as `EULER_API_KEY=` (the launcher copies it into the game) | austin has one. |
+| Firebase service-account key | austin's Mac: `~/ChibiGalaxy/settings/firebase-service-account.json` | austin downloads it: Firebase console → `chibi-galaxy` → Project settings → Service accounts → Generate new private key. The "web config" austin shared earlier is NOT this key. Without it, saves go to `~/ChibiGalaxy/settings/data/<streamer>.json`. |
 | Firebase web config | not used | austin shared it, but the app saves from the server with the Admin SDK, so browsers can't edit progress. |
 
 `app/.gitignore` already ignores `.env`, `firebase-service-account*.json` and `data/`.
@@ -68,11 +67,16 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 
 ## 4. Run it
 
-**Hosted (how austin runs it):** `render.yaml` at the repo root is a Render Blueprint for this branch.
-Every push to `claude/intelligent-heisenberg-pogd49` redeploys automatically (~2 min). The server saves on
-SIGTERM and remembers the LIVE it should be connected to (`autoConnect` in the `_app` record of the store),
-so after a deploy or restart it reconnects by itself, retrying every 30s (every 2 min after 10 min).
-Setup steps for austin: `app/LIVE-TESTING.md`. Pushing during austin's stream restarts the game for about a minute.
+**On austin's Mac (how he runs it):** a **Chibi Galaxy** icon on his Desktop (`app/mac/install.sh` puts it there).
+Double-clicking it runs `app/mac/launch.sh` (fetched fresh from this branch): it downloads the newest commit only
+when it changed, installs Node.js into `~/ChibiGalaxy/node` if the Mac lacks it, runs `npm ci` only when the lockfile
+changed, links `~/ChibiGalaxy/settings` (his `.env`, `firebase-service-account.json`, `data/` saves; never touched by
+updates), starts the server and opens `/control`. austin chose this over hosting (he doesn't want a paid host).
+So every push to this branch reaches him the next time he opens the game. Pushing never interrupts a running game.
+The server remembers the LIVE it should be connected to (`autoConnect` in the store's `_app` record) and retries
+every 30s (every 2 min after 10 min), so after Connect once it reconnects by itself, also after a restart.
+It saves on Control + C, on closing the Terminal window (SIGHUP) and on SIGTERM.
+`CONTROL_PASSWORD` and `FIREBASE_SERVICE_ACCOUNT_JSON` are supported too (for hosting someday) but not used.
 
 **Local:** needs Node.js 20.12+ (22 recommended). There is no build step.
 

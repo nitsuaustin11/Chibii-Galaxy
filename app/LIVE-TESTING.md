@@ -1,80 +1,68 @@
 # Running Chibi Galaxy on your TikTok LIVE
 
-The game lives at its own web address (hosted on **Render**). Nothing to install, nothing to download.
-When Claude changes the game, the new version goes live at the same address by itself.
+The game runs on your Mac. You start it with the **Chibi Galaxy** icon on your Desktop.
+Each time you double-click it, it gets the newest version of the game first, so Claude's changes reach you
+on their own. Nothing else to install or update.
 
 The game only **listens** to your LIVE: it never posts anything to TikTok.
 
 ---
 
-## Every stream: open your link
+## Every stream
 
-1. Start your LIVE as usual. The game panes are already in your LIVE Studio scene (set up once, part 3).
-2. That's it. The game reconnects to your LIVE by itself, usually within 30 seconds of you going live
-   (up to 2 minutes if it has been waiting a long time).
-   (Want to check? Open your **control page** bookmark: the status box is green when connected.)
+1. Double-click **Chibi Galaxy** on your Desktop. A small black window opens and your browser opens the
+   control page. **Keep the black window open** while you play: closing it stops the game (and saves).
+2. Go live. The game connects to your LIVE by itself within about 30 seconds (the control page's status box
+   turns green). The game panes are already in your LIVE Studio scene (set up once, below).
 
-To play on someone else's LIVE instead: open your control page, type their username, click **Connect**.
-It stays on that username (and reconnects whenever they're live) until you connect to someone else or click
-**Disconnect**.
+Double-clicking the icon while the game is running just opens the control page again.
+
+To play on someone else's LIVE: on the control page, type their username and click **Connect**. It stays on
+them (and reconnects whenever they're live) until you connect to someone else or click **Disconnect**.
 
 ---
 
-## One-time setup (about 15 minutes, never again)
+## One-time setup
 
-You need: your Euler key (it's in the `.env` file of your old game folder; open that file with TextEdit and
-copy what comes after `EULER_API_KEY=`), and a few minutes in Firebase and Render.
+### 1. The icon (Claude does this)
 
-### 1. Get the Firebase private key (3 minutes)
+Claude sets this up on your Mac once it can reach it (see the message from Claude). If you'd rather do it
+yourself, it's one paste: open **Terminal** (press ⌘ Space, type *Terminal*, press Enter), paste this line,
+press Enter, and wait for "Ready":
 
-The Firebase info you shared before is the public "web config". The game's server needs the **private key**
-instead, which only you can download:
+```
+curl -fsSL https://raw.githubusercontent.com/nitsuaustin11/Chibii-Galaxy/claude/intelligent-heisenberg-pogd49/app/mac/install.sh | bash
+```
+
+It installs everything the game needs into a **ChibiGalaxy** folder in your home folder (no password, nothing
+system-wide), and copies your settings (your Euler key and saves) from your old game folder if it finds one on
+your Desktop, Downloads or Documents.
+
+### 2. Firebase, so progress is saved online (3 minutes, only you can do this)
+
+Without this, progress is still saved, but only on this Mac. The Firebase info you shared before is the
+public "web config"; saving needs the **private key**, which only you can download:
 
 1. Go to <https://console.firebase.google.com> and open the **chibi-galaxy** project.
-2. In the left menu: **Build → Firestore Database**. If you see a **Create database** button, click it, keep the
-   suggested location, choose **production mode**, and click **Create**. (If you see data or an empty table,
-   it already exists: skip this.)
-3. Click the **⚙ gear** next to *Project Overview* (top left) → **Project settings** → **Service accounts** tab
-   → **Generate new private key** → **Generate key**. A file ending in `.json` downloads.
-4. Keep that file private. Don't send it to anyone, including Claude.
+2. In the left menu: **Build → Firestore Database**. If you see **Create database**, click it, keep the
+   suggested location, choose **production mode**, click **Create**. (If you see data or an empty table,
+   skip this.)
+3. Click the **⚙ gear** next to *Project Overview* (top left) → **Project settings** → **Service accounts**
+   → **Generate new private key** → **Generate key**. A file ending in `.json` lands in your **Downloads**.
+4. Double-click **Chibi Galaxy**. It finds the key in Downloads by itself and says "Using your Firebase key".
 
-### 2. Put the game on Render (10 minutes)
-
-1. Go to <https://dashboard.render.com/register> and click **GitHub** to sign up with your GitHub account.
-2. In Render, click **New** (top right) → **Blueprint**.
-3. Connect GitHub when asked, and give Render access to the **Chibii-Galaxy** repository.
-4. Pick the **Chibii-Galaxy** repository. Where it asks for the **branch**, choose
-   `claude/intelligent-heisenberg-pogd49`. Give it any name (for example *chibi-galaxy*).
-5. Render reads the game's settings and asks for three values:
-
-   | Box | What to put in it |
-   | --- | --- |
-   | `CONTROL_PASSWORD` | Make up a password. Only you need it, to use the control page. |
-   | `EULER_API_KEY` | Your Euler key (see the top of this section). |
-   | `FIREBASE_SERVICE_ACCOUNT_JSON` | Open the Firebase `.json` file from step 1 with TextEdit (right-click → Open With → TextEdit), press **⌘A** then **⌘C**, and paste it here. |
-
-6. Click **Apply** (or **Deploy Blueprint**). Wait about 3 minutes until the service says **Live**.
-7. At the top of the service page is your game's address, like `https://chibi-galaxy-xxxx.onrender.com`.
-   Bookmark these (put your address in front of each):
-   - `/control` (your control page)
-   - `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` (the 4 panes)
-8. **Plan:** Render starts you on the free plan, which falls asleep after 15 quiet minutes and takes about
-   a minute to wake. That's fine for trying it out. For real streams, open the service → **Settings** →
-   **Instance Type** → **Starter** ($7 a month) so it's always awake and stays connected.
-
-Changing a value later (new Euler key, new password): open the service in Render → **Environment** → edit →
-**Save changes**. Render restarts the game with it.
+Keep that file private: don't send it to anyone, including Claude.
 
 ### 3. Put the panes in your LIVE Studio scene
 
-Open each pane in **its own browser window** (File → New Window, then paste the address):
+With the game running, open each pane in **its own browser window** (File → New Window, then paste the address):
 
-| Pane | Address (after your game address) | Shape |
+| Pane | Address | Shape |
 | --- | --- | --- |
-| Chibi world | `/w/chibi` | tall, about 600 × 880 |
-| Viewers (top keepers ↔ keeper cards) | `/w/viewers` | tall, about 440 × 880 |
-| Total sprites | `/w/sprites` | wide, about 800 × 200 |
-| Per-minute bars | `/w/bars` | wide, about 800 × 300 |
+| Chibi world | <http://localhost:4747/w/chibi> | tall, about 600 × 880 |
+| Viewers (top keepers ↔ keeper cards) | <http://localhost:4747/w/viewers> | tall, about 440 × 880 |
+| Total sprites | <http://localhost:4747/w/sprites> | wide, about 800 × 200 |
+| Per-minute bars | <http://localhost:4747/w/bars> | wide, about 800 × 300 |
 
 In TikTok LIVE Studio add a **Window Capture** for each window and place them where you like. Keep those
 windows **open and not minimized**: browsers pause animation in minimized windows, which looks frozen on stream.
@@ -82,10 +70,8 @@ Optional: add `?bg=green` to an address for a green background you can key out.
 
 ### 4. Connect once
 
-1. Open your `/control` bookmark. Type your TikTok username in **Connect to a TikTok LIVE** and click **Connect**.
-2. It asks for your control password the first time (this browser remembers it).
-3. If you're not live, the status box says it's waiting and trying again by itself. Go live and it turns
-   **green**. From now on it remembers your username, even after updates.
+On the control page, type your TikTok username in **Connect to a TikTok LIVE** and click **Connect**. If you're
+not live, the status box says it's waiting and tries again by itself. From then on it remembers your username.
 
 ---
 
@@ -113,8 +99,8 @@ Use a second account on your phone (or a friend):
 - [ ] Chat commands: `#usemulti 1`, `#useidle 1`, `#useshare 1`, `#evolve like` (when ready).
 - [ ] With a crowd, does the chibi pane stay smooth?
 
-Send Claude screenshots of anything that looks off, and any red text from the control page.
-**Never** send your Euler key, the Firebase `.json` file or your control password.
+Send Claude screenshots of anything that looks off, and any red text from the control page or the black window.
+**Never** send your Euler key or the Firebase `.json` file.
 
 TikTok rules: don't leave the stream unattended; the game shows no QR codes or other-platform info.
 
@@ -124,20 +110,11 @@ TikTok rules: don't leave the stream unattended; the game shows no QR codes or o
 
 | What you see | What to do |
 | --- | --- |
-| Panes say "Waiting for the Chibi Galaxy server…" | On the free plan it's waking up: wait a minute. If you just got an update, it's restarting: wait a minute. If it lasts longer, open the service in Render and check it says **Live**. |
-| Control page status is yellow, "Trying again every 30 seconds" (or "2 minutes") | Normal when you're not live yet. Go live and wait. Clicking **Connect** tries right away. |
-| It stays yellow even though you're definitely live | Check the username spelling and click **Connect** again. If it still won't connect, TikTok may be refusing the Render server: tell Claude (there's a backup, below). |
-| Red text about "rate limit" or "sign" | Check your Euler key in Render → **Environment**. |
-| Control page shows "Progress is NOT being saved permanently" | The Firebase key didn't work. Paste the whole `.json` file again in Render → **Environment** → `FIREBASE_SERVICE_ACCOUNT_JSON`, and check Firestore exists (setup step 1.2). |
-| It asks for the password again, or says "Control password needed" | Type the `CONTROL_PASSWORD` you set in Render (Render → **Environment** shows it). |
-| A pane looks frozen on stream | Its browser window is minimized or hidden. See part 3. |
-| The chibi pane stutters with a big crowd | Close other heavy apps on the streaming computer, and tell Claude: the number of chibis on the field can be lowered. |
-
----
-
-## Backup: run it on your Mac instead
-
-Only needed if Render can't connect to TikTok. Install Node.js from <https://nodejs.org> (LTS), download
-<https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/intelligent-heisenberg-pogd49.zip>,
-unzip it, open Terminal, type `cd ` and drag the **app** folder in, press Enter, then run `npm install` and
-`npm start`. The game is then at <http://localhost:4747/control> (put your Euler key in a `.env` file as before).
+| Double-clicking the icon says it can't be opened (unidentified developer) | Right-click the icon → **Open** → **Open**. Only needed once. |
+| Panes say "Waiting for the Chibi Galaxy server…" | The game isn't running: double-click **Chibi Galaxy**. |
+| Control page status is yellow, "Trying again every 30 seconds" | Normal when you're not live yet. Go live and wait, or click **Connect** to try right away. |
+| It stays yellow even though you're definitely live | Check the username spelling and click **Connect** again. Still stuck: send Claude a screenshot. |
+| Red text about "rate limit" or "sign" | Your Euler key is missing or wrong. Open the **ChibiGalaxy** folder in your home folder → **settings** → `.env` (press ⌘ Shift . to see hidden files), open it with TextEdit and fix the line `EULER_API_KEY=`. |
+| Control page says Firestore failed, or saves only on this Mac | Do setup step 2 again with a fresh key; delete the old `firebase-service-account.json` from **ChibiGalaxy → settings** first. |
+| A pane looks frozen on stream | Its browser window is minimized or hidden. See setup step 3. |
+| The chibi pane stutters with a big crowd | Close other heavy apps and tell Claude: the number of chibis on the field can be lowered. |
