@@ -11,6 +11,18 @@ const firstUrl = (img) => {
   return '';
 };
 
+/**
+ * True if TikTok says this viewer already follows the streamer. TikTok attaches this to most
+ * events (likes, chat, gifts, joins), not only to the moment someone follows.
+ */
+export function followsStreamer(data = {}) {
+  const ids = [data.userIdentity, data.user?.userIdentity].filter(Boolean);
+  if (ids.some((i) => i.isFollowerOfAnchor || i.isMutualFollowingWithAnchor)) return true;
+  // followStatus / followRole: 0 = not following, 1 = follower, 2 = friends (mutual)
+  const status = data.user?.followInfo?.followStatus ?? data.followRole ?? data.followInfo?.followStatus;
+  return Number(status) >= 1;
+}
+
 /** Map a library user (field names vary between library versions) to our user shape. */
 export function normalizeUser(u = {}, fallback = {}) {
   const handle = u.uniqueId || u.displayId || fallback.uniqueId || '';
@@ -49,6 +61,7 @@ export class TikTokConnectorSource extends EventSource {
     const emit = (type, data, extra) => {
       const user = normalizeUser(data.user, data);
       if (!user.id) return;
+      if (followsStreamer(data)) user.following = true;
       this.emit('event', { type, user, ts: Date.now(), source: this.name, ...extra });
     };
 

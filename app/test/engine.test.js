@@ -157,3 +157,22 @@ test('like shout-out: 100 likes within 5 minutes, then the tally starts over', a
   assert.equal(shouts.length, 2);
   assert.equal(shouts[1].likes, 120);
 });
+
+test('viewers who already follow get the follower idle bonus without a follow event', async () => {
+  const { engine, store, tick } = await setup();
+  const seen = [];
+  engine.on('fx', (f) => seen.push(f.kind));
+  await engine.handle({ type: 'like', user: { id: 'old', handle: 'old', nickname: 'old', avatar: '', following: true }, ts: 1_000_000, count: 1 });
+  const p = engine.profiles.get('old');
+  assert.equal(p.following, true);
+  assert.equal(seen.includes('follow'), false); // no "followed!" pop-up for an old follow
+});
+
+test('existing followers are read from TikTok event data', async () => {
+  const { followsStreamer } = await import('../server/sources/TikTokConnectorSource.js');
+  assert.equal(followsStreamer({ userIdentity: { isFollowerOfAnchor: true } }), true);
+  assert.equal(followsStreamer({ userIdentity: { isMutualFollowingWithAnchor: true } }), true);
+  assert.equal(followsStreamer({ user: { followInfo: { followStatus: '1' } } }), true);
+  assert.equal(followsStreamer({ user: { followInfo: { followStatus: '0' } }, userIdentity: { isFollowerOfAnchor: false } }), false);
+  assert.equal(followsStreamer({}), false);
+});

@@ -139,6 +139,9 @@ export class GameEngine extends EventEmitter {
     const p = await this.getProfile(ev.user);
     const t = this.transient.get(id);
 
+    // viewers who already followed before the stream still get the follower bonus, quietly
+    if (ev.user?.following && !p.following) p.following = true;
+
     if (ev.type !== 'join') {
       this.payIdle(p, now);
       this.tickWatch(p, now);
