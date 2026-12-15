@@ -48,7 +48,7 @@
     import { loadAssets } from '/js/assets.js';
     import { mountWindow } from '/js/frame.js';
 
-    const KEY = 'cg-studio-layout-v2';
+    const KEY = 'cg-studio-layout-v3';
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     const layout = Object.fromEntries(WINDOWS.map((w) => [w.id, { x: w.pos[0], y: w.pos[1], w: w.size[0], h: w.size[1], hidden: false, ...(saved.panels?.[w.id] || {}) }]));
     let bg = new URLSearchParams(location.search).get('bg') || saved.bg || 'cream';

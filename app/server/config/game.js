@@ -127,6 +127,20 @@ export const GAME = {
     { name: 'Party!', minLpm: 10_000 },
   ],
 
+  // ---------- Rate bars ----------
+  rates: {
+    // how many one-second slices the windows get for their animated history
+    historySeconds: 30,
+    // Sprites-per-minute bar: 5 tiers. GUESS on names and thresholds.
+    spmTiers: [
+      { name: 'Sprinkle', at: 0 },
+      { name: 'Shower', at: 1_000 },
+      { name: 'Downpour', at: 10_000 },
+      { name: 'Rainbow', at: 100_000 },
+      { name: 'Starstorm', at: 1_000_000 },
+    ],
+  },
+
   // ---------- Display ----------
   leaderboardSize: 10,
   // How long a #profile request keeps that viewer on the spotlight card

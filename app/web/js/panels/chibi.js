@@ -19,20 +19,24 @@ export function mount(root) {
       </div>
     </div>
     <style>
-      .chibi-panel .scene { position: relative; flex: 1; background: linear-gradient(#ffd99a 0%, #ffe9bf 40%, #cfe9a8 62%, #a9d483 100%); background-size: cover; background-position: center; overflow: hidden; }
+      .chibi-panel .scene { position: relative; flex: 1; background: linear-gradient(#ffd99a 0%, #ffe9bf 40%, #cfe9a8 62%, #a9d483 100%); background-size: cover; background-position: center 70%; overflow: hidden; }
       .chibi-panel .sun { position: absolute; right: 60px; top: 70px; width: 90px; height: 90px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 0 14px rgba(255,226,122,.35); }
       .chibi-panel .cloud { position: absolute; height: 36px; background: #fff; border-radius: 40px; opacity: .9; }
       .chibi-panel .cloud.c1 { width: 120px; left: 40px; top: 90px; } .chibi-panel .cloud.c2 { width: 90px; right: 150px; top: 150px; }
       .chibi-panel .hill { position: absolute; left: -10%; right: -10%; bottom: -120px; height: 260px; background: #9fd07a; border-radius: 50%; border-top: 5px solid #7fb35d; }
-      .chibi-panel .stage-name { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 3; }
-      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 24px; width: 320px; transform: translateX(-50%); z-index: 2; }
+      .chibi-panel .stage-name { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 3; font-size: 32px; }
+      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 70px; width: 300px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 6px 0 rgba(90,58,34,.18)); }
+      .chibi-panel .heart { position: absolute; width: 34px; height: 34px; animation: cg-heart 1.6s ease-out forwards; }
+      .chibi-panel .heart .cg-icon { width: 100%; height: 100%; }
+      .chibi-panel .foot .cg-bar { height: 32px; }
+      .chibi-panel .foot .cg-bar span { font-size: 17px; }
       .chibi-panel .chibi { animation: cg-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
       .chibi-panel .chibi.hop { animation: cg-hop .6s ease-out; }
       .chibi-panel .chibi img, .chibi-panel .chibi svg { width: 100%; display: block; }
-      .chibi-panel .shadow { width: 60%; height: 22px; margin: -14px auto 0; border-radius: 50%; background: rgba(90,58,34,.18); }
+      .chibi-panel .shadow { width: 60%; height: 22px; margin: -14px auto 0; border-radius: 50%; background: rgba(60,90,30,.28); }
       .chibi-panel .sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
       .chibi-panel .sparkle { position: absolute; width: 26px; height: 26px; animation: cg-twinkle 1s ease-out forwards; }
-      .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 26px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
+      .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 34px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
       .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
       .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
     </style>`;
@@ -87,11 +91,28 @@ export function mount(root) {
     setTimeout(() => el.remove(), 1400);
   };
 
+  let lastHeart = 0;
+  const heart = () => {
+    const now = performance.now();
+    if (now - lastHeart < 120) return;
+    lastHeart = now;
+    const el = document.createElement('div');
+    el.className = 'heart';
+    el.innerHTML = icon('like');
+    el.style.left = `${35 + Math.random() * 30}%`;
+    el.style.bottom = '150px';
+    el.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
+    el.style.setProperty('--rot', `${(Math.random() - 0.5) * 60}deg`);
+    sparkles.append(el);
+    setTimeout(() => el.remove(), 1600);
+  };
+
   let pending = 0, flushT = 0;
   on('fx', (f) => {
     if (f.kind === 'gain') {
       pending += f.amount;
-      if (Math.random() < 0.5) sparkle();
+      if (f.reason === 'like') heart();
+      else if (Math.random() < 0.6) sparkle();
       if (!flushT) flushT = setTimeout(() => { floatText(`+${short(pending)}`); pending = 0; flushT = 0; }, 500);
     }
     if (['gift', 'follow', 'share', 'evolve', 'combo', 'stage'].includes(f.kind)) hop(true);

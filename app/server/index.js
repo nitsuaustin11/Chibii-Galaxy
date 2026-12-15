@@ -88,7 +88,7 @@ setInterval(() => {
   fxQueue = [];
 }, 80);
 // keep rates (likes/min, sprites/sec) decaying on screen even when nothing happens
-setInterval(() => { stateDirty = true; }, 2000);
+setInterval(() => { stateDirty = true; }, 1000); // one new rate slice per second
 
 const cleanName = (s) => String(s || '').trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?tiktok\.com\/@/, '').split(/[/?#]/)[0];
 

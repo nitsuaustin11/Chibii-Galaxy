@@ -1,6 +1,9 @@
 import { WINDOWS } from '../web/js/windows.js';
 import { mountWindow } from '../web/js/frame.js';
 import { sim, randomEvent } from './mock-client.js';
+import { useInlineAssets } from '../web/js/assets.js';
+
+useInlineAssets(window.__CG_ASSETS || {});
 
 const canvas = document.getElementById('canvas');
 const fit = () => {

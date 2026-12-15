@@ -37,3 +37,24 @@ export function counter(el, format = (n) => Math.floor(n).toLocaleString()) {
 }
 
 export const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
+
+/** Eases a value toward a target every frame (slow, smooth). draw(v) is called with the eased value. */
+export function easer(draw, speed = 0.05) {
+  let v = 0, target = 0, raf = 0, first = true;
+  const step = () => {
+    v += (target - v) * speed;
+    if (Math.abs(target - v) < Math.max(0.0005, Math.abs(target) * 0.0005)) { v = target; raf = 0; draw(v); return; }
+    draw(v);
+    raf = requestAnimationFrame(step);
+  };
+  return {
+    set(t) {
+      target = t;
+      if (first) { first = false; v = t; draw(v); return; }
+      if (!raf) raf = requestAnimationFrame(step);
+    },
+  };
+}
+
+/** Restart a one-shot CSS animation class on an element. */
+export function replay(el, cls = 'bump') { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }

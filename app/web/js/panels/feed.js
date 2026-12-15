@@ -13,7 +13,7 @@ export function mount(root) {
     <style>
       .feed-panel .cg-body { overflow: hidden; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
       .feed-panel .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-      .feed-panel li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 16px; font-size: 18px; line-height: 1.25; animation: cg-slide-in .35s ease-out; }
+      .feed-panel li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; background: #fff; border: 3px solid var(--cg-ink); border-radius: 16px; font-size: 18px; line-height: 1.25; animation: cg-pop-in .4s ease-out; box-shadow: 0 3px 0 rgba(90,58,34,.2); }
       .feed-panel li .cg-icon { width: 28px; height: 28px; flex: none; }
       .feed-panel li b { font-weight: 700; }
       .feed-panel li.evolve, .feed-panel li.stage { background: #f3eaff; }

@@ -13,7 +13,7 @@ export function mount(root) {
       .sp-panel .head { display: flex; align-items: center; gap: 14px; }
       .sp-panel .cg-avatar { width: 70px; height: 70px; font-size: 32px; }
       .sp-panel .who { flex: 1; min-width: 0; }
-      .sp-panel .nick { font-size: 30px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sp-panel .nick { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .sp-panel .sub { font-size: 17px; color: var(--cg-ink-soft); font-weight: 600; }
       .sp-panel .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 10px; }
       .sp-panel .stat { background: #fff; border: 3px solid var(--cg-ink); border-radius: 14px; padding: 4px 8px; text-align: center; }

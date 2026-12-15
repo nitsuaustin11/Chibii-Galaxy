@@ -18,6 +18,15 @@ import {
 
 const r1 = (n) => Math.round(n * 10) / 10;
 
+/** Which tier a rate is in, and how far toward the next tier (0..1). tiers: [{ name, at }] ascending. */
+export function tierFor(value, tiers) {
+  let index = 0;
+  tiers.forEach((t, i) => { if (value >= t.at) index = i; });
+  const cur = tiers[index], next = tiers[index + 1];
+  const progress = next ? (value - cur.at) / (next.at - cur.at) : 1;
+  return { index, name: cur.name, at: cur.at, nextAt: next ? next.at : null, progress: Math.max(0, Math.min(1, progress)), tiers: tiers.map((t) => ({ name: t.name, at: t.at })) };
+}
+
 export class GameEngine extends EventEmitter {
   /** @param {{store: import('../store/Store.js').Store, now?: () => number}} opts */
   constructor({ store, now = () => Date.now() }) {
@@ -32,7 +41,7 @@ export class GameEngine extends EventEmitter {
     this.community = { totalSprites: 0, sessionSprites: 0, players: 0 };
     this.communityDirty = false;
     this.likeLog = []; // [ts, count] for stream-wide likes per minute
-    this.gainLog = []; // [ts, sprites] for sprites per second
+    this.gainLog = []; // [ts, sprites, viewerId] for sprites per minute (stream-wide and per viewer)
     this.feed = [];
     this.spotlight = { id: null, holdUntil: 0 };
     this.lastStageIndex = 0;
@@ -178,7 +187,7 @@ export class GameEngine extends EventEmitter {
     this.community.totalSprites += n;
     this.community.sessionSprites += n;
     this.communityDirty = true;
-    this.gainLog.push([now, n]);
+    this.gainLog.push([now, n, p.id]);
     this.addPower(p, n);
     const stage = centralStage(this.community.totalSprites);
     if (stage.index > this.lastStageIndex) {
@@ -490,23 +499,58 @@ export class GameEngine extends EventEmitter {
     return [...this.profiles.values()].sort((a, b) => b.lifetimeSprites - a.lifetimeSprites);
   }
 
+  /**
+   * Rolling one-minute rates, plus one slice per finished second so the windows can animate
+   * from slice to slice. Per-minute numbers are the sum of the last 60 seconds (the "buffer").
+   */
+  rates(now = this.now()) {
+    const cut = now - 60_000;
+    while (this.likeLog.length && this.likeLog[0][0] < cut) this.likeLog.shift();
+    while (this.gainLog.length && this.gainLog[0][0] < cut) this.gainLog.shift();
+    const S = GAME.rates.historySeconds;
+    const nowSec = Math.floor(now / 1000);
+    const slices = (log) => {
+      const out = new Array(S).fill(0);
+      for (const [ts, n] of log) {
+        const age = nowSec - 1 - Math.floor(ts / 1000); // 0 = the last finished second
+        if (age >= 0 && age < S) out[S - 1 - age] += n;
+      }
+      return out;
+    };
+    const likesPerMinute = this.likeLog.reduce((s, [, c]) => s + c, 0);
+    const spritesPerMinute = this.gainLog.reduce((s, [, c]) => s + c, 0);
+    const byViewer = new Map();
+    for (const [, n, id] of this.gainLog) byViewer.set(id, (byViewer.get(id) || 0) + n);
+    const topSpm = [...byViewer.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, spm]) => ({ ...this.userRef(this.profiles.get(id)), spm }));
+    return {
+      likesPerMinute,
+      likesPerSecond: slices(this.likeLog),
+      spritesPerMinute,
+      spritesPerSecond: slices(this.gainLog),
+      spmTier: tierFor(spritesPerMinute, GAME.rates.spmTiers),
+      lpmTier: tierFor(likesPerMinute, GAME.roomHeat.map((h) => ({ name: h.name, at: h.minLpm }))),
+      topSpm,
+    };
+  }
+
   /** Everything the windows need, in one plain object. */
   publicState() {
     const now = this.now();
-    while (this.likeLog.length && this.likeLog[0][0] < now - 60_000) this.likeLog.shift();
-    while (this.gainLog.length && this.gainLog[0][0] < now - 10_000) this.gainLog.shift();
-    const lpm = this.likeLog.reduce((s, [, c]) => s + c, 0);
-    const sps = Math.round(this.gainLog.reduce((s, [, c]) => s + c, 0) / 10);
+    const rates = this.rates(now);
     if (this.spotlight.id && !this.profiles.has(this.spotlight.id)) this.spotlight.id = null;
     return {
       streamer: this.streamer,
       community: {
         ...this.community,
         stage: centralStage(this.community.totalSprites),
-        likesPerMinute: lpm,
-        heat: roomHeat(lpm),
-        spritesPerSecond: sps,
+        likesPerMinute: rates.likesPerMinute,
+        heat: roomHeat(rates.likesPerMinute),
+        spritesPerSecond: Math.round(rates.spritesPerMinute / 60),
       },
+      rates,
       leaderboard: this.ranked()
         .slice(0, GAME.leaderboardSize)
         .map((p, i) => ({ rank: i + 1, ...this.userRef(p), lifetimeSprites: Math.floor(p.lifetimeSprites), evolutionCount: p.evolutionCount })),

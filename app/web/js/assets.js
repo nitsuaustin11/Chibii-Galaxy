@@ -24,10 +24,21 @@ export async function loadAssets() {
 }
 
 const EXT = ['png', 'webp', 'gif', 'jpg', 'jpeg', 'svg'];
+let inline = null; // { 'backgrounds/chibi-scene.webp': 'data:...' } in the self-contained preview
+
+/** Used by the self-contained preview page: assets come baked in instead of from the server. */
+export function useInlineAssets(map) {
+  inline = map;
+  files = new Set(Object.keys(map));
+  applyThemeAssets();
+}
 
 /** URL for a slot like "chibi/stage-2", or null if austin hasn't supplied it yet. */
 export function assetUrl(slot) {
-  for (const ext of EXT) if (files.has(`${slot}.${ext}`)) return `/assets/${slot}.${ext}`;
+  for (const ext of EXT) {
+    const f = `${slot}.${ext}`;
+    if (files.has(f)) return inline ? inline[f] : `/assets/${f}`;
+  }
   return null;
 }
 
