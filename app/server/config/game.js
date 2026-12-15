@@ -1,0 +1,136 @@
+// Every tunable number in Chibi Galaxy lives here.
+// Values come from the "Chibii Galaxy: notes on the old repo" design doc.
+// Anything marked GUESS was not settled in the doc: change it freely.
+
+export const GAME = {
+  // ---------- Sprites earned per interaction ----------
+  sprites: {
+    comment: 10, // 10 x likeBase x like multiplier (no combo / share bonus)
+    giftPerDiamond: 100, // 100 x like multiplier x diamonds
+  },
+
+  // ---------- Combo (per viewer, likes in the last 60 seconds) ----------
+  combo: {
+    windowMs: 60_000,
+    // highest matching tier wins
+    tiers: [
+      { minLikes: 300, mult: 3 },
+      { minLikes: 200, mult: 2.5 },
+      { minLikes: 100, mult: 2 },
+    ],
+    // GUESS: "stones for holding a combo past one minute" -> +1 stone per full minute held at 2x or more
+    stonePerMinuteHeld: 1,
+  },
+
+  // ---------- Share boost ----------
+  share: {
+    baseMult: 2,
+    baseDurationS: 10,
+    // level 1 = 15s, level 2 = 20s, then +1s and +0.1x per level
+    level1DurationS: 15,
+    level2DurationS: 20,
+    perLevelDurationS: 1,
+    perLevelMult: 0.1,
+  },
+
+  // ---------- Idle ----------
+  // Idle is paid when the viewer next interacts, for the seconds since their last interaction.
+  // GUESS: capped so someone returning a week later doesn't get a giant payout. Set to null for no cap.
+  idle: { minSeconds: 1, capSeconds: 3600 },
+
+  // ---------- Follow ----------
+  follow: { idleMult: 2 },
+
+  // ---------- Upgrade curves (1 stone per level) ----------
+  upgrades: {
+    like: { first: [0.5, 0.5, 0.4, 0.3, 0.3], mid: 0.2, midUntil: 100, late: 0.1 },
+    // idle starts at 0 (austin's correction) and only pays after the first idle upgrade
+    // GUESS: the doc says "stepping down from +0.4 to a +0.2 floor"; steps below are a guess
+    idle: {
+      first: [1, 1, 0.5, 0.5, 0.5, 0.5],
+      steps: [
+        { untilLevel: 20, inc: 0.4 },
+        { untilLevel: 50, inc: 0.3 },
+        { untilLevel: 100, inc: 0.2 },
+      ],
+      late: 0.1,
+    },
+  },
+
+  // ---------- Earning upgrade stones ----------
+  stones: {
+    // Like milestones: first stone at 100 likes. GUESS: step grows by 100 after every 10 like stones.
+    likeStepStart: 100,
+    likeStepGrowth: 100,
+    likeStonesPerTier: 10,
+    // Comments: 6+ characters count, the same text only counts 10 times
+    commentMinChars: 6,
+    commentMaxRepeats: 10,
+    commentsPerStoneEarly: 3,
+    commentsPerStoneLate: 6,
+    commentEarlyStoneCap: 100,
+    // Shares: every 3 shares, at most once per minute
+    sharesPerStone: 3,
+    shareStoneCooldownMs: 60_000,
+    // Watch time: +1 per consecutive minute active, streak breaks after 1.5 min with no interaction
+    watchStreakBreakMs: 90_000,
+    // Gifts
+    perDiamond: 1,
+    // Achievements
+    perAchievement: 1,
+  },
+
+  // ---------- Evolution (rebirth) ----------
+  evolution: {
+    requiredSprites: 1_000_000,
+    // 1 evolution stone per 1M sprites, to 0.1 precision (1.43M = 1.4)
+    spritesPerStone: 1_000_000,
+    choices: {
+      like: { label: 'Like power', perStone: 1 }, // likeBase += stones
+      idle: { label: 'Idle power', perStone: 1 }, // idleBase += stones
+      share: { label: 'Share boost', perStoneMult: 1.25 }, // share boost x1.25 per stone
+      combo: { label: 'Combo', perStone: 0.5 }, // +0.5 per stone to the active combo tiers
+      stones: { label: 'Starting stones', perStone: 100 }, // +100 starting upgrade stones per stone
+    },
+    // GUESS: unspent upgrade stones reset to your "starting stones" on evolution
+    resetUnspentStones: true,
+  },
+
+  // ---------- Power stones ----------
+  power: {
+    spritesPerGeneric: 100,
+    convertAt: 100,
+    tiers: ['generic', 'common', 'rare', 'epic', 'legendary'],
+    score: { generic: 1, common: 100, rare: 10_000, epic: 1_000_000, legendary: 100_000_000 },
+  },
+
+  // ---------- Central chibi (stream-wide) ----------
+  // GUESS: the central chibi grows from ALL viewers' sprites combined, across every stream
+  // (saved with the streamer), so it keeps evolving over weeks. Names and thresholds are placeholders.
+  centralChibi: {
+    stages: [
+      { name: 'Egg', at: 0 },
+      { name: 'Hatchling', at: 10_000 },
+      { name: 'Puffball', at: 100_000 },
+      { name: 'Chibi', at: 1_000_000 },
+      { name: 'Bloom Chibi', at: 10_000_000 },
+      { name: 'Grand Chibi', at: 100_000_000 },
+    ],
+  },
+
+  // ---------- Room heat (stream-wide likes per minute, from rules.txt) ----------
+  // GUESS on names; thresholds from rules.txt
+  roomHeat: [
+    { name: 'Cozy', minLpm: 0 },
+    { name: 'Lively', minLpm: 100 },
+    { name: 'Buzzing', minLpm: 1_000 },
+    { name: 'Party!', minLpm: 10_000 },
+  ],
+
+  // ---------- Display ----------
+  leaderboardSize: 10,
+  // How long a #profile request keeps that viewer on the spotlight card
+  spotlightHoldMs: 15_000,
+  feedSize: 40,
+  saveEveryMs: 5_000,
+};

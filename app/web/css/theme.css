@@ -1,0 +1,136 @@
+/* Chibi Galaxy theme: cozy pastel, cream panels with chunky brown outlines (from austin's references).
+   Change the variables below to re-skin everything. If you drop ui/panel-frame.png into assets,
+   panels use it as a 9-slice frame instead of the CSS border. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
+
+:root {
+  --cg-font: 'CGDisplay', 'Fredoka', 'Baloo 2', 'Nunito', system-ui, sans-serif;
+  --cg-ink: #5a3a22;          /* outline + text brown */
+  --cg-ink-soft: #8a6446;
+  --cg-cream: #fff6e0;        /* panel fill */
+  --cg-cream-2: #fdebc4;      /* panel inner shade */
+  --cg-butter: #ffe8a3;       /* chibi body */
+  --cg-cheek: #f5a3a0;
+  --cg-pink: #f7b6c2;
+  --cg-peach: #ffc9a6;
+  --cg-mint: #b9e4c9;
+  --cg-leaf: #8cc56a;
+  --cg-leaf-dark: #5f9a45;
+  --cg-sky: #bfe4f2;
+  --cg-sky-2: #e5f5fb;
+  --cg-lilac: #d6c5f0;
+  --cg-sun: #f7b84a;
+  --cg-wood: #c98d5a;
+  --cg-wood-dark: #9c6438;
+  --cg-outline: 5px;
+  --cg-radius: 28px;
+  --cg-shadow: 0 6px 0 rgba(90, 58, 34, 0.25);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--cg-font); color: var(--cg-ink); -webkit-font-smoothing: antialiased; }
+
+/* ---------- backgrounds for capture ---------- */
+body.bg-transparent { background: transparent; }
+body.bg-green { background: #00ff00; }        /* chroma key */
+body.bg-magenta { background: #ff00ff; }
+body.bg-cream { background: #f3e6c8; }
+body.bg-meadow { background: linear-gradient(#cfeaf5 0%, #e8f6fb 45%, #bfe3a0 46%, #a7d486 100%); }
+body.bg-dark { background: #2b2220; }
+
+/* ---------- panel frame ---------- */
+.cg-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--cg-cream);
+  border: var(--cg-outline) solid var(--cg-ink);
+  border-radius: var(--cg-radius);
+  box-shadow: var(--cg-shadow), inset 0 -10px 0 var(--cg-cream-2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.has-frame .cg-panel {
+  border: 48px solid transparent;
+  border-image: var(--cg-frame-img) 48 fill / 48px stretch;
+  background: transparent;
+  box-shadow: none;
+}
+.cg-panel.clear { background: transparent; border-color: transparent; box-shadow: none; }
+
+.cg-title {
+  align-self: center;
+  margin: 14px 0 6px;
+  padding: 6px 26px 8px;
+  background: var(--cg-wood);
+  color: #fff8ea;
+  border: 4px solid var(--cg-ink);
+  border-radius: 18px;
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 0 var(--cg-wood-dark);
+  box-shadow: 0 4px 0 rgba(90, 58, 34, 0.25);
+  white-space: nowrap;
+}
+.cg-title.leaf { background: var(--cg-leaf); text-shadow: 0 2px 0 var(--cg-leaf-dark); }
+.cg-title.pink { background: #ec8fa3; text-shadow: 0 2px 0 #c56a80; }
+.cg-title.sky { background: #6fb7d6; text-shadow: 0 2px 0 #4b8fae; }
+.has-title-img .cg-title { background: var(--cg-title-img) center / 100% 100% no-repeat; border: 0; box-shadow: none; }
+
+.cg-body { flex: 1; min-height: 0; padding: 8px 20px 18px; display: flex; flex-direction: column; }
+
+/* ---------- bars ---------- */
+.cg-bar {
+  position: relative;
+  height: 26px;
+  background: #f1dfb8;
+  border: 4px solid var(--cg-ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.cg-bar > i {
+  position: absolute; inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(#ffd27a, var(--cg-sun));
+  border-right: 3px solid var(--cg-ink);
+  border-radius: 999px;
+  transition: width 0.5s cubic-bezier(.2,.9,.3,1.2);
+}
+.cg-bar.pink > i { background: linear-gradient(#ffc1cf, #f28aa6); }
+.cg-bar.leaf > i { background: linear-gradient(#bfe59b, var(--cg-leaf)); }
+.cg-bar.sky > i { background: linear-gradient(#cdeefa, #7cc4e2); }
+.cg-bar > span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 15px; color: var(--cg-ink); }
+
+/* ---------- misc ---------- */
+.cg-icon { width: 1.2em; height: 1.2em; vertical-align: -0.22em; display: inline-block; object-fit: contain; }
+.cg-avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 3px solid var(--cg-ink); background: var(--cg-butter);
+  object-fit: cover; flex: none;
+  display: grid; place-items: center; font-weight: 700; font-size: 20px; overflow: hidden;
+}
+.cg-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border: 3px solid var(--cg-ink); border-radius: 999px;
+  background: #fff; font-weight: 600; font-size: 17px;
+}
+.cg-muted { color: var(--cg-ink-soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+@keyframes cg-bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-10px) scale(0.98, 1.02); } }
+@keyframes cg-hop { 0% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-36px) scale(0.92, 1.08); } 60% { transform: translateY(0) scale(1.1, 0.9); } 100% { transform: translateY(0) scale(1, 1); } }
+@keyframes cg-pop-in { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes cg-float-up { 0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -10px) scale(1.05); } 100% { transform: translate(-50%, -110px) scale(1); opacity: 0; } }
+@keyframes cg-slide-in { 0% { transform: translateY(40px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes cg-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes cg-twinkle { 0% { transform: scale(0) rotate(0); opacity: 0; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } 100% { transform: scale(0) rotate(90deg); opacity: 0; } }
+
+/* the "not connected" note windows show when the server is down */
+.cg-offline {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  background: #fff; border: 3px solid var(--cg-ink); border-radius: 999px;
+  padding: 4px 14px; font-size: 14px; font-weight: 600; z-index: 50;
+}

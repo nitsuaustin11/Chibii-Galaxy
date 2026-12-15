@@ -1,0 +1,22 @@
+{
+  "name": "chibi-galaxy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chibi Galaxy: a cozy idle chibi game driven by TikTok LIVE interactions, split into capturable mini windows.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "firebase-admin": "^14.6.0",
+    "tiktok-live-connector": "^2.6.0",
+    "ws": "^8.18.0"
+  }
+}

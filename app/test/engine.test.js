@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GameEngine } from '../server/engine/game.js';
+import { likeMultiplier, idleMultiplier, shareBoost, comboMultiplier, evolutionStonesFor } from '../server/engine/math.js';
+
+class MemStore {
+  constructor() { this.viewers = {}; this.meta = null; }
+  async loadStreamer() { return this.meta; }
+  async loadViewer(_s, id) { return this.viewers[id] ? structuredClone(this.viewers[id]) : null; }
+  async topViewers() { return Object.values(this.viewers).map((v) => structuredClone(v)); }
+  async save(_s, profiles, meta) { for (const p of profiles) this.viewers[p.id] = structuredClone(p); if (meta) this.meta = meta; }
+  async wipe() { this.viewers = {}; this.meta = null; }
+  get label() { return 'mem'; }
+}
+
+const setup = async () => {
+  let t = 1_000_000;
+  const store = new MemStore();
+  const engine = new GameEngine({ store, now: () => t });
+  await engine.open('tester');
+  clearInterval(engine.saveTimer);
+  const user = (name) => ({ id: name, handle: name, nickname: name, avatar: '' });
+  const send = (type, name, extra = {}) => engine.handle({ type, user: user(name), ts: t, ...extra });
+  return { engine, store, send, tick: (ms) => { t += ms; }, now: () => t };
+};
+
+test('curves match the design doc', () => {
+  assert.equal(likeMultiplier(0), 1);
+  assert.equal(likeMultiplier(5), 3); // 1 + .5+.5+.4+.3+.3
+  assert.equal(likeMultiplier(6), 3.2);
+  assert.equal(idleMultiplier(0), 0); // idle starts at 0
+  assert.equal(idleMultiplier(2), 2);
+  assert.deepEqual(shareBoost(0), { mult: 2, durationS: 10 });
+  assert.deepEqual(shareBoost(1), { mult: 2, durationS: 15 });
+  assert.deepEqual(shareBoost(2), { mult: 2, durationS: 20 });
+  assert.deepEqual(shareBoost(3), { mult: 2.1, durationS: 21 });
+  assert.equal(comboMultiplier(99), 1);
+  assert.equal(comboMultiplier(100), 2);
+  assert.equal(comboMultiplier(250), 2.5);
+  assert.equal(comboMultiplier(300, 0.5), 3.5);
+  assert.equal(evolutionStonesFor(1_430_000), 1.4);
+});
+
+test('likes earn sprites, combos kick in, and no like events are dropped', async () => {
+  const { engine, send } = await setup();
+  for (let i = 0; i < 10; i++) await send('like', 'amy', { count: 10 });
+  const p = engine.profiles.get('amy');
+  assert.equal(p.run.likes, 100);
+  // first 90 likes at 1x, the event that crosses 100 likes/min earns 2x
+  assert.equal(p.sprites, 90 + 20);
+  assert.equal(p.upgradeStones >= 1, true); // 100-like milestone
+});
+
+test('comments: 6+ chars, max 10 repeats, stone every 3 valid comments', async () => {
+  const { engine, send } = await setup();
+  await send('comment', 'bo', { text: 'hi' });
+  await send('comment', 'bo', { text: 'hello there' });
+  await send('comment', 'bo', { text: 'so cute omg' });
+  const p = engine.profiles.get('bo');
+  assert.equal(p.run.validComments, 2);
+  assert.equal(p.upgradeStones, 1); // achievement "Chatty 1" only
+  await send('comment', 'bo', { text: 'third valid one' });
+  assert.equal(p.upgradeStones, 2); // + 1 for 3 valid comments
+  for (let i = 0; i < 12; i++) await send('comment', 'bo', { text: 'spam spam' });
+  assert.equal(p.run.validComments, 13); // only 10 of the 12 repeats count
+});
+
+test('gifts give 100 x diamonds sprites and 1 stone per diamond', async () => {
+  const { engine, send } = await setup();
+  await send('gift', 'cat', { diamonds: 5, giftName: 'Finger Heart' });
+  const p = engine.profiles.get('cat');
+  assert.equal(p.sprites, 500);
+  // 5 for diamonds + achievements: Collected 100, Gifted 1, Generic stones 1
+  assert.equal(p.upgradeStones, 5 + 3);
+});
+
+test('upgrades and idle via chat commands', async () => {
+  const { engine, send, tick } = await setup();
+  await send('gift', 'dee', { diamonds: 10 });
+  const p = engine.profiles.get('dee');
+  const stones = p.upgradeStones;
+  await send('comment', 'dee', { text: '#useidle 2' });
+  assert.equal(p.levels.idle, 2);
+  assert.equal(p.upgradeStones, stones - 2 + 1); // + achievement "Upgraded 1"
+  const before = p.sprites;
+  tick(10_000);
+  await send('follow', 'dee');
+  // 10s idle x idleBase 1 x idle mult 2 x not following yet (follow applies after payout)
+  assert.equal(p.sprites - before, 20);
+  assert.equal(p.following, true);
+});
+
+test('share boost doubles likes for 10s', async () => {
+  const { engine, send, tick } = await setup();
+  await send('share', 'eve');
+  await send('like', 'eve', { count: 10 });
+  const p = engine.profiles.get('eve');
+  assert.equal(p.sprites, 20);
+  tick(11_000);
+  await send('like', 'eve', { count: 10 });
+  assert.equal(p.sprites, 30);
+});
+
+test('evolution resets the run but keeps achievements and lifetime', async () => {
+  const { engine, send } = await setup();
+  await send('gift', 'fay', { diamonds: 10_000 }); // 1,000,000 sprites
+  const p = engine.profiles.get('fay');
+  const ach = Object.keys(p.achievements).length;
+  await send('comment', 'fay', { text: '#evolve like' });
+  assert.equal(p.evolutionCount, 1);
+  assert.equal(p.sprites, 0);
+  assert.equal(p.bonuses.likeBase, 2);
+  assert.ok(p.lifetimeSprites >= 1_000_000);
+  assert.ok(Object.keys(p.achievements).length >= ach);
+  await send('like', 'fay', { count: 10 });
+  assert.equal(p.sprites, 20); // likeBase 2
+});
+
+test('profiles save as plain objects and reload', async () => {
+  const { engine, store, send } = await setup();
+  await send('like', 'gus', { count: 5 });
+  await engine.flush();
+  assert.equal(store.viewers.gus.run.likes, 5);
+  assert.equal(store.meta.totalSprites, 5);
+  const engine2 = new GameEngine({ store });
+  await engine2.open('tester');
+  clearInterval(engine2.saveTimer);
+  assert.equal(engine2.profiles.get('gus').sprites, 5);
+  assert.equal(engine2.community.totalSprites, 5);
+});
+
+test('power stones: 1 generic per 100 sprites, 100 convert up', async () => {
+  const { engine, send } = await setup();
+  await send('gift', 'hal', { diamonds: 100 }); // 10,000 sprites -> 100 generic -> 1 common
+  const p = engine.profiles.get('hal');
+  assert.equal(p.power.generic, 0);
+  assert.equal(p.power.common, 1);
+});

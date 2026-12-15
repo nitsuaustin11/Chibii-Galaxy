@@ -1,0 +1,100 @@
+// The central chibi: grows through stages from everyone's sprites combined.
+import { on } from '../client.js';
+import { art, chibiPlaceholder, assetUrl, icon } from '../assets.js';
+import { esc, short } from '../util.js';
+
+export function mount(root) {
+  const bg = assetUrl('backgrounds/chibi-scene');
+  root.innerHTML = `
+    <div class="cg-panel chibi-panel">
+      <div class="scene" style="${bg ? `background-image:url(${bg})` : ''}">
+        ${bg ? '' : `<div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="hill"></div>`}
+        <div class="stage-name cg-title leaf"></div>
+        <div class="chibi-wrap"><div class="chibi"></div><div class="shadow"></div></div>
+        <div class="sparkles"></div>
+      </div>
+      <div class="foot">
+        <div class="cg-bar leaf"><i></i><span></span></div>
+        <div class="next cg-muted"></div>
+      </div>
+    </div>
+    <style>
+      .chibi-panel .scene { position: relative; flex: 1; background: linear-gradient(#ffd99a 0%, #ffe9bf 40%, #cfe9a8 62%, #a9d483 100%); background-size: cover; background-position: center; overflow: hidden; }
+      .chibi-panel .sun { position: absolute; right: 60px; top: 70px; width: 90px; height: 90px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 0 14px rgba(255,226,122,.35); }
+      .chibi-panel .cloud { position: absolute; height: 36px; background: #fff; border-radius: 40px; opacity: .9; }
+      .chibi-panel .cloud.c1 { width: 120px; left: 40px; top: 90px; } .chibi-panel .cloud.c2 { width: 90px; right: 150px; top: 150px; }
+      .chibi-panel .hill { position: absolute; left: -10%; right: -10%; bottom: -120px; height: 260px; background: #9fd07a; border-radius: 50%; border-top: 5px solid #7fb35d; }
+      .chibi-panel .stage-name { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 3; }
+      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 24px; width: 320px; transform: translateX(-50%); z-index: 2; }
+      .chibi-panel .chibi { animation: cg-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+      .chibi-panel .chibi.hop { animation: cg-hop .6s ease-out; }
+      .chibi-panel .chibi img, .chibi-panel .chibi svg { width: 100%; display: block; }
+      .chibi-panel .shadow { width: 60%; height: 22px; margin: -14px auto 0; border-radius: 50%; background: rgba(90,58,34,.18); }
+      .chibi-panel .sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+      .chibi-panel .sparkle { position: absolute; width: 26px; height: 26px; animation: cg-twinkle 1s ease-out forwards; }
+      .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 26px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
+      .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
+      .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
+    </style>`;
+
+  const chibi = root.querySelector('.chibi');
+  const nameEl = root.querySelector('.stage-name');
+  const bar = root.querySelector('.cg-bar i');
+  const barLabel = root.querySelector('.cg-bar span');
+  const next = root.querySelector('.next');
+  const sparkles = root.querySelector('.sparkles');
+  let stageShown = -1;
+  let mood = 'calm';
+
+  const draw = (stage) => {
+    const slot = mood === 'happy' && assetUrl(`chibi/stage-${stage}-happy`) ? `chibi/stage-${stage}-happy` : `chibi/stage-${stage}`;
+    chibi.innerHTML = art(slot, chibiPlaceholder(stage, mood));
+  };
+
+  on('state', (s) => {
+    const st = s.community.stage;
+    if (st.index !== stageShown) { stageShown = st.index; draw(st.index); }
+    nameEl.textContent = st.name;
+    bar.style.width = `${(st.progress * 100).toFixed(1)}%`;
+    barLabel.textContent = st.nextAt ? `${short(s.community.totalSprites)} / ${short(st.nextAt)}` : `${short(s.community.totalSprites)} · max stage`;
+    next.innerHTML = st.nextName ? `Next: <b>${esc(st.nextName)}</b> ${icon('sprite')}` : 'Fully grown!';
+  });
+
+  let lastHop = 0;
+  const hop = (happy = true) => {
+    const now = performance.now();
+    if (now - lastHop < 700) return;
+    lastHop = now;
+    if (happy && mood !== 'happy') { mood = 'happy'; draw(stageShown); setTimeout(() => { mood = 'calm'; draw(stageShown); }, 1600); }
+    chibi.classList.remove('hop'); void chibi.offsetWidth; chibi.classList.add('hop');
+  };
+  const sparkle = () => {
+    const el = document.createElement('div');
+    el.className = 'sparkle';
+    el.innerHTML = icon('sprite');
+    el.style.left = `${15 + Math.random() * 70}%`;
+    el.style.top = `${15 + Math.random() * 55}%`;
+    sparkles.append(el);
+    setTimeout(() => el.remove(), 1000);
+  };
+  const floatText = (text) => {
+    const el = document.createElement('div');
+    el.className = 'gain';
+    el.textContent = text;
+    el.style.left = `${30 + Math.random() * 40}%`;
+    el.style.top = `${30 + Math.random() * 20}%`;
+    sparkles.append(el);
+    setTimeout(() => el.remove(), 1400);
+  };
+
+  let pending = 0, flushT = 0;
+  on('fx', (f) => {
+    if (f.kind === 'gain') {
+      pending += f.amount;
+      if (Math.random() < 0.5) sparkle();
+      if (!flushT) flushT = setTimeout(() => { floatText(`+${short(pending)}`); pending = 0; flushT = 0; }, 500);
+    }
+    if (['gift', 'follow', 'share', 'evolve', 'combo', 'stage'].includes(f.kind)) hop(true);
+    if (f.kind === 'stage') for (let i = 0; i < 14; i++) setTimeout(sparkle, i * 60);
+  });
+}
