@@ -27,6 +27,26 @@ Add more stages by adding rows to `centralChibi.stages` and files `stage-6.png`,
 Keep the chibi's feet at the bottom edge of the image, centered, so every stage stands on the same spot.
 An animated GIF/WebP works for idle animation; the window also adds a gentle bob and a hop on events.
 
+### Viewer buddies — `chibi/friends/`
+
+Every viewer gets one of these as their chibi buddy, picked from their TikTok id so it never changes.
+Buddies show in the leaderboard, viewer card, top earners, pop-up alerts, and wander around the central
+chibi's meadow while that viewer is active. Name them anything (`friend-01.webp`, `bunny.png`, …): every
+image in this folder is used. Adding or removing images reshuffles who gets which buddy.
+
+What's in here now (cut from austin's sheets, 2026-12-15): `friend-01` … `friend-30`.
+
+### Current stage art (cut from austin's sheets — swap freely)
+
+| Slot | Uses |
+| --- | --- |
+| `stage-0` | still the egg placeholder |
+| `stage-1` (Hatchling) | `friend-04`, with `friend-22` as `stage-1-happy` |
+| `stage-2` (Puffball) | `friend-27` |
+| `stage-3` (Chibi) | `friend-13` |
+| `stage-4` (Bloom Chibi) | `friend-18` |
+| `stage-5` (Grand Chibi) | `friend-30` |
+
 ## Backgrounds — `backgrounds/`
 
 | File | Used by | Size |
@@ -59,6 +79,14 @@ All icons are square. They show at 20–64 px, so supply 128 × 128.
 | `icons/crown-1.png` | Leaderboard 1st place |
 | `icons/crown-2.png` | Leaderboard 2nd place |
 | `icons/crown-3.png` | Leaderboard 3rd place |
+
+Icons filled in from austin's icon sheet: sprite (glowing spirit), diamond, like (heart), gift, combo
+(lightning), trophy (star), upgrade-stone (blue potion), evolution-stone (purple potion), idle (campfire),
+share (signpost), follow (sprout). Still placeholders: comment, power stones, crowns.
+
+`icons/library/` holds every icon from the sheet (chest, coins, map, compass, lantern, tent, shield, swords,
+pickaxe, fishing rod, droplet, leaf, calendar, gear, red potion, …) ready for new features. Copy one to a
+slot name above to use it there.
 
 ## UI skin — `ui/`
 

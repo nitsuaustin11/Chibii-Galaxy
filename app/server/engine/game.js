@@ -525,7 +525,17 @@ export class GameEngine extends EventEmitter {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([id, spm]) => ({ ...this.userRef(this.profiles.get(id)), spm }));
+    // most recently active viewers (last minute), newest first, for the meadow friends
+    const seen = new Set();
+    const active = [];
+    for (let i = this.gainLog.length - 1; i >= 0 && active.length < GAME.rates.meadowFriends; i--) {
+      const id = this.gainLog[i][2];
+      if (seen.has(id) || !this.profiles.has(id)) continue;
+      seen.add(id);
+      active.push(this.userRef(this.profiles.get(id)));
+    }
     return {
+      active,
       likesPerMinute,
       likesPerSecond: slices(this.likeLog),
       spritesPerMinute,

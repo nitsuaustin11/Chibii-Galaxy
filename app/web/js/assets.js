@@ -48,6 +48,19 @@ export function art(slot, placeholder, cls = '') {
   return url ? `<img class="${cls}" src="${url}" alt="" draggable="false">` : placeholder;
 }
 
+/**
+ * Every viewer gets a chibi buddy from chibi/friends/ (picked from their id, so it never changes).
+ * Returns a URL, or null if there are no friend images yet.
+ */
+export function buddyUrl(id) {
+  const friends = [...files].filter((f) => f.startsWith('chibi/friends/')).sort();
+  if (!friends.length) return null;
+  let h = 2166136261;
+  for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const f = friends[(h >>> 0) % friends.length];
+  return inline ? inline[f] : `/assets/${f}`;
+}
+
 export const icon = (name) => art(`icons/${name}`, ICONS[name] ? svgIcon(ICONS[name]) : '', 'cg-icon');
 
 function applyThemeAssets() {

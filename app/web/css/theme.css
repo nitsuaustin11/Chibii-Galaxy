@@ -136,6 +136,7 @@ body.bg-dark { background: #2b2220; }
   object-fit: cover; flex: none;
   display: grid; place-items: center; font-weight: 700; font-size: 20px; overflow: hidden;
 }
+.cg-avatar.buddy { border: 0; border-radius: 0; background: transparent; object-fit: contain; overflow: visible; filter: drop-shadow(0 2px 0 rgba(90,58,34,.25)); }
 .cg-chip {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 4px 12px; border: 3px solid var(--cg-ink); border-radius: 999px;

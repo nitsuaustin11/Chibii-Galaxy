@@ -1,8 +1,11 @@
 import { on } from '../client.js';
-import { icon } from '../assets.js';
+import { icon, buddyUrl } from '../assets.js';
 import { esc, short, initial } from '../util.js';
 
-export const avatar = (u) => u.avatar
+/** A viewer's picture: their chibi buddy when friend art exists, else their TikTok picture, else a letter. */
+export const avatar = (u) => buddyUrl(u.id)
+  ? `<img class="cg-avatar buddy" src="${buddyUrl(u.id)}" alt="">`
+  : u.avatar
   ? `<img class="cg-avatar" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'cg-avatar',textContent:'${esc(initial(u.nickname))}'}))">`
   : `<div class="cg-avatar">${esc(initial(u.nickname))}</div>`;
 

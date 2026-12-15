@@ -131,6 +131,8 @@ export const GAME = {
   rates: {
     // how many one-second slices the windows get for their animated history
     historySeconds: 30,
+    // how many recently active viewers' chibi buddies wander around the central chibi's meadow
+    meadowFriends: 8,
     // Sprites-per-minute bar: 5 tiers. GUESS on names and thresholds.
     spmTiers: [
       { name: 'Sprinkle', at: 0 },

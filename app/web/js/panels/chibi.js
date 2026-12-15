@@ -1,6 +1,6 @@
 // The central chibi: grows through stages from everyone's sprites combined.
 import { on } from '../client.js';
-import { art, chibiPlaceholder, assetUrl, icon } from '../assets.js';
+import { art, chibiPlaceholder, assetUrl, icon, buddyUrl } from '../assets.js';
 import { esc, short } from '../util.js';
 
 export function mount(root) {
@@ -11,6 +11,7 @@ export function mount(root) {
         ${bg ? '' : `<div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="hill"></div>`}
         <div class="stage-name cg-title leaf"></div>
         <div class="chibi-wrap"><div class="chibi"></div><div class="shadow"></div></div>
+        <div class="friends"></div>
         <div class="sparkles"></div>
       </div>
       <div class="foot">
@@ -37,6 +38,17 @@ export function mount(root) {
       .chibi-panel .sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
       .chibi-panel .sparkle { position: absolute; width: 26px; height: 26px; animation: cg-twinkle 1s ease-out forwards; }
       .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 34px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
+      .chibi-panel .friends { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+      .chibi-panel .friend { position: absolute; width: 74px; transition: left 3s linear, opacity .5s; animation: cg-pop-in .5s ease-out; }
+      .chibi-panel .friend .body { transform-origin: 50% 100%; }
+      .chibi-panel .friend.walk .body { animation: cg-waddle .45s ease-in-out infinite; }
+      .chibi-panel .friend.hop .body { animation: cg-hop .55s ease-out; }
+      .chibi-panel .friend img { width: 100%; display: block; filter: drop-shadow(0 4px 0 rgba(60,90,30,.3)); transition: transform .2s; }
+      .chibi-panel .friend.left img { transform: scaleX(-1); }
+      .chibi-panel .friend .tag { position: absolute; left: 50%; bottom: 100%; translate: -50% 4px; white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+        font-size: 13px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--cg-ink); paint-order: stroke fill; }
+      .chibi-panel .friend.gone { opacity: 0; }
+      @keyframes cg-waddle { 0%, 100% { transform: rotate(-5deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-5px); } }
       .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
       .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
     </style>`;
@@ -63,6 +75,57 @@ export function mount(root) {
     barLabel.textContent = st.nextAt ? `${short(s.community.totalSprites)} / ${short(st.nextAt)}` : `${short(s.community.totalSprites)} · max stage`;
     next.innerHTML = st.nextName ? `Next: <b>${esc(st.nextName)}</b> ${icon('sprite')}` : 'Fully grown!';
   });
+
+  // ---- meadow friends: recently active viewers' chibi buddies wander around ----
+  const friendsEl = root.querySelector('.friends');
+  const friends = new Map();
+  const wander = (f) => {
+    clearTimeout(f.timer);
+    const nx = 4 + Math.random() * 78;
+    const dist = Math.abs(nx - f.x);
+    f.el.classList.toggle('left', nx < f.x);
+    f.el.classList.add('walk');
+    f.el.style.transitionDuration = `${0.4 + dist / 12}s, .5s`;
+    f.el.style.left = `${nx}%`;
+    f.x = nx;
+    f.timer = setTimeout(() => {
+      f.el.classList.remove('walk');
+      f.timer = setTimeout(() => wander(f), 1500 + Math.random() * 4000);
+    }, (0.4 + dist / 12) * 1000);
+  };
+  const syncFriends = (list) => {
+    if (!buddyUrl('x')) return;
+    const ids = new Set(list.map((u) => u.id));
+    for (const [id, f] of friends) {
+      if (ids.has(id)) continue;
+      clearTimeout(f.timer);
+      f.el.classList.add('gone');
+      setTimeout(() => f.el.remove(), 500);
+      friends.delete(id);
+    }
+    list.forEach((u, i) => {
+      if (friends.has(u.id)) return;
+      const el = document.createElement('div');
+      el.className = 'friend';
+      el.innerHTML = `<div class="tag"></div><div class="body"><img src="${buddyUrl(u.id)}" alt=""></div>`;
+      el.querySelector('.tag').textContent = u.nickname;
+      const x = 4 + Math.random() * 78;
+      el.style.left = `${x}%`;
+      el.style.bottom = `${6 + (i % 4) * 14}px`;
+      el.style.zIndex = String(10 - (i % 4));
+      friendsEl.append(el);
+      const f = { el, x, timer: 0 };
+      friends.set(u.id, f);
+      setTimeout(() => wander(f), 300 + Math.random() * 1500);
+    });
+  };
+  on('state', (s) => syncFriends(s.rates?.active || []));
+  const friendHop = (id) => {
+    const f = friends.get(id);
+    if (!f || f.el.classList.contains('hop')) return;
+    f.el.classList.add('hop');
+    setTimeout(() => f.el.classList.remove('hop'), 560);
+  };
 
   let lastHop = 0;
   const hop = (happy = true) => {
@@ -100,7 +163,7 @@ export function mount(root) {
     el.className = 'heart';
     el.innerHTML = icon('like');
     el.style.left = `${35 + Math.random() * 30}%`;
-    el.style.bottom = '150px';
+    el.style.bottom = `${300 + Math.random() * 40}px`;
     el.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
     el.style.setProperty('--rot', `${(Math.random() - 0.5) * 60}deg`);
     sparkles.append(el);
@@ -109,6 +172,7 @@ export function mount(root) {
 
   let pending = 0, flushT = 0;
   on('fx', (f) => {
+    if (f.user) friendHop(f.user.id);
     if (f.kind === 'gain') {
       pending += f.amount;
       if (f.reason === 'like') heart();

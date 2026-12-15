@@ -1,7 +1,7 @@
 // Pop-up alerts: achievements, evolutions, big gifts, combos, chibi stage-ups.
 // Transparent when nothing is showing, so it can sit on top of the stream.
 import { on } from '../client.js';
-import { icon } from '../assets.js';
+import { icon, buddyUrl } from '../assets.js';
 import { esc, short } from '../util.js';
 
 const MESSAGE = {
@@ -23,6 +23,9 @@ export function mount(root) {
       .toast-panel .t .cg-icon { width: 54px; height: 54px; flex: none; animation: cg-wiggle 1s ease-in-out infinite; }
       .toast-panel .t h3 { margin: 0; font-size: 28px; line-height: 1.05; }
       .toast-panel .t p { margin: 2px 0 0; font-size: 19px; font-weight: 500; }
+      .toast-panel .pic { position: relative; width: 84px; height: 84px; flex: none; margin: -14px 0 -10px; }
+      .toast-panel .pic .buddy { width: 100%; height: 100%; object-fit: contain; animation: cg-hop .8s ease-out infinite; transform-origin: 50% 100%; }
+      .toast-panel .pic .cg-icon { position: absolute; right: -8px; bottom: -2px; width: 40px; height: 40px; }
       .toast-panel .gold { background: #fff3c4; } .toast-panel .lilac { background: #efe4ff; } .toast-panel .leaf { background: #e3f5d3; }
       .toast-panel .pink { background: #ffe6ec; } .toast-panel .sun { background: #ffe9b8; }
     </style>`;
@@ -34,13 +37,15 @@ export function mount(root) {
     busy = true;
     queue.sort((a, b) => (b.prio || 0) - (a.prio || 0));
     const m = queue.shift();
-    panel.innerHTML = `<div class="t ${m.cls}">${icon(m.ic)}<div><h3>${m.title}</h3><p>${m.text}</p></div></div>`;
+    const pic = m.user && buddyUrl(m.user.id) ? `<span class="pic"><img class="buddy" src="${buddyUrl(m.user.id)}" alt="">${icon(m.ic)}</span>` : icon(m.ic);
+    panel.innerHTML = `<div class="t ${m.cls}">${pic}<div><h3>${m.title}</h3><p>${m.text}</p></div></div>`;
     const el = panel.firstElementChild;
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { panel.innerHTML = ''; next(); }, 320); }, queue.length > 4 ? 1200 : m.ms);
   };
   on('fx', (f) => {
     const m = MESSAGE[f.kind]?.(f);
     if (!m) return;
+    m.user = f.user;
     if (queue.length > 12) queue.splice(0, queue.length - 12);
     queue.push(m);
     if (!busy) next();
