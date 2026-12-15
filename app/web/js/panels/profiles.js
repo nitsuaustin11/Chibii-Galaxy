@@ -1,11 +1,13 @@
-// Viewer profiles: shows one viewer's card at a time, switching to a random recent viewer every
-// 3 seconds. If someone types #profile, their card is pinned for a moment first.
+// Keeper cards: during its 15-second turn this screen shows 3 random recent viewers, 5 seconds each.
+// If someone types #profile, their card is pinned for a moment first.
 import { on } from '../client.js';
 import { icon, buddyUrl } from '../assets.js';
 import { esc, short, initial, replay } from '../util.js';
 
-const SWITCH_MS = 3000;
+const SWITCH_MS = 5000;
 const TIERS = ['generic', 'common', 'rare', 'epic', 'legendary'];
+// shrink long names so the whole name fits the card (about 380px of room)
+const nameSize = (name) => Math.max(20, Math.min(46, Math.floor(620 / Math.max(1, [...String(name)].length))));
 
 export function mount(root) {
   root.innerHTML = `<div class="cg-panel pf-panel"><div class="cg-title lilac">${icon('trophy')} Keeper card</div><div class="card"></div></div>
@@ -17,7 +19,7 @@ export function mount(root) {
       .pf-panel .pic img { width: 100%; height: 100%; object-fit: contain; animation: cg-bob 2.2s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 6px 0 rgba(90,58,34,.2)); }
       .pf-panel .pic .letter { width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--cg-ink); background: var(--cg-butter); display: grid; place-items: center; font-size: 90px; font-weight: 700; }
       .pf-panel .rank { position: absolute; right: -10px; top: 6px; background: var(--cg-sun); border: 4px solid var(--cg-ink); border-radius: 999px; padding: 2px 14px; font-weight: 700; font-size: 28px; transform: rotate(8deg); }
-      .pf-panel .nick { font-size: 46px; line-height: 1.05; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .pf-panel .nick { font-size: 46px; line-height: 1.25; padding: 4px 10px; text-align: center; max-width: 100%; white-space: nowrap; -webkit-text-stroke-width: 7px; }
       .pf-panel .sub { font-size: 20px; font-weight: 600; color: var(--cg-ink-soft); }
       .pf-panel .grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .pf-panel .stat { background: #fff; border: 4px solid var(--cg-ink); border-radius: 18px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 0 rgba(90,58,34,.2); }
@@ -31,7 +33,7 @@ export function mount(root) {
       .pf-panel .empty { flex: 1; display: grid; place-items: center; text-align: center; font-size: 26px; font-weight: 700; color: var(--cg-ink-soft); padding: 30px; }
     </style>`;
   const card = root.querySelector('.card');
-  let state = null, current = null, lastSwitch = 0, lastHtml = '';
+  let state = null, current = null, lastSlot = -1, lastHtml = '';
 
   const pick = () => {
     const now = Date.now();
@@ -39,8 +41,10 @@ export function mount(root) {
     if (pinned) return pinned;
     const cards = state.cards || [];
     if (!cards.length) return null;
-    if (now - lastSwitch < SWITCH_MS && current) return cards.find((c) => c.id === current.id) || current;
-    lastSwitch = now;
+    // switch on the clock so a new card lands exactly when this screen's turn starts
+    const slot = Math.floor(now / SWITCH_MS);
+    if (slot === lastSlot && current) return cards.find((c) => c.id === current.id) || current;
+    lastSlot = slot;
     const others = cards.filter((c) => c.id !== current?.id);
     return (others.length ? others : cards)[Math.floor(Math.random() * (others.length || cards.length))];
   };
@@ -54,7 +58,7 @@ export function mount(root) {
     const pic = buddyUrl(v.id) ? `<img src="${buddyUrl(v.id)}" alt="">` : `<div class="letter">${esc(initial(v.nickname))}</div>`;
     const html = `
       <div class="pic">${pic}<span class="rank">#${v.rank || '?'}</span></div>
-      <div class="nick cg-num">${esc(v.nickname)}</div>
+      <div class="nick cg-num" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
       <div class="sub">${v.evolutionCount ? `Evolved ×${v.evolutionCount}` : 'Not evolved yet'} · ${v.achievements} badges${v.following ? ' · follower' : ''}</div>
       <div class="grid">
         <div class="stat">${icon('sprite')}<div><b>${short(v.sprites)}</b><small>sprites</small></div></div>

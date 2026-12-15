@@ -4,7 +4,8 @@ import { esc } from '../util.js';
 
 const ICON = { gift: 'gift', follow: 'follow', share: 'share', combo: 'combo', milestone: 'upgrade-stone', upgrade: 'upgrade-stone', evolve: 'evolution-stone', power: 'power-rare', stage: 'sprite', info: 'comment', system: 'comment', achievement: 'trophy' };
 
-export function mount(root) {
+/** opts.max: how many moments to keep on screen (default 14). */
+export function mount(root, opts = {}) {
   root.innerHTML = `
     <div class="cg-panel feed-panel">
       <div class="cg-title sky">Big moments</div>
@@ -35,7 +36,7 @@ export function mount(root) {
       list.insertAdjacentHTML('afterbegin', row(e));
       empty.style.display = 'none';
     }
-    while (list.children.length > 14) list.lastElementChild.remove();
+    while (list.children.length > (opts.max || 14)) list.lastElementChild.remove();
     if (seen.size > 500) seen.clear();
   });
 }

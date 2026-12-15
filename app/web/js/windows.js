@@ -1,10 +1,14 @@
 // The four capturable panes. Each is its own page at /w/<id> and its own region in /studio.
-// A pane shows ONE screen at a time and rotates through its screens (rotateMs).
-// Add ?view=<screen id> to a pane's page to pin one screen (no rotation), e.g. /w/viewers?view=leaderboard.
+// A pane shows ONE screen at a time and rotates through its screens every ROTATE_MS, staggered by `turn`.
+// Add ?view=<screen id> to a pane's page to pin one screen (no rotation), e.g. /w/viewers?view=board.
 //
 // size = design size in pixels; the pane scales to fit whatever region you give it.
 // pos  = default spot on the 1920x1080 studio canvas.
 export const ROTATE_MS = 15_000;
+// Panes take turns: the pane with turn 0 switches, 5s later turn 1 switches, 5s later turn 2 ...
+export const STAGGER_MS = 5_000;
+// "How to play" slides up inside the chibi pane on turn 2. GUESS: every 45s, for 10s.
+export const HOW_TO_PLAY = { everyMs: 45_000, showMs: 10_000, offsetMs: 2 * STAGGER_MS };
 
 export const WINDOWS = [
   {
@@ -13,21 +17,19 @@ export const WINDOWS = [
   },
   {
     id: 'viewers', title: 'Viewers', size: [440, 880], pos: [650, 20],
+    turn: 0,
     views: [
-      { id: 'profiles', title: 'Viewer profiles', load: () => import('./panels/profiles.js') },
-      { id: 'leaderboard', title: 'Top keepers', load: () => import('./panels/leaderboard.js') },
-      { id: 'feed', title: 'Big moments', load: () => import('./panels/feed.js') },
+      { id: 'board', title: 'Leaderboard + big moments', load: () => import('./panels/board.js') },
+      { id: 'profiles', title: 'Keeper cards (3 viewers)', load: () => import('./panels/profiles.js') },
     ],
   },
   {
     id: 'sprites', title: 'Total sprites', size: [800, 200], pos: [1110, 20],
-    views: [
-      { id: 'counter', title: 'Community sprites', load: () => import('./panels/counter.js') },
-      { id: 'commands', title: 'How to play', load: () => import('./panels/commands.js') },
-    ],
+    views: [{ id: 'counter', title: 'Community sprites', load: () => import('./panels/counter.js') }],
   },
   {
     id: 'bars', title: 'Progress bars', size: [800, 300], pos: [1110, 250],
+    turn: 1,
     views: [
       { id: 'spm', title: 'Sprites per minute', load: () => import('./panels/spm.js') },
       { id: 'heat', title: 'Likes per minute', load: () => import('./panels/heat.js') },

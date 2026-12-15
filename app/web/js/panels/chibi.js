@@ -3,6 +3,7 @@ import { on } from '../client.js';
 import { art, chibiPlaceholder, assetUrl, icon, buddyUrl } from '../assets.js';
 import { esc, short } from '../util.js';
 import { mount as mountAlerts } from './toast.js';
+import { HOW_TO_PLAY } from '../windows.js';
 
 export function mount(root) {
   const bg = assetUrl('backgrounds/chibi-scene');
@@ -15,6 +16,10 @@ export function mount(root) {
         <div class="alerts"></div>
         <div class="friends"></div>
         <div class="sparkles"></div>
+        <div class="howto">
+          <div class="ways">${[['like', 'Tap'], ['comment', 'Chat'], ['share', 'Share'], ['follow', 'Follow'], ['gift', 'Gift']].map(([i, t]) => `<span>${icon(i)}${t}</span>`).join('')}<b>= ${icon('sprite')} sprites!</b></div>
+          <div class="cmds">${[['#usemulti 1', 'boost likes'], ['#useidle 1', 'idle earning'], ['#useshare 1', 'share boost'], ['#profile', 'your card'], ['#evolve like', 'at 1M sprites']].map(([c, t]) => `<span><code>${c}</code> ${t}</span>`).join('')}</div>
+        </div>
       </div>
       <div class="foot">
         <div class="cg-bar leaf"><i></i><span></span></div>
@@ -52,12 +57,29 @@ export function mount(root) {
         font-size: 16px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--cg-ink); paint-order: stroke fill; }
       .chibi-panel .friend.gone { opacity: 0; }
       @keyframes cg-waddle { 0%, 100% { transform: rotate(-5deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-5px); } }
+      .chibi-panel .howto { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 8; padding: 8px 14px 10px;
+        background: rgba(255, 246, 224, .96); border: 4px solid var(--cg-ink); border-radius: 22px; box-shadow: 0 5px 0 rgba(90,58,34,.3);
+        transform: translateY(130%); transition: transform .6s cubic-bezier(.3,1.3,.5,1); }
+      .chibi-panel .howto.show { transform: translateY(0); }
+      .chibi-panel .howto .ways { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; }
+      .chibi-panel .howto .ways span { display: flex; flex-direction: column; align-items: center; }
+      .chibi-panel .howto .ways .cg-icon { width: 34px; height: 34px; }
+      .chibi-panel .howto .ways b { font-size: 18px; }
+      .chibi-panel .howto .cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin-top: 6px; font-size: 14px; font-weight: 600; }
+      .chibi-panel .howto code { font-family: inherit; font-weight: 700; background: #fff; border: 3px solid var(--cg-ink); border-radius: 9px; padding: 0 6px; }
       .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
       .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
     </style>`;
 
   // only the big moments pop up here (evolutions, the chibi growing, gifts), one at a time
   mountAlerts(root.querySelector('.alerts'), { kinds: ['evolve', 'stage', 'gift'], maxQueue: 3 });
+
+  // "How to play" slides up from the bottom now and then, on the clock so every window agrees
+  const howto = root.querySelector('.howto');
+  setInterval(() => {
+    const t = (Date.now() - HOW_TO_PLAY.offsetMs) % HOW_TO_PLAY.everyMs;
+    howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs);
+  }, 250);
 
   const chibi = root.querySelector('.chibi');
   const nameEl = root.querySelector('.stage-name');

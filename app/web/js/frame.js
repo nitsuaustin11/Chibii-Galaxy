@@ -1,6 +1,6 @@
 // Puts a window at its design size and scales it to fill its box, keeping its shape.
 import { on } from './client.js';
-import { ROTATE_MS } from './windows.js';
+import { ROTATE_MS, STAGGER_MS } from './windows.js';
 
 export async function mountWindow(box, def, { fit = 'contain' } = {}) {
   const [w, h] = def.size;
@@ -54,7 +54,7 @@ async function mountViews(stage, def) {
   }
   let shown = -1;
   const tick = () => {
-    const i = Math.floor(Date.now() / (def.rotateMs || ROTATE_MS)) % layers.length;
+    const i = Math.floor((Date.now() - (def.turn || 0) * STAGGER_MS) / (def.rotateMs || ROTATE_MS)) % layers.length;
     if (i === shown) return;
     layers.forEach((l, k) => l.classList.toggle('on', k === i));
     stage.querySelectorAll('.cg-dots i').forEach((d, k) => d.classList.toggle('on', k === i));

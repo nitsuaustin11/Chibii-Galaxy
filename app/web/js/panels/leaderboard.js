@@ -9,7 +9,8 @@ export const avatar = (u) => buddyUrl(u.id)
   ? `<img class="cg-avatar" src="${esc(u.avatar)}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'cg-avatar',textContent:'${esc(initial(u.nickname))}'}))">`
   : `<div class="cg-avatar">${esc(initial(u.nickname))}</div>`;
 
-export function mount(root) {
+/** opts.rows: how many rows to show (default 10). */
+export function mount(root, opts = {}) {
   root.innerHTML = `
     <div class="cg-panel lb-panel">
       <div class="cg-title">${icon('trophy')} Top Keepers</div>
@@ -31,7 +32,7 @@ export function mount(root) {
   const empty = root.querySelector('.empty');
   let last = '';
   on('state', (s) => {
-    const rows = s.leaderboard.slice(0, 10);
+    const rows = s.leaderboard.slice(0, opts.rows || 10);
     empty.style.display = rows.length ? 'none' : '';
     const html = rows.map((r) => `
       <li class="r${r.rank}">
