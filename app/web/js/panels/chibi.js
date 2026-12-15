@@ -364,9 +364,14 @@ export function mount(root) {
       <div class="hl-l"><span class="cg-chip">${icon('star')} Level ${lv}</span>${h.isNew ? '<span>here is your chibi</span>' : ''}</div></div></div>`;
     helloEl.querySelector('.hl-n').textContent = u.nickname;
     const card = helloEl.firstElementChild;
+    if (h.held) { // their first sprites pop out of the picture on the card
+      const im = card.querySelector('.buddy');
+      if (im) requestAnimationFrame(() => { if (!helloEl.contains(card)) return; const r = paneXY(im); world.setCardSpot(u.id, { x: r.x + r.w / 2, y: r.y + r.w * 0.35 }); });
+    }
     const showMs = hellos.length >= 2 ? 1500 : 2600;
     const finish = (quick = false) => {
       helloCut = null;
+      world.setCardSpot(u.id, null);
       const pic = card.querySelector('.hl-pic');
       const img = pic.querySelector('.buddy');
       if (h.held && !quick && img && img.tagName === 'IMG') {
@@ -469,6 +474,6 @@ export function mount(root) {
   const howto = root.querySelector('.howto');
   setInterval(() => {
     const t = (Date.now() - HOW_TO_PLAY.offsetMs) % HOW_TO_PLAY.everyMs;
-    howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs);
+    howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs && !spotId && world.spot.w === 0); // never over the spotlight
   }, 250);
 }

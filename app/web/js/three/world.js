@@ -193,6 +193,7 @@ export class ChibiWorld {
     this.field = { k: 1, target: 1, shrinkSince: 0 };
     this.camHome = { pos: new THREE.Vector3(0, 3.4, 12.6), look: new THREE.Vector3(0, 1.3, 0) };
     this.spot = { id: null, w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() }; // the spotlight camera
+    this.cardSpots = new Map(); // viewer id -> welcome card picture (pane pixels) while it shows
     this.spriteQueue = []; // { id, n, power }: sprites waiting to pop out of a buddy (or the chibi)
     this.spriteAim = null; // growth bar end, in pane pixels
     this.lastActive = -999;
@@ -379,11 +380,11 @@ export class ChibiWorld {
   setSpriteTarget(x, y) { this.spriteAim = { x, y }; }
 
   // ---------------------------------------------------------------- spotlight camera
-  /** Fly the camera in to one buddy, face-on, and follow it. focus(null) flies back out. */
+  /** Fly the camera in to one buddy and follow it wherever it wanders (it keeps doing its own thing).
+   *  focus(null) flies back out. */
   focus(id) {
     const b = id && this.buddies.get(id);
     this.spot.id = b && !b.leaving ? id : null;
-    if (b) { b.chibi.target = null; b.chibi.feel('joy', 1.6); }
     return !!this.spot.id;
   }
 
@@ -393,7 +394,7 @@ export class ChibiWorld {
     const out = [];
     for (const [id, b] of this.buddies) {
       const p = b.chibi.root.position;
-      if (b.leaving || b.chibi.hy !== 0 || this.clock - b.born < 2) continue;
+      if (b.leaving || this.clock - b.born < 2) continue; // not one still dropping in
       if (p.z < 0.6 && Math.abs(p.x) < 0.8 * ck + 0.4) continue;
       out.push(id);
     }
@@ -551,11 +552,13 @@ export class ChibiWorld {
         break;
       case 'likeShout':
       case 'gift':
-      case 'evolve':
+      case 'evolve': {
         c.hop(0.35);
         c.feel('joy', 2.6);
-        this.sprites.burst(this.chibiTop(), f.kind === 'gift' ? 10 : 16, 1.4, false);
+        const src = this.spriteSource(uid); // the celebration pops around the viewer who did it
+        if (src) this.sprites.burst(src.p, f.kind === 'gift' ? 10 : 16, 1.1, false);
         break;
+      }
       case 'share':
       case 'follow':
         c.hop(0.25);
@@ -579,12 +582,19 @@ export class ChibiWorld {
     if (total > 40) q[0].n = 40;
   }
 
-  /** Where a viewer's sprites pop out: the top of their buddy, or the big chibi if their buddy isn't here. */
+  /** Where a viewer's sprites pop out: the top of their buddy (also mid-hop: taps make it hop), or the
+   *  picture on their welcome card while that shows. Never the big chibi: sprites always come from viewers.
+   *  null = their buddy isn't here yet (waiting to land), so those sprites aren't drawn. */
   spriteSource(id) {
     const b = id && this.buddies.get(id);
-    if (b && !b.leaving && b.chibi.hy === 0) return { p: b.chibi.headPosition(), power: 0.55, buddy: b };
-    return { p: this.chibiTop(), power: 1 };
+    if (b && !b.leaving) return { p: b.chibi.headPosition(), power: 0.55, buddy: b };
+    const card = id && this.cardSpots.get(id);
+    if (card) return { p: this.screenToWorld(card.x, card.y, 2.4), power: 0.7 };
+    return null;
   }
+
+  /** The welcome card tells the world where its picture is, so a new viewer's first sprites come from it. */
+  setCardSpot(id, xy) { if (xy) this.cardSpots.set(id, xy); else this.cardSpots.delete(id); }
 
   /** Every buddy on the island with where its head is on screen (for the name tags). */
   onField() {
@@ -671,8 +681,10 @@ export class ChibiWorld {
         // during the spotlight only the featured viewer's sprites fly (the rest still count, just unseen)
         if (!this.spot.w || head.id === this.spot.id) {
           const src = this.spriteSource(head.id);
-          this.sprites.burst(src.p, n, head.power * src.power);
-          src.buddy?.chibi.kick(0.04);
+          if (src) {
+            this.sprites.burst(src.p, n, head.power * src.power);
+            src.buddy?.chibi.kick(0.04);
+          }
         }
         if (head.n <= 0) q.shift();
       }
@@ -704,9 +716,6 @@ export class ChibiWorld {
         const k = Math.max(0, (b.goneAt - t) / 0.45);
         c.root.scale.setScalar(this.buddyScale() * k);
         if (k <= 0) { c.dispose(); this.buddies.delete(id); continue; }
-      } else if (id === this.spot.id) {
-        c.target = null; // the spotlight buddy stays put, facing the camera
-        b.idleUntil = t + 1.5;
       } else if (!c.target && t > b.idleUntil && c.hy === 0) {
         const [x, z] = this.freeSpot();
         c.walkTo(x, z);

@@ -115,8 +115,10 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
     - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` dresses the central chibi per stage; `closeupSpec(design)` is the sharper version for the studio.
     - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, and reactions to game events.
       Sprites pop out of the **buddy of the viewer who earned them** and fly into the growth bar; the big chibi
-      bounces as they land (falls back to the big chibi if that viewer's buddy isn't on the island yet).
-      `focus(id)` is the **spotlight camera**: it flies in face-on to one buddy and follows it; buddies between
+      bounces as they land. Sprites never come from the big chibi: a brand-new viewer's first sprites come out
+      of the picture on their welcome card, and sprites of a viewer still waiting to land aren't drawn.
+      `focus(id)` is the **spotlight camera**: it flies in to one buddy and follows it while it keeps wandering
+      and hopping as usual (austin: don't change its behaviour); buddies between
       the camera and it step out of view, and only that viewer's sprites fly while it's on.
       Up to **100 buddies** (`MAX_BUDDIES`). The field and camera grow at 25 / 50 / 100 buddies (`FIELD_TIERS`);
       it grows at once and shrinks only after 20s at a smaller size. New buddies land one at a time (faster when
@@ -145,7 +147,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   - **viewers**: one screen has the leaderboard on top and big moments on the bottom. The other shows keeper cards (3 random viewers, 5s each).
   - **total sprites**: the community total. It **never rotates**.
   - **progress bars**: one screen has the sprites/min 5-tier bar plus 3 vertical top-earner bars. The other has the likes/min "room heat" bar with animated per-second slices.
-- Pane switches are **staggered**: viewers switch, +5s bars switch, +5s the how-to-play sheet slides up from the bottom of the chibi pane. The cycle is 15s.
+- Pane switches are **staggered**: viewers switch, +5s bars switch, +5s the how-to-play sheet slides up from the bottom of the chibi pane (every 30s for 5s, never during the spotlight). The pane cycle is 15s.
 - **No phone frame or phone layout.** austin crops and positions panes himself in LIVE Studio.
 - **Avoid clutter.** Only big moments pop up (gifts, evolutions, stage-ups, tap shout-outs).
 - Taps float **sprites** (not hearts) off the chibi. If one viewer taps 100+ times within 5 minutes, a shout-out shows their name, their buddy and the sprites earned. (v2: the sprites then fly into the chibi's growth bar, so viewers see their taps fill it.)
@@ -172,7 +174,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   commented or gifted before, otherwise "Welcome back!". Shown 2.6s (1.5s when others wait), at most 5 waiting
   (older ones skip the card and just land), and it waits while the how-to-play sheet is up.
 - Field size: zooms out at 25 / 50 / 100 buddies (1.4x / 1.8x / 2.4x wider). Lighter buddies from 40 on.
-- Spotlight: every 15s for 5s (austin's numbers), timed to never overlap the how-to sheet (`SPOTLIGHT` in
+- Spotlight: every 15s for 5s (austin's numbers), starting 7.5s after the how-to sheet so they never overlap (`SPOTLIGHT` in
   `windows.js`). Who gets it: a viewer on the island who helped in the last 10 minutes, taking turns (longest
   since their last spotlight first, then most sprites/min). What it shows: name + level, sprites a minute (and a
   second), Power (sprites per tap, combo, share, idle per minute), Stones (upgrade + power stones), and upgrade
@@ -180,7 +182,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Name tags on every buddy: in a crowd, names that would cover each other take turns (most recently active first).
 - The "Lv N!" tag over a buddy when it levels up, and the small evolution window (top-left: now → next, "12/20 · round 2").
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.
-- How-to-play: every 45s, shown for 10s.
+- How-to-play: every 30s, shown for 5s (austin), never while the spotlight is on.
 - Combo stones (+1 per full minute held at 2x+).
 - v2 (decided on austin's behalf, ask him):
   - The chibi's mood follows the room: happy while people help, content after 12 quiet seconds, sad after
