@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chibi Galaxy window</title>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
   <link rel="stylesheet" href="/css/theme.css">
   <style>#box { position: fixed; inset: 0; }</style>
 </head>
@@ -12,12 +13,10 @@
   <div id="box"></div>
   <script type="module">
     import { byId } from '/js/windows.js';
-    import { loadAssets } from '/js/assets.js';
     import { mountWindow, applyBg } from '/js/frame.js';
     const id = location.pathname.split('/').filter(Boolean)[1];
     const def = byId(id);
     applyBg('cream');
-    await loadAssets();
     if (!def) { const p = document.createElement('p'); p.style.padding = '20px'; p.innerHTML = 'No window with that name. <a href="/">See all windows</a>'; document.body.replaceChildren(p); }
     else { document.title = `${def.title} · Chibi Galaxy`; await mountWindow(document.getElementById('box'), def); }
   </script>

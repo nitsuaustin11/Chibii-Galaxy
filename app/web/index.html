@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chibi Galaxy · All windows</title>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
   <link rel="stylesheet" href="/css/theme.css">
   <style>
     body { background: #f3e6c8; padding: 24px; }
@@ -24,9 +25,7 @@
   <div class="grid" id="grid"></div>
   <script type="module">
     import { WINDOWS } from '/js/windows.js';
-    import { loadAssets } from '/js/assets.js';
     import { mountWindow } from '/js/frame.js';
-    await loadAssets();
     for (const def of WINDOWS) {
       const card = document.createElement('div');
       card.className = 'card';

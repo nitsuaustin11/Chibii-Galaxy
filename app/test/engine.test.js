@@ -90,6 +90,20 @@ test('upgrades and idle via chat commands', async () => {
   assert.equal(p.following, true);
 });
 
+test('idle pays the real elapsed time: quick taps are not each rounded up to a second', async () => {
+  const { engine, send, tick } = await setup();
+  await send('gift', 'eli', { diamonds: 10 });
+  await send('comment', 'eli', { text: '#useidle 2' }); // idle x2
+  const p = engine.profiles.get('eli');
+  const before = p.sprites;
+  for (let i = 0; i < 10; i++) { tick(100); await send('like', 'eli', { count: 1 }); }
+  // 10 likes x 1 sprite, plus exactly 1 second of idle x 2 (the old code paid 10 seconds = 20)
+  assert.equal(p.sprites - before, 10 + 2);
+  tick(2500);
+  await send('like', 'eli', { count: 1 });
+  assert.equal(p.sprites - before, 10 + 2 + 1 + 5); // 2.5s more idle x 2
+});
+
 test('share boost doubles likes for 10s', async () => {
   const { engine, send, tick } = await setup();
   await send('share', 'eve');

@@ -23,6 +23,7 @@ export function newProfile(user, now = Date.now()) {
     avatar: user.avatar || '',
     firstSeen: now,
     lastSeen: now,
+    idleFrom: now, // start of the idle time not yet paid
     following: false,
 
     // currencies

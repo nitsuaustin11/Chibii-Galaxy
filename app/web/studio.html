@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chibi Galaxy · Studio layout</title>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
   <link rel="stylesheet" href="/css/theme.css">
   <style>
     /* A 1920x1080 canvas of separate mini windows with gaps between them.
@@ -45,7 +46,6 @@
   <div id="canvas"></div>
   <script type="module">
     import { WINDOWS } from '/js/windows.js';
-    import { loadAssets } from '/js/assets.js';
     import { mountWindow } from '/js/frame.js';
 
     const CW = 1920, CH = 1080;
@@ -62,8 +62,6 @@
     canvas.style.width = `${CW}px`; canvas.style.height = `${CH}px`;
     const fitCanvas = () => { const s = Math.min(innerWidth / CW, innerHeight / CH); canvas.style.transform = `scale(${s})`; canvas.dataset.scale = s; };
     addEventListener('resize', fitCanvas); fitCanvas();
-
-    await loadAssets();
     const slots = {};
     for (const def of WINDOWS) {
       const el = document.createElement('div');

@@ -31,10 +31,10 @@ There are 4 panes, each showing one screen at a time. Panes that rotate take tur
 
 | Pane | Size | Screens |
 | --- | --- | --- |
-| `/w/chibi` | 600×880 | central chibi in the meadow (big moments pop up here; a viewer who taps 100+ times within 5 minutes gets a shout-out with their name and the sprites earned; a small how-to-play sheet slides up from the bottom for 10s every 45s) |
+| `/w/chibi` | 600×880 | 3D meadow: the central chibi plus a buddy for every viewer active in the last minute. Each tap pops sprites off the chibi that fly into its growth bar, and the helper's name shows over their buddy. Big moments (gifts, evolutions, the chibi growing, a 100-tap shout-out) get one banner at a time. A how-to-play sheet slides up for 10s every 45s. |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
-| `/w/bars` | 800×300 | sprites per minute + top 3 earners / likes per minute |
+| `/w/bars` | 800×300 | sprites per minute (5 tiers) + top 3 earners right now / room heat (likes per minute) |
 
 Add `?view=board` (any screen id) to pin one screen.
 Add `?bg=green` (or `magenta`, `cream`, `meadow`, `dark`, `transparent`) to any window or the studio.
@@ -101,7 +101,9 @@ put an Euler Stream key in `.env` as `EULER_API_KEY`.
 | --- | --- |
 | Tune any number (rates, curves, milestones, stage thresholds) | `server/config/game.js` |
 | Add/rename achievements | `server/engine/achievements.js` |
-| Swap in art | drop files into `web/assets/` (see `web/assets/README.md`) |
+| Change the 3D characters or their moods | `web/js/three/chibi.js` (shapes, colors, species), `web/js/three/face.js` (expressions). Open `/lab.html` to see every species, stage and mood side by side. |
+| Change the meadow, camera or sprite effects | `web/js/three/world.js` |
+| Change icons | `web/js/icons.js` (one SVG set for every pane) |
 | Change colors/fonts | top of `web/css/theme.css` |
 | Change a window's look | `web/js/panels/<name>.js` |
 | Add a new window | add a panel file and one line in `web/js/windows.js` |

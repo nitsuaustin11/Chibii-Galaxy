@@ -196,7 +196,7 @@ export class GameEngine extends EventEmitter {
     if (stage.index > this.lastStageIndex) {
       this.lastStageIndex = stage.index;
       this.fx({ kind: 'stage', stage: stage.index, name: stage.name });
-      this.pushFeed({ kind: 'stage', text: `The chibi evolved into ${stage.name}!` });
+      this.pushFeed({ kind: 'stage', name: stage.name, text: `The chibi evolved into ${stage.name}!` });
     }
     this.fx({ kind: 'gain', user: this.userRef(p), amount: n, reason });
     return n;
@@ -220,15 +220,21 @@ export class GameEngine extends EventEmitter {
       const earned = p.powerEarned[tiers[i + 1]];
       const isHighest = tiers.slice(i + 2).every((tt) => !p.power[tt]);
       if (isHighest && (earned === up || Math.floor(earned / 10) > Math.floor((earned - up) / 10))) {
-        this.pushFeed({ kind: 'power', user: this.userRef(p), text: `made a ${tiers[i + 1]} power stone (${earned})` });
+        this.pushFeed({ kind: 'power', user: this.userRef(p), tier: tiers[i + 1], count: earned, text: `made a ${tiers[i + 1]} power stone (${earned})` });
       }
     }
   }
 
   payIdle(p, now) {
+    // Pay exactly the time since the last idle payout. (It used to pay at least minSeconds per
+    // event, so 10 quick taps in one second paid 10 seconds of idle.) Under minSeconds, the time
+    // keeps adding up from the same starting point instead of being rounded up or lost.
+    const from = p.idleFrom ?? p.lastSeen ?? now;
+    let secs = (now - from) / 1000;
+    if (secs < GAME.idle.minSeconds) return;
+    p.idleFrom = now;
     const mult = idleMultiplier(p.levels.idle);
-    if (mult <= 0) return;
-    let secs = Math.max(GAME.idle.minSeconds, (now - p.lastSeen) / 1000);
+    if (mult <= 0) return; // idle is off until the first #useidle (time before that never pays)
     if (GAME.idle.capSeconds) secs = Math.min(secs, GAME.idle.capSeconds);
     const follow = p.following ? GAME.follow.idleMult : 1;
     this.addSprites(p, secs * p.bonuses.idleBase * mult * follow, 'idle', now);
@@ -279,7 +285,7 @@ export class GameEngine extends EventEmitter {
     }
     if (combo > t.lastCombo) {
       this.fx({ kind: 'combo', user: this.userRef(p), mult: combo });
-      this.pushFeed({ kind: 'combo', user: this.userRef(p), text: `combo ${combo}x! (${inWindow} likes/min)` });
+      this.pushFeed({ kind: 'combo', user: this.userRef(p), mult: combo, text: `combo ${combo}x! (${inWindow} likes/min)` });
     }
     t.lastCombo = combo;
     if (combo > p.best.combo) p.best.combo = combo;
@@ -298,7 +304,7 @@ export class GameEngine extends EventEmitter {
     while (p.run.likes >= m.likeNext) {
       p.upgradeStones += 1;
       m.likeStones += 1;
-      this.pushFeed({ kind: 'milestone', user: this.userRef(p), text: `sent ${m.likeNext.toLocaleString()} likes, +1 upgrade stone (${p.upgradeStones} available)` });
+      this.pushFeed({ kind: 'milestone', user: this.userRef(p), count: m.likeNext, text: `sent ${m.likeNext.toLocaleString()} likes, +1 upgrade stone (${p.upgradeStones} available)` });
       if (m.likeStones % GAME.stones.likeStonesPerTier === 0) m.likeStep += GAME.stones.likeStepGrowth;
       m.likeNext += m.likeStep;
     }
@@ -336,7 +342,7 @@ export class GameEngine extends EventEmitter {
     const { durationS } = shareBoost(p.levels.share);
     t.shareUntil = now + durationS * 1000;
     this.fx({ kind: 'share', user: this.userRef(p), mult: this.shareMult(p), seconds: durationS });
-    this.pushFeed({ kind: 'share', user: this.userRef(p), text: `shared! ${this.shareMult(p)}x likes for ${durationS}s` });
+    this.pushFeed({ kind: 'share', user: this.userRef(p), mult: this.shareMult(p), seconds: durationS, text: `shared! ${this.shareMult(p)}x likes for ${durationS}s` });
     const m = p.milestones;
     m.shareProgress += 1;
     if (m.shareProgress >= GAME.stones.sharesPerStone && now - m.lastShareStoneAt >= GAME.stones.shareStoneCooldownMs) {
@@ -363,7 +369,7 @@ export class GameEngine extends EventEmitter {
     p.upgradeStones += diamonds * GAME.stones.perDiamond;
     this.addSprites(p, GAME.sprites.giftPerDiamond * likeMultiplier(p.levels.like) * diamonds, 'gift', now);
     this.fx({ kind: 'gift', user: this.userRef(p), diamonds, giftName: ev.giftName || 'gift' });
-    this.pushFeed({ kind: 'gift', user: this.userRef(p), text: `sent ${ev.giftName || 'a gift'} (${diamonds} 💎), +${diamonds} upgrade stones` });
+    this.pushFeed({ kind: 'gift', user: this.userRef(p), giftName: ev.giftName || 'gift', diamonds, text: `sent ${ev.giftName || 'a gift'} (${diamonds} 💎), +${diamonds} upgrade stones` });
   }
 
   // ---------- chat commands ----------
@@ -388,7 +394,7 @@ export class GameEngine extends EventEmitter {
       p.run.upgradesUsed += n;
       p.life.upgradesUsed += n;
       this.fx({ kind: 'upgrade', user: this.userRef(p), key, level: p.levels[key] });
-      this.pushFeed({ kind: 'upgrade', user: this.userRef(p), text: `${label} level ${p.levels[key]} (${this.describeUpgrade(p, key)})` });
+      this.pushFeed({ kind: 'upgrade', user: this.userRef(p), key, level: p.levels[key], label, text: `${label} level ${p.levels[key]} (${this.describeUpgrade(p, key)})` });
     };
 
     switch (cmd) {
@@ -446,7 +452,7 @@ export class GameEngine extends EventEmitter {
     p.milestones = { likeNext: 0, likeStep: 0, likeStones: 0, commentProgress: 0, commentStones: 0, shareProgress: 0, lastShareStoneAt: 0 };
     resetRunCounts(p);
     this.fx({ kind: 'evolve', user: this.userRef(p), count: p.evolutionCount, choice: choices[choice].label, stones });
-    this.pushFeed({ kind: 'evolve', user: this.userRef(p), text: `EVOLVED! (#${p.evolutionCount}) ${stones} stones into ${choices[choice].label}` });
+    this.pushFeed({ kind: 'evolve', user: this.userRef(p), count: p.evolutionCount, choice: choices[choice].label, text: `EVOLVED! (#${p.evolutionCount}) ${stones} stones into ${choices[choice].label}` });
   }
 
   // ---------- helpers ----------

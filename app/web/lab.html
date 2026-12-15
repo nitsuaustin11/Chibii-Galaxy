@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chibi Galaxy · Character lab</title>
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    html, body { margin: 0; height: 100%; background: linear-gradient(#dff1f7, #fff6e6 60%); overflow: hidden; }
+    canvas { display: block; }
+    #info { position: fixed; left: 16px; top: 12px; font: 600 15px var(--font, sans-serif); color: #5a3a22; }
+  </style>
+</head>
+<body>
+  <!-- Every buddy species, every mood, and the central chibi's growth stages, side by side. -->
+  <div id="info">Character lab · back row: central chibi stages · middle: species · front: moods</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { Chibi, SPECIES_NAMES, centralSpec } from '/js/three/chibi.js';
+    import { MOODS } from '/js/three/face.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.append(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
+    const q = new URLSearchParams(location.search);
+    const zoom = { species: [[0, 2.6, 12], [0, 0.75, 0]], moods: [[0, 2.4, 13.5], [0, 0.7, 4.2]], stages: [[0, 2.8, 9], [0, 1, -5]] }[q.get('row')];
+    camera.position.set(...(zoom ? zoom[0] : [0, 5.5, 24]));
+    camera.lookAt(...(zoom ? zoom[1] : [0, 1.2, -1]));
+
+    const actors = [];
+    const place = (c, x, z, s) => { c.root.position.set(x, 0, z); c.root.scale.setScalar(s); scene.add(c.root); actors.push(c); return c; };
+    const tints = ['cream', 'butter', 'cream', 'peach', 'cream', 'pink', 'sky', 'mint'];
+    SPECIES_NAMES.forEach((kind, i) => place(new Chibi({ kind, tint: tints[i], accessory: ['none', 'flower', 'none', 'none', 'bow', 'leaf', 'none', 'none'][i], ink: 0.034, segs: 32, faceSize: 256 }), -7 + i * 2, 0, 1.25));
+    for (let s = 0; s < 6; s++) place(new Chibi(centralSpec(s)), -6.5 + s * 2.6, -5, 1.45);
+    MOODS.forEach((m, i) => place(new Chibi({ kind: 'sprout', tint: 'cream', ink: 0.03, segs: 40, faceSize: 512 }), -4.4 + i * 2.2, 4.2, 1.2).feel(m, 1e9));
+
+    const clock = new THREE.Clock();
+    let t = 0;
+    const still = new URLSearchParams(location.search).has('still');
+    function frame() {
+      const dt = Math.min(0.05, clock.getDelta());
+      t += dt;
+      for (const a of actors) a.update(dt, t, camera);
+      renderer.render(scene, camera);
+      if (!still || t < 1.5) requestAnimationFrame(frame);
+      else document.body.dataset.ready = '1';
+    }
+    frame();
+    addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  </script>
+</body>
+</html>

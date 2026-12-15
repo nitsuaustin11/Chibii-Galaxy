@@ -1,3 +1,8 @@
+> **Not used by the v2 design (branch `claude/intelligent-heisenberg-pogd49`).** In v2 the chibi, the viewer
+> buddies, the meadow and the icons are drawn in code (`web/js/three/`, `web/js/icons.js`), so nothing here is
+> loaded. These files are kept so the v1 design (branch `claude/project-thread-1ghz71`) still works, and as
+> reference art for new species. See `ASSET-WORKFLOWS.md` at the repo root for how new art gets made now.
+
 # Asset slots
 
 Drop your art into this folder using the names below. Any of `.png`, `.webp`, `.gif`, `.jpg` or `.svg` works

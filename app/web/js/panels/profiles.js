@@ -1,38 +1,52 @@
-// Keeper cards: during its 15-second turn this screen shows 3 random recent viewers, 5 seconds each.
-// If someone types #profile, their card is pinned for a moment first.
+// Viewers pane, screen 2: a keeper card. During its turn it shows recent viewers, 5 seconds each.
+// Typing #profile pins your own card for a moment first.
 import { on } from '../client.js';
-import { icon, buddyUrl } from '../assets.js';
-import { esc, short, initial, replay } from '../util.js';
+import { icon } from '../icons.js';
+import { buddyImg } from '../three/portrait.js';
+import { esc, short, replay } from '../util.js';
 
 const SWITCH_MS = 5000;
 const TIERS = ['generic', 'common', 'rare', 'epic', 'legendary'];
-// shrink long names so the whole name fits the card (about 380px of room)
-const nameSize = (name) => Math.max(20, Math.min(46, Math.floor(620 / Math.max(1, [...String(name)].length))));
+// shrink long names so the whole name fits (about 380px of room)
+const nameSize = (name) => Math.max(22, Math.min(44, Math.floor(600 / Math.max(1, [...String(name)].length))));
 
 export function mount(root) {
-  root.innerHTML = `<div class="cg-panel pf-panel"><div class="cg-title lilac">${icon('trophy')} Keeper card</div><div class="card"></div></div>
+  root.innerHTML = `
+    <div class="cg-panel pf-panel">
+      <div class="cg-head">${icon('star')} Keeper card<span class="meta rank"></span></div>
+      <div class="card"></div>
+      <div class="foot hint">Type <b>#profile</b> to show your card</div>
+    </div>
     <style>
-      .pf-panel { align-items: center; }
-      .pf-panel .card { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 4px 22px 26px; gap: 12px; }
-      .pf-panel .card.pop { animation: cg-pop-in .45s ease-out; }
-      .pf-panel .pic { width: 250px; height: 250px; position: relative; margin-top: 4px; }
-      .pf-panel .pic img { width: 100%; height: 100%; object-fit: contain; animation: cg-bob 2.2s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 6px 0 rgba(90,58,34,.2)); }
-      .pf-panel .pic .letter { width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--cg-ink); background: var(--cg-butter); display: grid; place-items: center; font-size: 90px; font-weight: 700; }
-      .pf-panel .rank { position: absolute; right: -10px; top: 6px; background: var(--cg-sun); border: 4px solid var(--cg-ink); border-radius: 999px; padding: 2px 14px; font-weight: 700; font-size: 28px; transform: rotate(8deg); }
-      .pf-panel .nick { font-size: 46px; line-height: 1.25; padding: 4px 10px; text-align: center; max-width: 100%; white-space: nowrap; -webkit-text-stroke-width: 7px; }
-      .pf-panel .sub { font-size: 20px; font-weight: 600; color: var(--cg-ink-soft); }
-      .pf-panel .grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-      .pf-panel .stat { background: #fff; border: 4px solid var(--cg-ink); border-radius: 18px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 0 rgba(90,58,34,.2); }
-      .pf-panel .stat .cg-icon { width: 50px; height: 50px; flex: none; }
-      .pf-panel .stat b { display: block; font-size: 32px; line-height: 1; }
-      .pf-panel .stat small { font-size: 15px; font-weight: 600; color: var(--cg-ink-soft); }
-      .pf-panel .stat.on { background: #e6f7d9; }
-      .pf-panel .cg-bar { width: 100%; height: 40px; }
-      .pf-panel .cg-bar span { font-size: 17px; }
-      .pf-panel .power { display: flex; gap: 14px; font-weight: 700; font-size: 24px; }
-      .pf-panel .empty { flex: 1; display: grid; place-items: center; text-align: center; font-size: 26px; font-weight: 700; color: var(--cg-ink-soft); padding: 30px; }
+      .pf-panel .card, .pf-panel .body { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      .pf-panel .card { flex: 1; padding: 0 26px; }
+      .pf-panel .body { width: 100%; }
+      .pf-panel .card.pop { animation: cg-rise .45s ease-out; }
+      .pf-panel .pic { width: 230px; height: 230px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
+      .pf-panel .pic .buddy { width: 220px; height: 220px; }
+      .pf-panel .nick { line-height: 1.15; text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+      .pf-panel .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -6px; }
+      .pf-panel .total { display: flex; align-items: center; gap: 10px; font-size: 52px; margin-top: 4px; }
+      .pf-panel .total .cg-icon { width: 44px; height: 44px; }
+      .pf-panel .total small { font: 500 19px var(--font); color: var(--ink-2); -webkit-text-stroke: 0; }
+      .pf-panel .evo { width: 100%; }
+      .pf-panel .evo .lbl { display: flex; justify-content: space-between; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+      .pf-panel .evo .lbl span { color: var(--ink-2); font-weight: 500; }
+      .pf-panel .evo .cg-meter { height: 20px; }
+      .pf-panel .evo .cg-meter > i { background: #f7b6c2; }
+      .pf-panel .evo.ready .cg-meter > i { background: var(--lilac); }
+      .pf-panel .boosts { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .pf-panel .boosts .cg-chip { justify-content: flex-start; font-size: 18px; padding: 8px 12px; border-radius: 16px; }
+      .pf-panel .boosts .cg-chip .cg-icon { width: 24px; height: 24px; }
+      .pf-panel .boosts .cg-chip span { color: var(--ink-2); font-weight: 500; }
+      .pf-panel .power { display: flex; gap: 14px; font-size: 20px; font-weight: 600; align-items: center; min-height: 30px; }
+      .pf-panel .power .cg-icon { width: 26px; height: 26px; }
+      .pf-panel .foot { text-align: center; font-size: 17px; padding: 10px 0 22px; }
+      .pf-panel .foot b { color: var(--ink-2); }
+      .pf-panel .empty { margin: auto; text-align: center; font-size: 24px; font-weight: 600; color: var(--ink-2); padding: 30px; }
     </style>`;
   const card = root.querySelector('.card');
+  const rankEl = root.querySelector('.rank');
   let state = null, current = null, lastSlot = -1, lastHtml = '';
 
   const pick = () => {
@@ -52,25 +66,42 @@ export function mount(root) {
   const render = () => {
     if (!state) return;
     const v = pick();
-    if (!v) { card.innerHTML = `<div class="empty">Tap, chat or type <b>#profile</b> to show your keeper card!</div>`; current = null; return; }
+    if (!v) {
+      rankEl.textContent = '';
+      card.innerHTML = `<div class="empty">Tap or chat to get your own keeper card!</div>`;
+      current = null; lastHtml = '';
+      return;
+    }
     const changed = v.id !== current?.id;
     current = v;
-    const pic = buddyUrl(v.id) ? `<img src="${buddyUrl(v.id)}" alt="">` : `<div class="letter">${esc(initial(v.nickname))}</div>`;
+    rankEl.textContent = v.rank ? `#${v.rank} of ${short(v.players || 0)}` : '';
+    const tags = [
+      v.evolutionCount ? `<span class="cg-chip">${icon('evo')} evolved ×${v.evolutionCount}</span>` : '',
+      v.following ? `<span class="cg-chip">${icon('follow')} follower</span>` : '',
+      v.achievements ? `<span class="cg-chip">${icon('trophy')} ${v.achievements} badges</span>` : '',
+    ].join('');
+    const power = TIERS.filter((t) => v.power?.[t]).map((t) => `<span>${icon(`power-${t}`)} ${short(v.power[t])}</span>`).join('');
     const html = `
-      <div class="pic">${pic}<span class="rank">#${v.rank || '?'}</span></div>
-      <div class="nick cg-num" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
-      <div class="sub">${v.evolutionCount ? `Evolved ×${v.evolutionCount}` : 'Not evolved yet'} · ${v.achievements} badges${v.following ? ' · follower' : ''}</div>
-      <div class="grid">
-        <div class="stat">${icon('sprite')}<div><b>${short(v.sprites)}</b><small>sprites</small></div></div>
-        <div class="stat">${icon('upgrade-stone')}<div><b>${short(v.upgradeStones)}</b><small>upgrade stones</small></div></div>
-        <div class="stat">${icon('like')}<div><b>${v.likeMult}x</b><small>like power</small></div></div>
-        <div class="stat ${v.combo > 1 ? 'on' : ''}">${icon('combo')}<div><b>${v.combo}x</b><small>combo</small></div></div>
-        <div class="stat">${icon('idle')}<div><b>${v.idleMult}x</b><small>idle</small></div></div>
-        <div class="stat ${v.shareActive ? 'on' : ''}">${icon('share')}<div><b>${v.shareMult}x</b><small>share boost</small></div></div>
+      <div class="nick" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
+      ${tags ? `<div class="tags">${tags}</div>` : ''}
+      <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.sprites)}</span><small>sprites</small></div>
+      <div class="evo ${v.canEvolve ? 'ready' : ''}">
+        <div class="lbl">${v.canEvolve ? 'Ready to evolve!' : 'Evolution'}<span>${v.canEvolve ? 'type #evolve' : `${Math.floor(v.evolveProgress * 100)}%`}</span></div>
+        <div class="cg-meter"><i style="width:${(v.evolveProgress * 100).toFixed(1)}%"></i></div>
       </div>
-      <div class="cg-bar pink"><i style="width:${(v.evolveProgress * 100).toFixed(1)}%"></i><span>${v.canEvolve ? 'Ready! Type #evolve' : `Evolution ${Math.floor(v.evolveProgress * 100)}%`}</span></div>
-      <div class="power">${TIERS.filter((t) => v.power[t]).map((t) => `<span>${icon(`power-${t}`)} ${short(v.power[t])}</span>`).join('') || '<span class="cg-muted">No power stones yet</span>'}</div>`;
-    if (html !== lastHtml) { card.innerHTML = html; lastHtml = html; }
+      <div class="boosts">
+        <span class="cg-chip">${icon('like')} ${v.likeMult}× <span>per tap</span></span>
+        <span class="cg-chip ${v.combo > 1 ? 'on' : ''}">${icon('combo')} ${v.combo}× <span>combo</span></span>
+        <span class="cg-chip ${v.shareActive ? 'on' : ''}">${icon('share')} ${v.shareMult}× <span>share</span></span>
+        <span class="cg-chip">${icon('idle')} ${v.idleMult ? `${v.idleMult}× <span>idle</span>` : '<span>idle off</span>'}</span>
+      </div>
+      <div class="power">${power || '<span class="hint">No power stones yet</span>'}</div>`;
+    // the picture only changes with the viewer; the numbers update in place
+    if (changed || !card.querySelector('.body')) {
+      card.innerHTML = `<div class="pic">${buddyImg(v.id, 220)}</div><div class="body"></div>`;
+      lastHtml = '';
+    }
+    if (html !== lastHtml) { card.querySelector('.body').innerHTML = html; lastHtml = html; }
     if (changed) replay(card, 'pop');
   };
   on('state', (s) => { state = s; render(); });

@@ -43,6 +43,8 @@ const app = express();
 app.disable('x-powered-by');
 app.use(express.json());
 app.use(express.static(WEB_DIR, { extensions: ['html'] }));
+// three.js (the 3D library), served from node_modules so the game works offline on stream day
+app.use('/vendor/three', express.static(path.join(APP_DIR, 'node_modules/three/build'), { maxAge: '1h' }));
 app.get('/w/:name', (_req, res) => res.sendFile(path.join(WEB_DIR, 'window.html')));
 
 // List of asset files that exist, so windows can swap placeholders for austin's art.

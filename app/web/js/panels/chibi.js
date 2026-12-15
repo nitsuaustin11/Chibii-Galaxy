@@ -1,252 +1,215 @@
-// The central chibi: grows through stages from everyone's sprites combined.
+// Chibi world pane: the 3D meadow with the central chibi and the buddies of active viewers.
+// On top, kept small: the growth bar, a name chip over whoever just helped, one banner at a time
+// for big moments, and the how-to-play sheet that slides up now and then.
 import { on } from '../client.js';
-import { art, chibiPlaceholder, assetUrl, icon, buddyUrl } from '../assets.js';
+import { icon } from '../icons.js';
 import { esc, short } from '../util.js';
-import { mount as mountAlerts } from './toast.js';
 import { HOW_TO_PLAY } from '../windows.js';
+import { ChibiWorld } from '../three/world.js';
+import { buddyImg } from '../three/portrait.js';
+
+const W = 600, H = 880;
 
 export function mount(root) {
-  const bg = assetUrl('backgrounds/chibi-scene');
   root.innerHTML = `
-    <div class="cg-panel chibi-panel">
-      <div class="scene" style="${bg ? `background-image:url(${bg})` : ''}">
-        ${bg ? '' : `<div class="sun"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="hill"></div>`}
-        <div class="stage-name cg-title leaf"></div>
-        <div class="chibi-wrap"><div class="chibi"></div><div class="shadow"></div></div>
-        <div class="alerts"></div>
-        <div class="friends"></div>
-        <div class="sparkles"></div>
-        <div class="howto">
-          <div class="ways">${[['like', 'Tap'], ['comment', 'Chat'], ['share', 'Share'], ['follow', 'Follow'], ['gift', 'Gift']].map(([i, t]) => `<span>${icon(i)}${t}</span>`).join('')}<b>= ${icon('sprite')} sprites!</b></div>
-          <div class="cmds">${[['#usemulti 1', 'boost likes'], ['#useidle 1', 'idle earning'], ['#useshare 1', 'share boost'], ['#profile', 'your card'], ['#evolve like', 'at 1M sprites']].map(([c, t]) => `<span><code>${c}</code> ${t}</span>`).join('')}</div>
+    <div class="cg-panel world-panel">
+      <canvas class="world"></canvas>
+      <div class="hud">
+        <div class="stage cg-hero"></div>
+        <div class="cg-meter grow"><i></i></div>
+        <div class="sub"></div>
+      </div>
+      <div class="banner"></div>
+      <div class="tags"></div>
+      <div class="howto">
+        <div class="ht-title">How to play</div>
+        <div class="ht-rows">
+          <div>${icon('like')}<b>Tap the screen</b><span>+1 ${icon('sprite')} per tap</span></div>
+          <div>${icon('comment')}<b>Chat</b><span>+10 ${icon('sprite')}</span></div>
+          <div>${icon('share')}<b>Share</b><span>2× taps for 10s</span></div>
+          <div>${icon('gift')}<b>Send a gift</b><span>+100 ${icon('sprite')} per coin</span></div>
+          <div>${icon('follow')}<b>Follow</b><span>2× idle sprites</span></div>
         </div>
+        <div class="ht-cmds"><code>#usemulti 1</code><code>#useidle 1</code><code>#useshare 1</code><code>#profile</code><code>#evolve</code></div>
+        <div class="ht-foot">Everyone's sprites grow the chibi together</div>
       </div>
-      <div class="foot">
-        <div class="cg-bar leaf"><i></i><span></span></div>
-        <div class="next cg-muted"></div>
-      </div>
+      <div class="nogl">This pane needs 3D (WebGL). Try Chrome or Safari.</div>
     </div>
     <style>
-      .chibi-panel .scene { position: relative; flex: 1; background: linear-gradient(#ffd99a 0%, #ffe9bf 40%, #cfe9a8 62%, #a9d483 100%); background-size: cover; background-position: center 70%; overflow: hidden; }
-      .chibi-panel .sun { position: absolute; right: 60px; top: 70px; width: 90px; height: 90px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 0 14px rgba(255,226,122,.35); }
-      .chibi-panel .cloud { position: absolute; height: 36px; background: #fff; border-radius: 40px; opacity: .9; }
-      .chibi-panel .cloud.c1 { width: 120px; left: 40px; top: 90px; } .chibi-panel .cloud.c2 { width: 90px; right: 150px; top: 150px; }
-      .chibi-panel .hill { position: absolute; left: -10%; right: -10%; bottom: -120px; height: 260px; background: #9fd07a; border-radius: 50%; border-top: 5px solid #7fb35d; }
-      .chibi-panel .stage-name { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 3; font-size: 32px; }
-      .chibi-panel .alerts { position: absolute; left: 12px; right: 12px; top: 74px; height: 130px; z-index: 6; pointer-events: none; }
-      .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 90px; width: 380px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 6px 0 rgba(90,58,34,.18)); }
-      .chibi-panel .fly { position: absolute; width: 40px; height: 40px; animation: cg-heart 1.6s ease-out forwards; }
-      .chibi-panel .fly .cg-icon { width: 100%; height: 100%; }
-      .chibi-panel .shout { position: absolute; left: 50%; bottom: 330px; z-index: 7; display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 8px;
-        background: #fff6e0; border: 4px solid var(--cg-ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(90,58,34,.3); white-space: nowrap;
-        animation: cg-shout 3.2s ease-out forwards; }
-      .chibi-panel .shout .who-pic { width: 58px; height: 58px; flex: none; }
-      .chibi-panel .shout .who-pic img, .chibi-panel .shout .who-pic .cg-icon { width: 100%; height: 100%; object-fit: contain; }
-      .chibi-panel .shout .amt { display: flex; align-items: center; gap: 4px; font-size: 38px; font-weight: 700; line-height: 1; color: #fff;
-        -webkit-text-stroke: 6px var(--cg-ink); paint-order: stroke fill; }
-      .chibi-panel .shout .amt .cg-icon { width: 34px; height: 34px; }
-      .chibi-panel .shout .who { font-size: 20px; font-weight: 700; max-width: 330px; overflow: hidden; text-overflow: ellipsis; }
-      .chibi-panel .shout .why { font-size: 14px; font-weight: 600; opacity: .75; }
-      @keyframes cg-shout { 0% { transform: translate(-50%, 40px) scale(.5); opacity: 0; } 12% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
-        20% { transform: translate(-50%, -6px) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -150px) scale(.95); opacity: 0; } }
-      .chibi-panel .foot .cg-bar { height: 32px; }
-      .chibi-panel .foot .cg-bar span { font-size: 17px; }
-      .chibi-panel .chibi { animation: cg-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
-      .chibi-panel .chibi.hop { animation: cg-hop .6s ease-out; }
-      .chibi-panel .chibi img, .chibi-panel .chibi svg { width: 100%; display: block; }
-      .chibi-panel .shadow { width: 60%; height: 22px; margin: -14px auto 0; border-radius: 50%; background: rgba(60,90,30,.28); }
-      .chibi-panel .sparkles { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-      .chibi-panel .sparkle { position: absolute; width: 26px; height: 26px; animation: cg-twinkle 1s ease-out forwards; }
-      .chibi-panel .gain { position: absolute; font-weight: 700; font-size: 34px; color: #fff; -webkit-text-stroke: 5px var(--cg-ink); paint-order: stroke fill; animation: cg-float-up 1.4s ease-out forwards; white-space: nowrap; }
-      .chibi-panel .friends { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-      .chibi-panel .friend { position: absolute; width: 92px; transition: left 3s linear, opacity .5s; animation: cg-pop-in .5s ease-out; }
-      .chibi-panel .friend .body { transform-origin: 50% 100%; }
-      .chibi-panel .friend.walk .body { animation: cg-waddle .45s ease-in-out infinite; }
-      .chibi-panel .friend.hop .body { animation: cg-hop .55s ease-out; }
-      .chibi-panel .friend img { width: 100%; display: block; filter: drop-shadow(0 4px 0 rgba(60,90,30,.3)); transition: transform .2s; }
-      .chibi-panel .friend.left img { transform: scaleX(-1); }
-      .chibi-panel .friend .tag { position: absolute; left: 50%; bottom: 100%; translate: -50% 4px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis;
-        font-size: 16px; font-weight: 700; color: #fff; -webkit-text-stroke: 4px var(--cg-ink); paint-order: stroke fill; }
-      .chibi-panel .friend.gone { opacity: 0; }
-      @keyframes cg-waddle { 0%, 100% { transform: rotate(-5deg) translateY(0); } 50% { transform: rotate(5deg) translateY(-5px); } }
-      .chibi-panel .howto { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 8; padding: 8px 14px 10px;
-        background: rgba(255, 246, 224, .96); border: 4px solid var(--cg-ink); border-radius: 22px; box-shadow: 0 5px 0 rgba(90,58,34,.3);
-        transform: translateY(130%); transition: transform .6s cubic-bezier(.3,1.3,.5,1); }
-      .chibi-panel .howto.show { transform: translateY(0); }
-      .chibi-panel .howto .ways { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; }
-      .chibi-panel .howto .ways span { display: flex; flex-direction: column; align-items: center; }
-      .chibi-panel .howto .ways .cg-icon { width: 34px; height: 34px; }
-      .chibi-panel .howto .ways b { font-size: 18px; }
-      .chibi-panel .howto .cmds { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin-top: 6px; font-size: 14px; font-weight: 600; }
-      .chibi-panel .howto code { font-family: inherit; font-weight: 700; background: #fff; border: 3px solid var(--cg-ink); border-radius: 9px; padding: 0 6px; }
-      .chibi-panel .foot { padding: 12px 22px 18px; background: var(--cg-cream); border-top: 5px solid var(--cg-ink); }
-      .chibi-panel .next { margin-top: 6px; text-align: center; font-size: 18px; font-weight: 600; }
+      .world-panel { background: linear-gradient(#cfeaf6 0%, #e8f5f3 38%, #fff4df 70%, #fde9cf 100%); }
+      .world-panel .world { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .world-panel .hud { position: absolute; left: 0; right: 0; top: 26px; display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 3; pointer-events: none; }
+      .world-panel .stage { font-size: 46px; -webkit-text-stroke-width: 10px; }
+      .world-panel .grow { width: 320px; height: 20px; }
+      .world-panel .grow > i { background: linear-gradient(90deg, #ffd25e, #ffbf5e); }
+      .world-panel .sub { font-size: 19px; font-weight: 600; color: var(--ink); background: rgba(255, 250, 240, 0.85); padding: 3px 14px; border-radius: 999px; }
+      .world-panel .sub .cg-icon { width: 18px; height: 18px; }
+      .world-panel .banner { position: absolute; left: 24px; right: 24px; top: 170px; z-index: 6; pointer-events: none; display: grid; justify-items: center; }
+      .world-panel .bn { display: flex; align-items: center; gap: 14px; padding: 12px 24px 12px 12px; max-width: 100%;
+        background: var(--paper); border: 3px solid var(--ink); border-radius: 26px; box-shadow: var(--lift); animation: cg-drop .5s cubic-bezier(.3,1.4,.5,1); }
+      .world-panel .bn.out { transition: opacity .35s, transform .35s; opacity: 0; transform: translateY(-14px); }
+      .world-panel .bn .buddy { width: 76px; height: 76px; margin: -10px 0; }
+      .world-panel .bn > .cg-icon { width: 58px; height: 58px; }
+      .world-panel .bn h3 { margin: 0; font-size: 27px; line-height: 1.1; }
+      .world-panel .bn p { margin: 2px 0 0; font-size: 19px; font-weight: 500; color: var(--ink-2); }
+      .world-panel .bn p b { color: var(--ink); font-weight: 600; }
+      .world-panel .bn .big { font-size: 34px; font-weight: 700; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+      .world-panel .bn .big .cg-icon { width: 32px; height: 32px; }
+      @keyframes cg-drop { 0% { transform: translateY(-30px) scale(.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
+      .world-panel .tags { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+      .world-panel .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 12px; white-space: nowrap;
+        background: rgba(255, 250, 240, 0.95); border: 2.5px solid var(--ink); border-radius: 999px; font-size: 17px; font-weight: 600;
+        transition: opacity .3s; will-change: transform; }
+      .world-panel .tag b { max-width: 150px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+      .world-panel .tag .amt { color: #c98714; font-weight: 700; }
+      .world-panel .tag .cg-icon { width: 16px; height: 16px; }
+      .world-panel .tag.hide { opacity: 0; }
+      .world-panel .howto { position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 8; padding: 20px 24px 18px;
+        background: var(--paper); border: 3px solid var(--ink); border-radius: 26px; box-shadow: var(--lift);
+        transform: translateY(120%); transition: transform .6s cubic-bezier(.3,1.25,.5,1); }
+      .world-panel .howto.show { transform: none; }
+      .world-panel .ht-title { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+      .world-panel .ht-rows { display: grid; gap: 9px; }
+      .world-panel .ht-rows div { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; font-size: 21px; }
+      .world-panel .ht-rows .cg-icon { width: 34px; height: 34px; }
+      .world-panel .ht-rows b { font-weight: 600; }
+      .world-panel .ht-rows span { color: var(--ink-2); font-weight: 500; }
+      .world-panel .ht-rows span .cg-icon { width: 18px; height: 18px; }
+      .world-panel .ht-cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+      .world-panel .ht-cmds code { font: 600 16px var(--font); background: var(--paper-2); border-radius: 10px; padding: 3px 9px; }
+      .world-panel .ht-foot { margin-top: 12px; font-size: 16px; color: var(--ink-2); }
+      .world-panel .nogl { display: none; position: absolute; inset: auto 30px 40% 30px; text-align: center; font-size: 22px; font-weight: 600; }
     </style>`;
 
-  // only the big moments pop up here (evolutions, the chibi growing, gifts), one at a time
-  mountAlerts(root.querySelector('.alerts'), { kinds: ['evolve', 'stage', 'gift'], maxQueue: 3 });
+  const panel = root.querySelector('.world-panel');
+  const canvas = root.querySelector('.world');
+  let world;
+  try {
+    world = new ChibiWorld(canvas, { width: W, height: H });
+  } catch (e) {
+    console.error('[chibi world]', e);
+    root.querySelector('.nogl').style.display = 'block';
+    return;
+  }
 
-  // "How to play" slides up from the bottom now and then, on the clock so every window agrees
+  // render at the size the pane is actually shown, so it stays crisp when scaled up
+  const sharpen = () => {
+    const rect = panel.getBoundingClientRect();
+    if (rect.width) world.setPixelRatio((rect.width / W) * (window.devicePixelRatio || 1));
+  };
+  sharpen();
+  addEventListener('resize', sharpen);
+  setInterval(sharpen, 2000);
+
+  // ---- growth bar ----
+  const stageEl = root.querySelector('.stage');
+  const meter = root.querySelector('.grow');
+  const bar = meter.querySelector('i');
+  const sub = root.querySelector('.sub');
+  // flying sprites aim at the end of the bar's fill
+  const aim = (progress) => {
+    const pr = panel.getBoundingClientRect(), mr = meter.getBoundingClientRect();
+    if (!pr.width) return;
+    const k = W / pr.width;
+    world.setSpriteTarget((mr.left - pr.left) * k + Math.max(10, mr.width * k * progress), (mr.top - pr.top + mr.height / 2) * k);
+  };
+  on('state', (s) => {
+    const st = s.community.stage;
+    world.setStage(st.index);
+    stageEl.textContent = st.name;
+    bar.style.width = `${(st.progress * 100).toFixed(1)}%`;
+    aim(st.progress);
+    sub.innerHTML = st.nextAt
+      ? `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> / ${short(st.nextAt)} to grow into <b>${esc(st.nextName)}</b>`
+      : `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> · fully grown!`;
+    world.syncBuddies(s.rates?.active || []);
+  });
+
+  // ---- name chips: who just helped, and how much ----
+  const tagsEl = root.querySelector('.tags');
+  const tags = new Map(); // viewer id -> { el, amount, until }
+  const MAX_TAGS = 4;
+  const showTag = (user, amount) => {
+    let t = tags.get(user.id);
+    if (!t) {
+      if (tags.size >= MAX_TAGS) {
+        const oldest = [...tags.entries()].sort((a, b) => a[1].until - b[1].until)[0];
+        oldest[1].el.remove();
+        tags.delete(oldest[0]);
+      }
+      const el = document.createElement('div');
+      el.className = 'tag hide';
+      el.innerHTML = `<b></b><span class="amt"></span>${icon('sprite')}`;
+      el.querySelector('b').textContent = user.nickname;
+      tagsEl.append(el);
+      t = { el, amount: 0, until: 0 };
+      tags.set(user.id, t);
+    }
+    t.amount += amount;
+    t.until = performance.now() + 1800;
+    t.el.querySelector('.amt').textContent = `+${short(t.amount)}`;
+    t.w = 0; // re-measure for edge clamping
+  };
+  const TOP_SAFE = 196; // chips stay below the growth bar
+  let arrived = 0, bump = 0;
+  world.onFrame = () => {
+    const now = performance.now();
+    for (const [id, t] of tags) {
+      if (now > t.until + 400) { t.el.remove(); tags.delete(id); continue; }
+      const p = world.headOf(id);
+      if (!p) { t.el.classList.add('hide'); continue; }
+      t.el.classList.toggle('hide', now > t.until);
+      if (!t.w) t.w = t.el.offsetWidth || 120;
+      const x = Math.min(W - 10 - t.w / 2, Math.max(10 + t.w / 2, p.x));
+      const y = Math.min(H - 10, Math.max(TOP_SAFE, p.y));
+      t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    // the bar gives a little bounce as sprites land in it
+    const got = world.sprites.arrived - arrived;
+    arrived = world.sprites.arrived;
+    bump = Math.min(1, bump * 0.86 + got * 0.22);
+    meter.style.transform = bump > 0.01 ? `scale(${(1 + bump * 0.045).toFixed(4)})` : '';
+  };
+
+  // ---- one banner at a time, for big moments only ----
+  const bannerEl = root.querySelector('.banner');
+  const queue = [];
+  let busy = false;
+  const BANNERS = {
+    gift: (f) => ({ who: f.user, title: 'Thank you!', text: `<b>${esc(f.user.nickname)}</b> sent ${esc(f.giftName)}${f.sprites ? ` · +${short(f.sprites)} ${icon('sprite')}` : ''}`, ms: 3200, prio: 2 }),
+    evolve: (f) => ({ who: f.user, title: 'Evolution!', text: `<b>${esc(f.user.nickname)}</b> evolved ×${f.count} · ${esc(f.choice)}`, ms: 4000, prio: 3 }),
+    stage: (f) => ({ ic: 'sprite', title: 'The chibi grew!', text: `It's a <b>${esc(f.name)}</b> now`, ms: 4500, prio: 4 }),
+    likeShout: (f) => ({ who: f.user, big: `+${short(f.sprites)} ${icon('sprite')}`, text: `<b>${esc(f.user.nickname)}</b> · ${short(f.likes)} taps!`, ms: 3000, prio: 1 }),
+  };
+  const nextBanner = () => {
+    if (!queue.length) { busy = false; return; }
+    busy = true;
+    queue.sort((a, b) => b.prio - a.prio);
+    const m = queue.shift();
+    const pic = m.who ? buddyImg(m.who.id, 76) : icon(m.ic);
+    bannerEl.innerHTML = `<div class="bn">${pic}<div>${m.big ? `<div class="big">${m.big}</div>` : `<h3>${m.title}</h3>`}<p>${m.text}</p></div></div>`;
+    const el = bannerEl.firstElementChild;
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { bannerEl.innerHTML = ''; nextBanner(); }, 360); }, queue.length > 3 ? 1600 : m.ms);
+  };
+
+  const giftGain = new Map(); // the engine sends a gift's sprites just before the gift itself
+  on('fx', (f) => {
+    world.fx(f);
+    if (f.kind === 'gain' && f.user) showTag(f.user, f.amount);
+    if (f.kind === 'gain' && f.reason === 'gift') giftGain.set(f.user.id, f.amount);
+    if (f.kind === 'gift') { f = { ...f, sprites: giftGain.get(f.user.id) }; giftGain.delete(f.user.id); }
+    const b = BANNERS[f.kind]?.(f);
+    if (b) {
+      if (queue.length >= 4) queue.pop();
+      queue.push(b);
+      if (!busy) nextBanner();
+    }
+  });
+
+  // ---- how to play: slides up on the clock so every window agrees ----
   const howto = root.querySelector('.howto');
   setInterval(() => {
     const t = (Date.now() - HOW_TO_PLAY.offsetMs) % HOW_TO_PLAY.everyMs;
     howto.classList.toggle('show', t >= 0 && t < HOW_TO_PLAY.showMs);
   }, 250);
-
-  const chibi = root.querySelector('.chibi');
-  const nameEl = root.querySelector('.stage-name');
-  const bar = root.querySelector('.cg-bar i');
-  const barLabel = root.querySelector('.cg-bar span');
-  const next = root.querySelector('.next');
-  const sparkles = root.querySelector('.sparkles');
-  let stageShown = -1;
-  let mood = 'calm';
-
-  const draw = (stage) => {
-    const slot = mood === 'happy' && assetUrl(`chibi/stage-${stage}-happy`) ? `chibi/stage-${stage}-happy` : `chibi/stage-${stage}`;
-    chibi.innerHTML = art(slot, chibiPlaceholder(stage, mood));
-  };
-
-  on('state', (s) => {
-    const st = s.community.stage;
-    if (st.index !== stageShown) { stageShown = st.index; draw(st.index); }
-    nameEl.textContent = st.name;
-    bar.style.width = `${(st.progress * 100).toFixed(1)}%`;
-    barLabel.textContent = st.nextAt ? `${short(s.community.totalSprites)} / ${short(st.nextAt)}` : `${short(s.community.totalSprites)} · max stage`;
-    next.innerHTML = st.nextName ? `Next: <b>${esc(st.nextName)}</b> ${icon('sprite')}` : 'Fully grown!';
-  });
-
-  // ---- meadow friends: recently active viewers' chibi buddies wander around ----
-  const friendsEl = root.querySelector('.friends');
-  const friends = new Map();
-  const wander = (f) => {
-    clearTimeout(f.timer);
-    const nx = 4 + Math.random() * 78;
-    const dist = Math.abs(nx - f.x);
-    f.el.classList.toggle('left', nx < f.x);
-    f.el.classList.add('walk');
-    f.el.style.transitionDuration = `${0.4 + dist / 12}s, .5s`;
-    f.el.style.left = `${nx}%`;
-    f.x = nx;
-    f.timer = setTimeout(() => {
-      f.el.classList.remove('walk');
-      f.timer = setTimeout(() => wander(f), 1500 + Math.random() * 4000);
-    }, (0.4 + dist / 12) * 1000);
-  };
-  const syncFriends = (list) => {
-    if (!buddyUrl('x')) return;
-    const ids = new Set(list.map((u) => u.id));
-    for (const [id, f] of friends) {
-      if (ids.has(id)) continue;
-      clearTimeout(f.timer);
-      f.el.classList.add('gone');
-      setTimeout(() => f.el.remove(), 500);
-      friends.delete(id);
-    }
-    list.forEach((u, i) => {
-      if (friends.has(u.id)) return;
-      const el = document.createElement('div');
-      el.className = 'friend';
-      el.innerHTML = `<div class="tag"></div><div class="body"><img src="${buddyUrl(u.id)}" alt=""></div>`;
-      el.querySelector('.tag').textContent = u.nickname;
-      const x = 4 + Math.random() * 78;
-      el.style.left = `${x}%`;
-      el.style.bottom = `${8 + (i % 4) * 16}px`;
-      el.style.zIndex = String(10 - (i % 4));
-      friendsEl.append(el);
-      const f = { el, x, timer: 0 };
-      friends.set(u.id, f);
-      setTimeout(() => wander(f), 300 + Math.random() * 1500);
-    });
-  };
-  on('state', (s) => syncFriends(s.rates?.active || []));
-  const friendHop = (id) => {
-    const f = friends.get(id);
-    if (!f || f.el.classList.contains('hop')) return;
-    f.el.classList.add('hop');
-    setTimeout(() => f.el.classList.remove('hop'), 560);
-  };
-
-  let lastHop = 0;
-  const hop = (happy = true) => {
-    const now = performance.now();
-    if (now - lastHop < 700) return;
-    lastHop = now;
-    if (happy && mood !== 'happy') { mood = 'happy'; draw(stageShown); setTimeout(() => { mood = 'calm'; draw(stageShown); }, 1600); }
-    chibi.classList.remove('hop'); void chibi.offsetWidth; chibi.classList.add('hop');
-  };
-  const sparkle = () => {
-    const el = document.createElement('div');
-    el.className = 'sparkle';
-    el.innerHTML = icon('sprite');
-    el.style.left = `${15 + Math.random() * 70}%`;
-    el.style.top = `${15 + Math.random() * 55}%`;
-    sparkles.append(el);
-    setTimeout(() => el.remove(), 1000);
-  };
-  const floatText = (text) => {
-    const el = document.createElement('div');
-    el.className = 'gain';
-    el.textContent = text;
-    el.style.left = `${30 + Math.random() * 40}%`;
-    el.style.top = `${30 + Math.random() * 20}%`;
-    sparkles.append(el);
-    setTimeout(() => el.remove(), 1400);
-  };
-
-  // taps float little sprites up off the chibi (tapping the chibi earns sprites)
-  let lastFly = 0;
-  const flySprite = () => {
-    const now = performance.now();
-    if (now - lastFly < 120) return;
-    lastFly = now;
-    const el = document.createElement('div');
-    el.className = 'fly';
-    el.innerHTML = icon('sprite');
-    el.style.left = `${35 + Math.random() * 30}%`;
-    el.style.bottom = `${400 + Math.random() * 40}px`;
-    el.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
-    el.style.setProperty('--rot', `${(Math.random() - 0.5) * 60}deg`);
-    sparkles.append(el);
-    setTimeout(() => el.remove(), 1600);
-  };
-
-  // like shout-outs: "+12.3K sprites, username" floats up off the chibi, one at a time
-  const shoutQueue = [];
-  let shouting = false;
-  const nextShout = () => {
-    const f = shoutQueue.shift();
-    if (!f) { shouting = false; return; }
-    shouting = true;
-    const el = document.createElement('div');
-    el.className = 'shout';
-    const pic = buddyUrl(f.user.id);
-    el.innerHTML = `<div class="who-pic">${pic ? `<img src="${pic}" alt="">` : icon('like')}</div>
-      <div><div class="amt">+${short(f.sprites)} ${icon('sprite')}</div><div class="who"></div><div class="why">${short(f.likes)} taps!</div></div>`;
-    el.querySelector('.who').textContent = f.user.nickname;
-    sparkles.append(el);
-    hop(true);
-    for (let i = 0; i < 6; i++) setTimeout(sparkle, i * 80);
-    setTimeout(() => el.remove(), 3200);
-    setTimeout(nextShout, 2600);
-  };
-  const shout = (f) => {
-    if (shoutQueue.length >= 4) shoutQueue.shift();
-    shoutQueue.push(f);
-    if (!shouting) nextShout();
-  };
-
-  let pending = 0, flushT = 0;
-  on('fx', (f) => {
-    if (f.user) friendHop(f.user.id);
-    if (f.kind === 'gain') {
-      pending += f.amount;
-      if (f.reason === 'like') flySprite();
-      else if (Math.random() < 0.6) sparkle();
-      if (!flushT) flushT = setTimeout(() => { floatText(`+${short(pending)}`); pending = 0; flushT = 0; }, 500);
-    }
-    if (f.kind === 'likeShout') shout(f);
-    if (['gift', 'follow', 'share', 'evolve', 'combo', 'stage'].includes(f.kind)) hop(true);
-    if (f.kind === 'stage') for (let i = 0; i < 14; i++) setTimeout(sparkle, i * 60);
-  });
 }

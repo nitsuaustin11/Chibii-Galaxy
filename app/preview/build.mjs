@@ -15,23 +15,11 @@ const res = await build({
     },
   }],
 });
-// bake austin's art into the page as data: URLs
-const assetDir = path.join(dir, '../web/assets');
-const MIME = { png: 'image/png', webp: 'image/webp', gif: 'image/gif', jpg: 'image/jpeg', jpeg: 'image/jpeg', svg: 'image/svg+xml' };
-const assets = {};
-const walk = (d) => {
-  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    const full = path.join(d, e.name);
-    if (e.isDirectory()) walk(full);
-    else {
-      const ext = e.name.split('.').pop().toLowerCase();
-      if (MIME[ext]) assets[path.relative(assetDir, full).split(path.sep).join('/')] = `data:${MIME[ext]};base64,${fs.readFileSync(full).toString('base64')}`;
-    }
-  }
-};
-walk(assetDir);
-const js = `window.__CG_ASSETS=${JSON.stringify(assets)};` + res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-const css = fs.readFileSync(path.join(dir, '../web/css/theme.css'), 'utf8');
+const js = res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+// the font comes baked in too, so the page works with no server at all
+const font = fs.readFileSync(path.join(dir, '../web/assets/fonts/fredoka-latin.woff2')).toString('base64');
+const css = fs.readFileSync(path.join(dir, '../web/css/theme.css'), 'utf8')
+  .replace("url('/assets/fonts/fredoka-latin.woff2')", `url(data:font/woff2;base64,${font})`);
 const html = fs.readFileSync(path.join(dir, 'page.html'), 'utf8').replace('/*CSS*/', () => css).replace('/*JS*/', () => js);
 fs.mkdirSync(path.join(dir, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(dir, 'dist/preview.html'), html);

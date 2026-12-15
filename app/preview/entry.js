@@ -1,9 +1,6 @@
 import { WINDOWS } from '../web/js/windows.js';
 import { mountWindow } from '../web/js/frame.js';
 import { sim, randomEvent } from './mock-client.js';
-import { useInlineAssets } from '../web/js/assets.js';
-
-useInlineAssets(window.__CG_ASSETS || {});
 
 // the 4 panes as they sit on the /studio screen (1920x1080)
 const canvas = document.getElementById('canvas');

@@ -23,8 +23,8 @@ engine.on('changed', () => { dirty = true; });
 engine.on('feed', () => { dirty = true; });
 engine.on('fx', (f) => listeners.fx.forEach((fn) => fn(f)));
 await engine.open('preview');
-// head start so the chibi isn't an egg on first look
-engine.community.totalSprites = 8_000;
+// start just short of hatching, so the first "the chibi grew!" moment comes within a minute
+engine.community.totalSprites = 9_900;
 setInterval(() => {
   if (!dirty) return;
   dirty = false;

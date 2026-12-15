@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chibi Galaxy preview</title>
-<meta name="claude:search" content="A live preview of the Chibi Galaxy stream game: a cozy pastel idle game where TikTok LIVE viewers grow a central chibi. Every panel (chibi, sprite counter, leaderboard, event feed, viewer card, room heat, how to play, pop-up alerts) is a separate window, laid out on a 1920 by 1080 stream canvas, driven by pretend viewers. Buttons let you tap, gift, share, follow and type chat commands.">
+<title>Chibi Galaxy preview (v2)</title>
+<meta name="claude:search" content="Preview of the redesigned Chibi Galaxy stream game (v2, clean look): a 3D toon meadow where TikTok LIVE viewers grow a central chibi together, with calm flat panels for top keepers, keeper cards, total sprites, sprites per minute and room heat. Driven by pretend viewers; buttons let you tap, gift, share, follow and type chat commands.">
 <style>
 /*CSS*/
 body { background: #f3e6c8; padding: 16px; }
@@ -22,7 +22,7 @@ p.note { max-width: 1400px; margin: 8px auto 0; font: 500 15px var(--cg-font); c
 </head>
 <body>
 <div id="bar">
-  <h1>Chibi Galaxy preview</h1>
+  <h1>Chibi Galaxy v2</h1>
   <button id="auto">Pretend viewers: on</button>
   <label>Play as <input id="who" value="austin_test"></label>
   <button id="like">Tap ×300</button><button id="gift">Gift 299</button><button id="share">Share</button>
@@ -30,7 +30,7 @@ p.note { max-width: 1400px; margin: 8px auto 0; font: 500 15px var(--cg-font); c
   <button id="big">Gift 10,000</button><button id="evolve">#evolve like</button>
 </div>
 <div id="wrap"><div id="canvas"></div></div>
-<p class="note">The 4 panes: chibi world, viewers, total sprites and progress bars. Panes take turns switching, 5 seconds apart (viewers, then bars, then how to play pops up in the chibi pane). The sprites total never switches. Keeper cards show 3 viewers, 5 seconds each. Press Tap ×300 to see a tap shout-out. Pretend viewers, nothing saved.</p>
+<p class="note">The 4 panes as they sit on the 1920×1080 stream canvas: the 3D chibi world, viewers (top keepers ↔ keeper cards), total sprites, and the per-minute bars (sprites ↔ room heat). Every tap pops sprites out of the chibi and they fly into its growth bar; the helper's name shows over their buddy. How to play slides up in the chibi world every 45 seconds. Pretend viewers, nothing is saved.</p>
 <script type="module">/*JS*/</script>
 </body>
 </html>
