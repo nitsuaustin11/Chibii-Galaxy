@@ -11,7 +11,11 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 **central chibi**.
 
 - It is **not space themed** despite the name. The style is cozy pastel chibi creatures (cream bodies, brown
-  outlines, pink cheeks) in a meadow, with game-like bold outlined titles, motion and pops.
+  outlines, pink cheeks) in a meadow.
+- **v2 look (2026-12-15):** austin felt v1's painted sprites and icons looked "cheaply inserted" and that too
+  many elements competed. v2 makes the chibi pane a 3D toon meadow (characters built in code from his
+  character sheet, 0 credits) and turns the other panes into calm flat cards with one icon set. Outlined game
+  text is kept for the hero numbers only. v1 is kept intact (section 2).
 - It is a local web page that TikTok LIVE Studio captures. Every on-screen piece is its own capturable
   **pane** so austin can crop and position each one himself.
 - A **separate future product** is a reusable stream overlay for other streamers. Keep it apart from this
@@ -22,8 +26,8 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
 | What | Where |
 | --- | --- |
 | Repo | https://github.com/nitsuaustin11/Chibii-Galaxy (owner: `nitsuaustin11`, currently public). It was renamed from `chibii-galaxy`. Old URLs still redirect. |
-| Working branch | `claude/project-thread-1ghz71` |
-| Pull request | https://github.com/nitsuaustin11/Chibii-Galaxy/pull/1 (open, into `main`, not merged yet) |
+| Working branch (v2, current) | `claude/intelligent-heisenberg-pogd49`: the clean 3D redesign. No PR yet (austin hasn't approved v2). |
+| v1 (the regress point) | `claude/project-thread-1ghz71` at commit `4536af1`, in PR https://github.com/nitsuaustin11/Chibii-Galaxy/pull/1 (open, into `main`). This is the painted-art version austin ran on a real LIVE. v2 did not touch it. |
 | New code | `app/` folder. Everything at the repo root outside `app/` (`*.py`, `Context/`) is the **old 2025 Python version**, kept for reference only. Don't build on it. |
 
 ### Getting access from a Claude Code session
@@ -39,12 +43,15 @@ progress (upgrades, stones, evolutions, achievements). Everyone's sprites add up
   gh auth login            # choose GitHub.com, HTTPS, log in with a browser
   gh repo clone nitsuaustin11/Chibii-Galaxy
   cd Chibii-Galaxy
-  git fetch origin claude/project-thread-1ghz71
-  git checkout claude/project-thread-1ghz71
+  git fetch origin claude/intelligent-heisenberg-pogd49
+  git checkout claude/intelligent-heisenberg-pogd49     # v2
+  # to go back to v1:  git checkout claude/project-thread-1ghz71
   ```
+  After switching versions, run `npm install` in `app/` once (v2 adds the `three` package).
   Without `gh`: `git clone https://github.com/nitsuaustin11/Chibii-Galaxy.git`. Git asks for the username and a
   personal access token (from GitHub → Settings → Developer settings → Tokens), not the password.
-- Keep working on `claude/project-thread-1ghz71` while PR 1 is open. Once it's merged, branch from `main`.
+- Work on v2 continues on `claude/intelligent-heisenberg-pogd49`. Leave `claude/project-thread-1ghz71` as it is
+  until austin picks a version. If he keeps v2, open a PR for it (to replace or follow PR 1).
 
 ## 3. Secrets: where they live (never commit, never paste in chat)
 
@@ -67,7 +74,7 @@ cd app
 npm install
 cp .env.example .env     # then fill in EULER_API_KEY if available
 npm start                # http://localhost:4747 (binds 127.0.0.1)
-npm test                 # node --test, 12 engine tests
+npm test                 # node --test, 13 engine tests
 npm run preview:build    # writes preview/dist/preview.html (self-contained preview, pretend viewers)
 ```
 
@@ -76,6 +83,7 @@ npm run preview:build    # writes preview/dist/preview.html (self-contained prev
 | `/control` | Connect to a streamer who is LIVE now (type their username → Connect), simulator buttons, and a live log |
 | `/studio` | All 4 panes on a 1920×1080 canvas. Press **E** to drag, resize or hide panes. |
 | `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` | Each pane on its own page. `?view=<id>` pins one screen. `?bg=green` gives a chroma background. |
+| `/lab.html` | v2 character lab: every buddy species, every chibi stage and every mood side by side (`?row=species`, `?row=stages`, `?row=moods` zoom in). |
 
 The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it on a real LIVE on
 2026-12-15, and it worked.**
@@ -91,12 +99,21 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - **Web** (`web/`): vanilla JS ES modules, no framework.
   - `js/windows.js` lists the panes, their screens, sizes, the rotation timing and the how-to-play timing.
   - `js/frame.js` mounts a pane, scales it, and rotates its screens on the **wall clock**, so separate browser windows stay in sync.
-  - `js/panels/*.js` holds one file per screen: chibi, board (leaderboard + feed), profiles, counter, spm, heat, toast. `commands.js` is unused now.
-  - `css/theme.css` has the pastel theme, outlined titles, striped bars and keyframes.
-- **Preview** (`preview/`): esbuild bundles the real engine into one HTML file with a mock client and inlined art.
-  - It is published at https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK.
-- **Art** (`web/assets/`): austin supplies all art. Slot names are in `web/assets/README.md`. austin sends sheets on a gray background and expects them to be cropped, with the background removed.
-  - Done so far: the meadow `backgrounds/chibi-scene.webp`, 30 viewer buddies (`chibi/friends/`), stage art picked from those buddies, and 26 icons (`icons/library/`), with slot icons mapped from them.
+  - `js/panels/*.js` holds one file per screen: `chibi` (3D world + its small HUD), `board` (top keepers + "just now"), `profiles` (keeper card), `counter`, and `spm` / `heat` (both built on `rate.js`).
+  - `js/three/` is the v2 3D code. three.js r187 is an npm dependency, served from `node_modules` at `/vendor/three` through an import map in the HTML pages (works offline on stream day).
+    - `toon.js`: toon shading with warm shadows and the brown ink outlines.
+    - `face.js`: faces painted on a canvas texture, 5 moods (content, happy, joy, sad, surprised) from austin's emotion reel, plus blinking.
+    - `chibi.js`: the creatures, built from lathe shapes. 8 species from austin's sheet (sprout, fox, owl-deer, chick, bunny-bird, bunny, bear, cat). `specFor(id)` gives every viewer the same buddy forever; `centralSpec(stage)` dresses the central chibi per stage.
+    - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, sprites that pop off the chibi and fly into its growth bar, and reactions to game events.
+    - `portrait.js`: renders a viewer's buddy once to a picture for the flat panes (leaderboard, keeper card, banners).
+  - `js/icons.js`: the one SVG icon set used everywhere.
+  - `css/theme.css`: v2 tokens and the quiet card style. The Fredoka font is local (`web/assets/fonts/`).
+- **Preview** (`preview/`): esbuild bundles the real engine, three.js and the font into one HTML file with a mock client.
+  - v2: https://claude.ai/artifact/8oA5QYUEQd4SE1f1JwuFJ1
+  - v1 (left as it was): https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK
+- **Art** (`web/assets/`): v2 loads none of it (everything is drawn in code); it stays for v1 and as reference.
+  New art now follows `ASSET-WORKFLOWS.md` at the repo root: free code-built first, and **no Higgsfield
+  credits without austin's approval of a priced workflow**.
 
 ## 6. Decisions austin has made (don't change without asking)
 
@@ -108,7 +125,10 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Pane switches are **staggered**: viewers switch, +5s bars switch, +5s the how-to-play sheet slides up from the bottom of the chibi pane. The cycle is 15s.
 - **No phone frame or phone layout.** austin crops and positions panes himself in LIVE Studio.
 - **Avoid clutter.** Only big moments pop up (gifts, evolutions, stage-ups, tap shout-outs).
-- Taps float **sprites** (not hearts) off the chibi. If one viewer taps 100+ times within 5 minutes, a shout-out shows their name, their buddy and the sprites earned.
+- Taps float **sprites** (not hearts) off the chibi. If one viewer taps 100+ times within 5 minutes, a shout-out shows their name, their buddy and the sprites earned. (v2: the sprites then fly into the chibi's growth bar, so viewers see their taps fill it.)
+- v2 changed the look of two screens without asking (same data, same rules): the top 3 earners on the
+  sprites/min screen are rows with buddy pictures instead of 3 vertical tubes, and both per-minute screens show
+  the per-second history as a soft area line instead of bar slices. Ask austin whether he wants the old shapes back.
 - Idle earnings have **no cap**. Unspent stones **reset on evolve**. Achievements **never reset** across evolutions (firm rule).
 - The central chibi's growth is "its own thing", not important for now.
 - Existing followers get the follower idle bonus (2x) without a follow event. (Fixed 2026-12-15; not yet confirmed on a real stream.)
@@ -123,10 +143,17 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.
 - How-to-play: every 45s, shown for 10s.
 - Combo stones (+1 per full minute held at 2x+).
+- v2 (decided on austin's behalf, ask him):
+  - How the central chibi looks per stage: spotted egg, eggshell hat, plain, with feet, flower, crown.
+  - The chibi's mood follows the room: happy while people help, content after 12 quiet seconds, sad after
+    2.5 quiet minutes (the egg stays content).
+  - Each viewer's buddy species and color are picked from their id.
+  - Every comment earns 10 sprites, even short or repeated ones (only stones check length and repeats).
+    Fine as is, or should spam earn nothing?
 
 ## 8. Next steps
 
-1. austin said there will be "other touch-ups moving forward". Take his feedback as it comes.
+1. austin reviews v2 (preview link in section 9) and picks v2 or v1. Then take his touch-ups as they come.
 2. Confirm the existing-follower fix on a real LIVE: a follower's keeper card should say "follower".
 3. Set up Firestore once austin provides the service-account key locally (see section 3).
 4. Merge PR 1 when austin is happy.
@@ -137,7 +164,8 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Design notes on the old repo's mechanics (austin is ~90% happy with them): https://claude.ai/artifact/Gu7eLC9c6yAwLb7wo5zVCF
 - Overlay layout draft (older, 2026-12-14): https://claude.ai/artifact/QwNcFAuQP2quUiVRnctxk7
 - TikTok LIVE event source research: https://claude.ai/artifact/6YytYjtXvmRwo2Me48hFng. In short, there is no official API. `tiktok-live-connector` and Euler Stream are the practical route, behind the swappable source.
-- Live preview (pretend viewers, real engine): https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK
+- Live preview v2 (pretend viewers, real engine): https://claude.ai/artifact/8oA5QYUEQd4SE1f1JwuFJ1
+- Live preview v1: https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK
 - Old version (reference only): the Python files at this repo's root.
 
 ## 10. Working with austin
@@ -146,3 +174,5 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - He reviews by looking: after changes, rebuild the preview (`npm run preview:build`) and show screenshots.
 - Mark anything you decide on his behalf as a guess and ask him.
 - Never commit or echo the Euler key or the Firebase key.
+- Be careful with his budget: no Higgsfield credits without an approved, priced workflow
+  (`ASSET-WORKFLOWS.md`), and no long multi-agent review runs. Keep each task simple and direct.
