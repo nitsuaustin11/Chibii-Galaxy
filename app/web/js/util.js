@@ -58,3 +58,11 @@ export function easer(draw, speed = 0.05) {
 
 /** Restart a one-shot CSS animation class on an element. */
 export function replay(el, cls = 'bump') { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+
+/** A viewer's own sprites-per-minute bar: 5 equal steps, filled to where they are, step name on the right.
+ *  t = the server's spmTier { index, name, progress, count }. */
+export function spmMeter(t) {
+  const n = t?.count || 5, pos = t ? t.index + t.progress : 0;
+  const marks = Array.from({ length: n - 1 }, (_, i) => `<b style="left:${((i + 1) / n) * 100}%"></b>`).join('');
+  return `<div class="cg-spm"><div class="cg-meter"><i style="width:${Math.min(100, (pos / n) * 100).toFixed(1)}%"></i>${marks}</div><em>${esc(t?.name || 'Sprinkle')}</em></div>`;
+}

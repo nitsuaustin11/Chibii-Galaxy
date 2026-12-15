@@ -4,7 +4,7 @@ import { on } from '../client.js';
 import { icon } from '../icons.js';
 import { buddyImg } from '../three/portrait.js';
 import { levelUnlock } from '../three/parts.js';
-import { esc, short, replay } from '../util.js';
+import { esc, short, replay, spmMeter } from '../util.js';
 
 const SWITCH_MS = 5000;
 const TIERS = ['generic', 'common', 'rare', 'epic', 'legendary'];
@@ -19,12 +19,17 @@ export function mount(root) {
       <div class="foot hint">Type <b>#profile</b> to show your card</div>
     </div>
     <style>
-      .pf-panel .card, .pf-panel .body { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      .pf-panel .card, .pf-panel .body { display: flex; flex-direction: column; align-items: center; gap: 11px; }
       .pf-panel .card { flex: 1; padding: 0 26px; justify-content: center; }
       .pf-panel .body { width: 100%; }
       .pf-panel .card.pop { animation: cg-rise .45s ease-out; }
-      .pf-panel .pic { width: 200px; height: 200px; margin-top: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
-      .pf-panel .pic .buddy { width: 196px; height: 196px; }
+      .pf-panel .pic { width: 172px; height: 172px; margin-top: 4px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #fff3d3 0 58%, transparent 59%); display: grid; place-items: center; }
+      .pf-panel .pic .buddy { width: 168px; height: 168px; }
+      .pf-panel .rate { width: 100%; display: grid; gap: 6px; background: var(--paper-2); border-radius: 22px; padding: 8px 16px 10px; }
+      .pf-panel .rate .r1 { display: flex; align-items: baseline; gap: 6px; font-size: 17px; font-weight: 600; color: var(--ink-2); }
+      .pf-panel .rate .r1 b { font-size: 26px; color: var(--ink); }
+      .pf-panel .rate .r1 .cg-icon { width: 20px; height: 20px; align-self: center; }
+      .pf-panel .rate .r1 small { margin-left: auto; font-size: 15px; font-weight: 500; }
       .pf-panel .lvl { width: 100%; display: grid; grid-template-columns: auto 1fr 74px; align-items: center; gap: 12px; background: var(--paper-2); border-radius: 22px; padding: 8px 10px 8px 16px; }
       .pf-panel .lvl .now { font-size: 30px; line-height: 1; }
       .pf-panel .lvl .now small { display: block; font: 600 15px var(--font); color: var(--ink-2); -webkit-text-stroke: 0; letter-spacing: 0; }
@@ -38,7 +43,7 @@ export function mount(root) {
       .pf-panel .lvl .next em { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); font: 700 13px var(--font); font-style: normal; background: var(--ink); color: #fff; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
       .pf-panel .nick { line-height: 1.15; text-align: center; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
       .pf-panel .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: -6px; }
-      .pf-panel .total { display: flex; align-items: center; gap: 10px; font-size: 52px; margin-top: 4px; }
+      .pf-panel .total { display: flex; align-items: center; gap: 10px; font-size: 48px; margin-top: 2px; }
       .pf-panel .total .cg-icon { width: 44px; height: 44px; }
       .pf-panel .total small { font: 500 19px var(--font); color: var(--ink-2); -webkit-text-stroke: 0; }
       .pf-panel .evo { width: 100%; }
@@ -97,7 +102,8 @@ export function mount(root) {
     const html = `
       <div class="nick" style="font-size:${nameSize(v.nickname)}px">${esc(v.nickname)}</div>
       ${tags ? `<div class="tags">${tags}</div>` : ''}
-      <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.sprites)}</span><small>sprites</small></div>
+      <div class="total cg-hero">${icon('sprite')}<span class="num">${short(v.lifetimeSprites)}</span><small>sprites added<br>to the chibi</small></div>
+      <div class="rate"><div class="r1">${icon('combo')}<b>${short(v.spm || 0)}</b> a minute right now<small>${short(Math.round((v.spm || 0) / 60))} a second</small></div>${spmMeter(v.spmTier)}</div>
       <div class="lvl">
         <div class="now cg-hero"><small>Level</small>${lv}</div>
         <div class="mid"><span>Next: <b>${esc(levelUnlock(v.id, lv + 1))}</b></span>
@@ -105,7 +111,7 @@ export function mount(root) {
         <div class="next">${buddyImg(v.id, 70, 'buddy', lv + 1)}<em>Lv ${lv + 1}</em></div>
       </div>
       <div class="evo ${v.canEvolve ? 'ready' : ''}">
-        <div class="lbl">${v.canEvolve ? 'Ready to evolve!' : 'Evolution'}<span>${v.canEvolve ? 'type #evolve' : `${Math.floor(v.evolveProgress * 100)}%`}</span></div>
+        <div class="lbl">${v.canEvolve ? 'Ready to evolve!' : 'Evolution'}<span>${v.canEvolve ? 'type #evolve' : `${short(v.sprites)} sprites · ${Math.floor(v.evolveProgress * 100)}%`}</span></div>
         <div class="cg-meter"><i style="width:${(v.evolveProgress * 100).toFixed(1)}%"></i></div>
       </div>
       <div class="boosts">

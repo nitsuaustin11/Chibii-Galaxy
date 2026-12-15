@@ -147,6 +147,15 @@ export const GAME = {
     meadowFriends: 100,
     // austin: a chibi leaves the field 30s after its viewer's last like/comment/share/follow/gift (watching doesn't count)
     fieldLeaveMs: 30_000,
+    // One viewer's own sprites-per-minute bar (spotlight + keeper card). GUESS on names and thresholds:
+    // 60/min is about one tap a second, 600/min about ten.
+    viewerSpmTiers: [
+      { name: 'Sprinkle', at: 0 },
+      { name: 'Shower', at: 60 },
+      { name: 'Downpour', at: 300 },
+      { name: 'Rainbow', at: 1_500 },
+      { name: 'Starstorm', at: 6_000 },
+    ],
     // Sprites-per-minute bar: 5 tiers. GUESS on names and thresholds.
     spmTiers: [
       { name: 'Sprinkle', at: 0 },

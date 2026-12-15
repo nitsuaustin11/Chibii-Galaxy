@@ -97,3 +97,9 @@ body.bg-dark { background: #2b2220; }
 .cg-dots i.on { background: var(--ink-2); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+
+/* a viewer's own sprites-per-minute bar (spotlight + keeper card) */
+.cg-spm { display: flex; align-items: center; gap: 8px; width: 100%; }
+.cg-spm .cg-meter { flex: 1; height: 14px; }
+.cg-spm .cg-meter > i { background: linear-gradient(90deg, #ffd25e, #ffb14a); }
+.cg-spm em { font: 700 14px var(--font); font-style: normal; color: #b0700c; background: #fff1c9; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }

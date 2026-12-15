@@ -86,7 +86,7 @@ npm run preview:build    # writes preview/dist/preview.html (self-contained prev
 | `/creator.html` | **Character Studio** (public page): build a chibi from the parts library, try moods, save it on the device, share a code/link. |
 | `/lab.html` | v2 character lab: the 20 starters, every chibi stage and every mood side by side (`?row=grid` shows the starters straight on; `?row=species`, `?row=stages`, `?row=moods` zoom in). |
 
-The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it on a real LIVE on
+The non-technical Mac guide for austin is `app/LIVE-TESTING.md` (setup, a practice run, capturing the panes, a go-live checklist, fixes); keep it in step with features. **austin ran it on a real LIVE on
 2026-12-15, and it worked.**
 
 ## 5. Architecture (app/)
@@ -182,6 +182,10 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - Who is on the field: a viewer's chibi lands on any interaction (like, comment, share, follow, gift) and leaves
   **30 seconds** after their last one (austin's choice; watching alone doesn't keep a chibi on the field).
   Set in `rates.fieldLeaveMs` (config) and `QUIET_LEAVE_S` in `world.js`; keep the two in step.
+- A viewer's own sprites-a-minute bar (spotlight + keeper card): 5 steps named like the community bar,
+  Sprinkle 0 / Shower 60 / Downpour 300 / Rainbow 1,500 / Starstorm 6,000 a minute (`rates.viewerSpmTiers`).
+- The keeper card's big number is now **sprites added to the chibi** (lifetime, what they put into the shared
+  total, austin's ask); their spendable run sprites moved to the Evolution line.
 - Name tags on every buddy: in a crowd, names that would cover each other take turns (most recently active first).
 - The "Lv N!" tag over a buddy when it levels up, and the small evolution window (top-left: now → next, "12/20 · round 2").
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.

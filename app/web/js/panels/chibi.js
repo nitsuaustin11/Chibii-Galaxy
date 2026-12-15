@@ -4,7 +4,7 @@
 // and then, and the spotlight: every 15s the camera follows one viewer's buddy for 5s with their stats.
 import { on } from '../client.js';
 import { icon } from '../icons.js';
-import { esc, short } from '../util.js';
+import { esc, short, spmMeter } from '../util.js';
 import { HOW_TO_PLAY, SPOTLIGHT } from '../windows.js';
 import { ChibiWorld } from '../three/world.js';
 import { buddyImg, centralPortrait } from '../three/portrait.js';
@@ -85,10 +85,13 @@ export function mount(root) {
       .world-panel .sp-n { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 16px; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; box-shadow: var(--lift); }
       .world-panel .sp-n b { font-size: 26px; font-weight: 700; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .world-panel .sp-n .cg-chip { font-size: 16px; background: #e4f5d8; }
-      .world-panel .sp-rate { display: flex; align-items: baseline; gap: 6px; padding: 4px 14px; background: rgba(255, 250, 240, 0.94); border: 2.5px solid var(--ink); border-radius: 16px; font-size: 17px; font-weight: 600; color: var(--ink-2); }
-      .world-panel .sp-rate .num { font-size: 30px; font-weight: 700; color: var(--ink); }
-      .world-panel .sp-rate .cg-icon { width: 22px; height: 22px; align-self: center; }
-      .world-panel .sp-rate small { font-size: 14px; }
+      .world-panel .sp-rate { display: grid; gap: 4px; width: 300px; padding: 5px 14px 7px; background: rgba(255, 250, 240, 0.95); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: var(--lift); }
+      .world-panel .sp-r1 { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 17px; font-weight: 600; color: var(--ink-2); }
+      .world-panel .sp-r1 .num { font-size: 30px; font-weight: 700; color: var(--ink); line-height: 1.1; }
+      .world-panel .sp-r1 .cg-icon { width: 22px; height: 22px; align-self: center; }
+      .world-panel .sp-r1 small { font-size: 14px; }
+      .world-panel .sp-tot { text-align: center; font-size: 15px; font-weight: 500; color: var(--ink-2); }
+      .world-panel .sp-tot b { color: var(--ink); font-weight: 700; }
       .world-panel .sp-card { position: absolute; top: 0; width: 150px; padding: 9px 12px 10px; background: rgba(255, 250, 240, 0.95); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: var(--lift); }
       .world-panel .sp-power { left: 14px; }
       .world-panel .sp-stones { right: 14px; }
@@ -414,9 +417,11 @@ export function mount(root) {
     spHead.querySelector('.sp-n b').textContent = v.nickname;
     spHead.querySelector('.sp-n .cg-chip').innerHTML = `${icon('star')} Lv ${v.lv || 1}`;
     const spm = v.spm || 0;
-    spHead.querySelector('.sp-rate').innerHTML = spm
-      ? `${icon('sprite')}<span class="num">${short(spm)}</span> a minute <small>· ${short(Math.round(spm / 60))} a second</small>`
-      : `${icon('sprite')} <span>warming up…</span>`;
+    const rate = `<div class="sp-r1">${icon('sprite')}<span class="num">${short(spm)}</span> a minute <small>· ${short(Math.round(spm / 60))} a second</small></div>
+      ${spmMeter(v.spmTier)}
+      <div class="sp-tot"><b>${short(v.lifetimeSprites || 0)}</b> sprites added to the chibi in total</div>`;
+    const rateEl = spHead.querySelector('.sp-rate');
+    if (rateEl.innerHTML !== rate) rateEl.innerHTML = rate;
     const lv = v.levels || {};
     const html = [
       `<h4>${icon('like')} Power</h4>

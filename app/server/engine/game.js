@@ -536,6 +536,7 @@ export class GameEngine extends EventEmitter {
       tapPower: r1(p.bonuses.likeBase * likeMultiplier(p.levels.like) * (t ? t.lastCombo : 1) * (t && t.shareUntil > now ? this.shareMult(p) : 1)),
       idlePerMin: Math.round(60 * p.bonuses.idleBase * idleMultiplier(p.levels.idle) * (p.following ? GAME.follow.idleMult : 1)),
       spm: Math.round(this.spmByViewer?.get(p.id) || 0),
+      spmTier: this.viewerTier(this.spmByViewer?.get(p.id) || 0),
       levels: p.levels,
       following: p.following,
       power: p.power,
@@ -544,6 +545,12 @@ export class GameEngine extends EventEmitter {
       rank: sorted.findIndex((x) => x.id === p.id) + 1,
       players: this.community.players,
     };
+  }
+
+  /** Where one viewer's sprites/min sits on their personal 5-step bar. */
+  viewerTier(spm) {
+    const t = tierFor(spm, GAME.rates.viewerSpmTiers);
+    return { index: t.index, name: t.name, progress: t.progress, count: GAME.rates.viewerSpmTiers.length };
   }
 
   ranked() {
