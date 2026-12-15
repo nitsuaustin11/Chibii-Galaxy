@@ -31,7 +31,7 @@ There are 4 panes, each showing one screen at a time. Panes that rotate take tur
 
 | Pane | Size | Screens |
 | --- | --- | --- |
-| `/w/chibi` | 600×880 | central chibi in the meadow (big moments pop up here; a small how-to-play sheet slides up from the bottom for 10s every 45s) |
+| `/w/chibi` | 600×880 | central chibi in the meadow (big moments pop up here; a viewer who taps 100+ times within 5 minutes gets a shout-out with their name and the sprites earned; a small how-to-play sheet slides up from the bottom for 10s every 45s) |
 | `/w/viewers` | 440×880 | leaderboard on top + big moments below / keeper cards (3 random viewers, 5s each) |
 | `/w/sprites` | 800×200 | community sprites (never rotates) |
 | `/w/bars` | 800×300 | sprites per minute + top 3 earners / likes per minute |
@@ -43,10 +43,13 @@ Add `?bg=green` (or `magenta`, `cream`, `meadow`, `dark`, `transparent`) to any 
 
 1. **One browser window, many regions.** Open `/studio` full screen, then in LIVE Studio add a capture per
    panel and crop it to that panel. Panels have gaps between them so crops are clean.
-2. **One browser window per panel.** Open `/w/chibi`, `/w/leaderboard`, … each in its own small browser
+2. **One browser window per panel.** Open `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` each in its own small browser
    window and add each as a window capture.
 
 ## Testing with a real stream
+
+Step-by-step Mac guide for non-developers: [LIVE-TESTING.md](LIVE-TESTING.md).
+
 
 1. In the control panel, type the streamer's TikTok username (with or without `@`) and press **Connect**.
    They must be live at that moment.

@@ -125,7 +125,7 @@ export class GameEngine extends EventEmitter {
       this.profiles.set(id, p);
     }
     if (!this.transient.has(id)) {
-      this.transient.set(id, { likeLog: [], shareUntil: 0, comboSince: 0, comboMinutesPaid: 0, commentTexts: new Map(), lastCombo: 1 });
+      this.transient.set(id, { likeLog: [], shareUntil: 0, comboSince: 0, comboMinutesPaid: 0, commentTexts: new Map(), lastCombo: 1, tally: { since: 0, likes: 0, sprites: 0, lastShout: 0 } });
     }
     // keep display info fresh
     if (user.nickname) p.nickname = user.nickname;
@@ -284,6 +284,7 @@ export class GameEngine extends EventEmitter {
     const share = t.shareUntil > now ? this.shareMult(p) : 1;
     const sprites = count * p.bonuses.likeBase * combo * share * likeMultiplier(p.levels.like);
     this.addSprites(p, sprites, 'like', now);
+    this.tallyLikes(p, t, count, sprites, now);
 
     // like milestones
     const m = p.milestones;
@@ -453,6 +454,18 @@ export class GameEngine extends EventEmitter {
 
   userRef(p) {
     return { id: p.id, nickname: p.nickname, handle: p.handle, avatar: p.avatar };
+  }
+
+  // Shout-out when a viewer piles up likes (see GAME.likeShoutout).
+  tallyLikes(p, t, count, sprites, now) {
+    const cfg = GAME.likeShoutout;
+    const tl = t.tally;
+    if (!tl.since || now - tl.since > cfg.windowMs) Object.assign(tl, { since: now, likes: 0, sprites: 0 });
+    tl.likes += count;
+    tl.sprites += sprites;
+    if (tl.likes < cfg.likes || now - tl.lastShout < cfg.minGapMs) return;
+    this.fx({ kind: 'likeShout', user: this.userRef(p), likes: tl.likes, sprites: Math.round(tl.sprites), seconds: Math.max(1, Math.round((now - tl.since) / 1000)) });
+    Object.assign(tl, { since: now, likes: 0, sprites: 0, lastShout: now });
   }
 
   fx(item) {

@@ -35,8 +35,20 @@ export function mount(root) {
       .chibi-panel .stage-name { position: absolute; left: 50%; top: 6px; translate: -50% 0; z-index: 3; font-size: 32px; }
       .chibi-panel .alerts { position: absolute; left: 12px; right: 12px; top: 74px; height: 130px; z-index: 6; pointer-events: none; }
       .chibi-panel .chibi-wrap { position: absolute; left: 50%; bottom: 90px; width: 380px; transform: translateX(-50%); z-index: 2; filter: drop-shadow(0 6px 0 rgba(90,58,34,.18)); }
-      .chibi-panel .heart { position: absolute; width: 34px; height: 34px; animation: cg-heart 1.6s ease-out forwards; }
-      .chibi-panel .heart .cg-icon { width: 100%; height: 100%; }
+      .chibi-panel .fly { position: absolute; width: 40px; height: 40px; animation: cg-heart 1.6s ease-out forwards; }
+      .chibi-panel .fly .cg-icon { width: 100%; height: 100%; }
+      .chibi-panel .shout { position: absolute; left: 50%; bottom: 330px; z-index: 7; display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 8px;
+        background: #fff6e0; border: 4px solid var(--cg-ink); border-radius: 999px; box-shadow: 0 5px 0 rgba(90,58,34,.3); white-space: nowrap;
+        animation: cg-shout 3.2s ease-out forwards; }
+      .chibi-panel .shout .who-pic { width: 58px; height: 58px; flex: none; }
+      .chibi-panel .shout .who-pic img, .chibi-panel .shout .who-pic .cg-icon { width: 100%; height: 100%; object-fit: contain; }
+      .chibi-panel .shout .amt { display: flex; align-items: center; gap: 4px; font-size: 38px; font-weight: 700; line-height: 1; color: #fff;
+        -webkit-text-stroke: 6px var(--cg-ink); paint-order: stroke fill; }
+      .chibi-panel .shout .amt .cg-icon { width: 34px; height: 34px; }
+      .chibi-panel .shout .who { font-size: 20px; font-weight: 700; max-width: 330px; overflow: hidden; text-overflow: ellipsis; }
+      .chibi-panel .shout .why { font-size: 14px; font-weight: 600; opacity: .75; }
+      @keyframes cg-shout { 0% { transform: translate(-50%, 40px) scale(.5); opacity: 0; } 12% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
+        20% { transform: translate(-50%, -6px) scale(1); } 80% { opacity: 1; } 100% { transform: translate(-50%, -150px) scale(.95); opacity: 0; } }
       .chibi-panel .foot .cg-bar { height: 32px; }
       .chibi-panel .foot .cg-bar span { font-size: 17px; }
       .chibi-panel .chibi { animation: cg-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
@@ -182,14 +194,15 @@ export function mount(root) {
     setTimeout(() => el.remove(), 1400);
   };
 
-  let lastHeart = 0;
-  const heart = () => {
+  // taps float little sprites up off the chibi (tapping the chibi earns sprites)
+  let lastFly = 0;
+  const flySprite = () => {
     const now = performance.now();
-    if (now - lastHeart < 120) return;
-    lastHeart = now;
+    if (now - lastFly < 120) return;
+    lastFly = now;
     const el = document.createElement('div');
-    el.className = 'heart';
-    el.innerHTML = icon('like');
+    el.className = 'fly';
+    el.innerHTML = icon('sprite');
     el.style.left = `${35 + Math.random() * 30}%`;
     el.style.bottom = `${400 + Math.random() * 40}px`;
     el.style.setProperty('--dx', `${(Math.random() - 0.5) * 160}px`);
@@ -198,15 +211,41 @@ export function mount(root) {
     setTimeout(() => el.remove(), 1600);
   };
 
+  // like shout-outs: "+12.3K sprites, username" floats up off the chibi, one at a time
+  const shoutQueue = [];
+  let shouting = false;
+  const nextShout = () => {
+    const f = shoutQueue.shift();
+    if (!f) { shouting = false; return; }
+    shouting = true;
+    const el = document.createElement('div');
+    el.className = 'shout';
+    const pic = buddyUrl(f.user.id);
+    el.innerHTML = `<div class="who-pic">${pic ? `<img src="${pic}" alt="">` : icon('like')}</div>
+      <div><div class="amt">+${short(f.sprites)} ${icon('sprite')}</div><div class="who"></div><div class="why">${short(f.likes)} taps!</div></div>`;
+    el.querySelector('.who').textContent = f.user.nickname;
+    sparkles.append(el);
+    hop(true);
+    for (let i = 0; i < 6; i++) setTimeout(sparkle, i * 80);
+    setTimeout(() => el.remove(), 3200);
+    setTimeout(nextShout, 2600);
+  };
+  const shout = (f) => {
+    if (shoutQueue.length >= 4) shoutQueue.shift();
+    shoutQueue.push(f);
+    if (!shouting) nextShout();
+  };
+
   let pending = 0, flushT = 0;
   on('fx', (f) => {
     if (f.user) friendHop(f.user.id);
     if (f.kind === 'gain') {
       pending += f.amount;
-      if (f.reason === 'like') heart();
+      if (f.reason === 'like') flySprite();
       else if (Math.random() < 0.6) sparkle();
       if (!flushT) flushT = setTimeout(() => { floatText(`+${short(pending)}`); pending = 0; flushT = 0; }, 500);
     }
+    if (f.kind === 'likeShout') shout(f);
     if (['gift', 'follow', 'share', 'evolve', 'combo', 'stage'].includes(f.kind)) hop(true);
     if (f.kind === 'stage') for (let i = 0; i < 14; i++) setTimeout(sparkle, i * 60);
   });

@@ -136,3 +136,24 @@ test('power stones: 1 generic per 100 sprites, 100 convert up', async () => {
   assert.equal(p.power.generic, 0);
   assert.equal(p.power.common, 1);
 });
+
+test('like shout-out: 100 likes within 5 minutes, then the tally starts over', async () => {
+  const { engine, send, tick } = await setup();
+  const shouts = [];
+  engine.on('fx', (f) => { if (f.kind === 'likeShout') shouts.push(f); });
+  for (let i = 0; i < 9; i++) { await send('like', 'amy', { count: 10 }); tick(20_000); }
+  assert.equal(shouts.length, 0); // 90 likes
+  await send('like', 'amy', { count: 10 });
+  assert.equal(shouts.length, 1);
+  assert.equal(shouts[0].likes, 100);
+  assert.equal(shouts[0].user.id, 'amy');
+  assert.equal(shouts[0].sprites > 0, true);
+  // too slow: 50 likes, then a gap longer than 5 minutes, then 60 more -> no shout-out
+  tick(20_000); await send('like', 'amy', { count: 50 });
+  tick(6 * 60_000); await send('like', 'amy', { count: 60 });
+  assert.equal(shouts.length, 1);
+  // fast tapper within 15s of the last shout keeps adding to the same one
+  tick(1000); await send('like', 'amy', { count: 60 });
+  assert.equal(shouts.length, 2);
+  assert.equal(shouts[1].likes, 120);
+});

@@ -22,6 +22,13 @@ export const GAME = {
     stonePerMinuteHeld: 1,
   },
 
+  // ---------- Like shout-outs on the chibi ----------
+  // When one viewer sends `likes` taps within `windowMs`, the chibi pane shows their name and
+  // the sprites those taps earned. The tally then starts over. Fast tappers keep adding to the
+  // same shout-out until `minGapMs` has passed since their last one, so the screen isn't spammed.
+  // GUESS: 100 likes in 5 minutes, at most one shout-out per viewer every 15 seconds.
+  likeShoutout: { likes: 100, windowMs: 5 * 60_000, minGapMs: 15_000 },
+
   // ---------- Share boost ----------
   share: {
     baseMult: 2,
