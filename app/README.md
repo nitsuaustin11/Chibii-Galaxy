@@ -101,7 +101,7 @@ put an Euler Stream key in `.env` as `EULER_API_KEY`.
 | --- | --- |
 | Tune any number (rates, curves, milestones, stage thresholds) | `server/config/game.js` |
 | Add/rename achievements | `server/engine/achievements.js` |
-| Change the 3D characters or their moods | `web/js/three/chibi.js` (shapes, colors, species), `web/js/three/face.js` (expressions). Open `/lab.html` to see every species, stage and mood side by side. |
+| Change the 3D characters or their moods | `web/js/three/parts.js` (the parts library: every option, the 20 starters, share codes), `web/js/three/chibi.js` (how each part is shaped), `web/js/three/face.js` (expressions). Open `/lab.html?row=grid` to see every starter, `/creator.html` to try parts. |
 | Change the meadow, camera or sprite effects | `web/js/three/world.js` |
 | Change icons | `web/js/icons.js` (one SVG set for every pane) |
 | Change colors/fonts | top of `web/css/theme.css` |

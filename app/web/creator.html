@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chibi Galaxy · Character Studio</title>
+  <meta name="description" content="Make your own chibi: pick a body, color, ears, head, face, arms, feet and extras.">
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+  <link rel="stylesheet" href="/css/theme.css">
+  <style>
+    /* Public page: one stage on the left (your chibi), one parts card on the right.
+       Stacks on phones: stage on top, parts underneath. */
+    html, body { height: auto; min-height: 100%; }
+    body { background: linear-gradient(#dcf0f7, #fff5e3 55%, #fdf0dc); color: var(--ink); }
+    button, input { font: inherit; color: inherit; }
+    .app { max-width: 1280px; margin: 0 auto; padding: 18px 22px 28px; display: grid; gap: 18px;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; min-height: 620px; }
+    header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 26px; }
+    .logo .cg-icon { width: 34px; height: 34px; }
+    .logo small { font-weight: 500; font-size: 18px; color: var(--ink-2); }
+    header .grow { flex: 1; }
+    .mine { display: none; align-items: center; gap: 8px; border: var(--outline) solid var(--ink); background: var(--paper); border-radius: 999px; padding: 3px 14px 3px 4px; font-weight: 600; cursor: pointer; box-shadow: var(--lift); }
+    .mine.on { display: inline-flex; }
+    .mine img { width: 38px; height: 38px; border-radius: 50%; background: var(--paper-2); }
+
+    .card { background: var(--paper); border: var(--outline) solid var(--ink); border-radius: var(--radius); box-shadow: var(--lift); }
+
+    /* ---------- stage ---------- */
+    .stage { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+      background: radial-gradient(120% 80% at 50% 25%, #f4fbfd 0%, #e3f3f8 45%, #f9ecd6 100%); }
+    #view { position: relative; flex: 1; min-height: 0; touch-action: none; cursor: grab; }
+    #view:active { cursor: grabbing; }
+    #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .nametag { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); background: #fff; border: var(--outline) solid var(--ink); border-radius: 999px; padding: 4px 18px; font-weight: 700; font-size: 22px; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+    .nametag:empty { display: none; }
+    .hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: rgba(255, 250, 240, .85); border-radius: 999px; padding: 3px 12px; font-size: 14px; font-weight: 600; color: var(--ink-2); pointer-events: none; white-space: nowrap; transition: opacity .6s; }
+    .hint.gone { opacity: 0; }
+    .moods { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 10px 14px 16px; }
+    .pill { border: var(--outline) solid var(--ink); background: #fff; border-radius: 999px; padding: 5px 14px; font-weight: 600; font-size: 16px; cursor: pointer; }
+    .pill[aria-pressed="true"] { background: var(--sprite); }
+    .nogl { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 30px; font-size: 18px; }
+    .stage.nogl-on .nogl { display: grid; }
+
+    /* ---------- parts ---------- */
+    .parts { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .name { display: flex; align-items: center; gap: 10px; padding: 16px 18px 6px; font-weight: 600; font-size: 18px; }
+    .name input { flex: 1; min-width: 0; border: var(--outline) solid var(--ink); border-radius: 14px; padding: 7px 12px; background: #fff; font-weight: 600; font-size: 18px; }
+    .tabs { display: flex; gap: 6px; padding: 10px 14px 10px; overflow-x: auto; scrollbar-width: none; flex-wrap: wrap; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { border: 2px solid transparent; background: var(--paper-2); border-radius: 999px; padding: 5px 13px; font-weight: 600; font-size: 15px; cursor: pointer; white-space: nowrap; }
+    .tab[aria-selected="true"] { background: #fff; border-color: var(--ink); }
+    .grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; padding: 6px 16px 16px; align-content: start; }
+    .opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 2px solid var(--line); background: #fff; border-radius: 20px; padding: 6px 4px 8px; cursor: pointer; transition: transform .12s; }
+    .opt:hover { transform: translateY(-2px); border-color: var(--ink-3); }
+    .opt.on { border: var(--outline) solid var(--ink); background: #fff7dc; padding: 5px 3px 7px; }
+    .opt.on::after { content: ''; position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3L15 6.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat; border: 2px solid var(--ink); }
+    .opt .pic { width: 84px; height: 84px; display: grid; place-items: center; }
+    .opt .pic img { width: 84px; height: 84px; }
+    .opt .pic .wait { width: 26px; height: 26px; border-radius: 50%; background: var(--paper-2); animation: pulse 1s ease-in-out infinite alternate; }
+    @keyframes pulse { to { transform: scale(1.35); opacity: .5; } }
+    .opt .swatch { width: 62px; height: 62px; border-radius: 50%; border: var(--outline) solid var(--ink); box-shadow: inset -6px -8px 0 rgba(192, 122, 74, .18); }
+    .opt .lbl { font-weight: 600; font-size: 14px; line-height: 1.15; text-align: center; }
+
+    .actions { border-top: 2px solid var(--line); padding: 12px 16px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn { border: var(--outline) solid var(--ink); background: #fff; border-radius: 16px; padding: 7px 14px; font-weight: 600; font-size: 16px; cursor: pointer; box-shadow: 0 3px 0 rgba(90, 58, 34, .18); }
+    .btn:active { transform: translateY(2px); box-shadow: none; }
+    .btn.main { background: var(--leaf); color: #fff; text-shadow: 0 1px 0 rgba(60, 100, 40, .6); }
+    .actions .grow { flex: 1; }
+    .share { width: 100%; display: flex; gap: 8px; align-items: center; font-size: 15px; color: var(--ink-2); flex-wrap: wrap; }
+    .share input { flex: 1; min-width: 150px; border: 2px solid var(--line); border-radius: 12px; padding: 6px 10px; background: var(--paper-2); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+    .soon { width: 100%; font-size: 14px; color: var(--ink-3); }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink); color: #fff; border-radius: 999px; padding: 9px 20px; font-weight: 600; transition: .25s; pointer-events: none; z-index: 10; }
+    .toast.on { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto auto auto; padding: 12px 12px 20px; gap: 12px; height: auto; min-height: 0; }
+      .stage { min-height: 0; height: 64vh; max-height: 560px; }
+      .logo { font-size: 21px; } .logo small { display: none; }
+      .tabs { flex-wrap: nowrap; }
+      .grid { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+      .opt .pic, .opt .pic img { width: 72px; height: 72px; }
+      .moods { padding: 6px 6px 10px; gap: 5px; flex-wrap: nowrap; } .pill { padding: 3px 9px; font-size: 14px; }
+      .nametag { top: 10px; font-size: 18px; padding: 2px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo" id="logo"><span>Chibi Galaxy</span><small>· Character Studio</small></div>
+      <div class="grow"></div>
+      <button class="mine" id="mine" title="Load my saved chibi"><img alt=""><span></span></button>
+    </header>
+
+    <section class="card stage" id="stage" aria-label="Your chibi">
+      <div id="view"><div class="nametag" id="nametag"></div><div class="hint">Drag to spin · tap to boop</div></div>
+      <div class="moods" id="moods" role="group" aria-label="Try a mood"></div>
+      <div class="nogl">This browser can't show 3D, so the preview is off. You can still pick parts and save a code.</div>
+    </section>
+
+    <section class="card parts" aria-label="Parts">
+      <label class="name">Name <input id="name" maxlength="16" placeholder="Give it a name" autocomplete="off"></label>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="grid" id="grid"></div>
+      <div class="actions">
+        <button class="btn" id="random">Surprise me</button>
+        <button class="btn" id="reset">Start over</button>
+        <div class="grow"></div>
+        <button class="btn main" id="save">Save my chibi</button>
+        <div class="share">Code <input id="code" readonly aria-label="Your chibi's code"><button class="btn" id="copy">Copy link</button><button class="btn" id="load">Use a code</button></div>
+        <div class="soon">Coming soon: claim your account so your chibi joins the island during the live.</div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/js/creator.js"></script>
+</body>
+</html>

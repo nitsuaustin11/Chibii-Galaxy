@@ -8,21 +8,26 @@ const MOUTH = '#d65a4c';
 const TONGUE = '#f59c98';
 const TEAR = '#8fd3f4';
 
+
 export const MOODS = ['content', 'happy', 'joy', 'sad', 'surprised'];
 
 export class Face {
   /**
-   * opts.size: canvas pixels. opts.mouth: false for beaked species (the beak is 3D).
-   * opts.mask: color of a face patch (owl-deer), or null. opts.cheek: blush color.
+   * opts.size: canvas pixels. opts.mouth: 'smile' | 'cat' | 'tiny' | 'none' (beaks are 3D, so 'none').
+   * opts.eyes: 'dot' | 'shiny' | 'small' | 'brows'. opts.mark: { type: 'mask'|'hood'|'belly', color } or null.
+   * opts.cheek: blush color. eyeGap / eyeY: where the eyes sit, in -1..1 face units.
    */
-  constructor({ size = 256, mouth = true, mask = null, cheek = '#f39c9a', eyeGap = 0.3, eyeY = 0.08 } = {}) {
+  constructor({ size = 256, mouth = 'smile', eyes = 'dot', mark = null, mask = null, cheek = '#f6a5a0', eyeGap = 0.42, eyeY = 0.12 } = {}) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = size;
     this.g = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
-    Object.assign(this, { size, mouth, mask, cheek, eyeGap, eyeY });
+    if (mouth === true) mouth = 'smile';
+    if (mouth === false) mouth = 'none';
+    if (mask && !mark) mark = { type: 'mask', color: mask };
+    Object.assign(this, { size, mouth, eyes, mark, cheek, eyeGap, eyeY });
     this.mood = null;
     this.blink = false;
     this.draw('happy');
@@ -71,25 +76,34 @@ export class Face {
     const g = this.g;
     g.clearRect(0, 0, this.size, this.size);
     const ex = this.eyeGap, ey = this.eyeY;
+    const style = this.eyes;
+    const mouth = this.mouth;
 
-    if (this.mask) {
+    // markings sit under everything else
+    const mk = this.mark;
+    if (mk?.type === 'mask') {
       // two soft circles around the eyes plus a chin patch, like the owl in austin's sheet
-      for (const s of [-1, 1]) this.ellipse(s * ex * 0.92, ey - 0.02, 0.3, 0.29, this.mask);
-      this.ellipse(0, ey - 0.24, 0.36, 0.24, this.mask);
+      for (const s of [-1, 1]) this.ellipse(s * ex * 0.9, ey - 0.01, 0.31, 0.3, mk.color);
+      this.ellipse(0, ey - 0.2, 0.42, 0.24, mk.color);
+    } else if (mk?.type === 'hood') {
+      // a rounded face window, like the penguin, lion and yak
+      this.ellipse(0, ey - 0.07, ex + 0.36, 0.42, mk.color);
+    } else if (mk?.type === 'belly') {
+      this.ellipse(0, ey - 0.9, 0.62, 0.48, mk.color);
     }
 
-    // cheeks
+    // cheeks: soft pink ovals just under and outside the eyes
     const blush = mood === 'joy' ? 1 : mood === 'sad' ? 0.55 : 0.85;
     for (const s of [-1, 1]) {
-      const [cx, cy] = this.P(s * (ex + 0.2), ey - 0.2);
-      const r = this.W(0.17);
+      const [cx, cy] = this.P(s * (ex + 0.17), ey - 0.12);
+      const r = this.W(0.13);
       const grd = g.createRadialGradient(cx, cy, 0, cx, cy, r);
       grd.addColorStop(0, hexA(this.cheek, 0.95 * blush));
-      grd.addColorStop(0.55, hexA(this.cheek, 0.75 * blush));
+      grd.addColorStop(0.6, hexA(this.cheek, 0.8 * blush));
       grd.addColorStop(1, hexA(this.cheek, 0));
       g.save();
       g.translate(cx, cy);
-      g.scale(1, 0.62);
+      g.scale(1, 0.66);
       g.translate(-cx, -cy);
       g.fillStyle = grd;
       g.beginPath();
@@ -98,50 +112,70 @@ export class Face {
       g.restore();
     }
 
-    const openEye = (s, r = 1) => {
-      const x = s * ex;
-      if (blink) { this.stroke([[x - 0.09, ey], [x, ey - 0.03], [x + 0.09, ey]], 0.04); return; }
-      this.ellipse(x, ey, 0.1 * r, 0.13 * r, EYE);
-      this.ellipse(x - 0.032 * r, ey + 0.048 * r, 0.042 * r, 0.045 * r, '#ffffff');
-      this.ellipse(x + 0.036 * r, ey - 0.056 * r, 0.018 * r, 0.018 * r, '#ffffff');
+    // round, glossy dot eyes (austin's sheet), a little bigger when shiny
+    const eyeR = style === 'shiny' ? 0.118 : style === 'small' ? 0.075 : 0.095;
+    const openEye = (s, k = 1) => {
+      const x = s * ex, r = eyeR * k;
+      if (blink) { this.stroke([[x - r, ey], [x, ey - r * 0.35], [x + r, ey]], 0.036); return; }
+      this.ellipse(x, ey, r, r * 1.1, EYE);
+      this.ellipse(x - r * 0.3, ey + r * 0.4, r * (style === 'shiny' ? 0.42 : 0.38), r * (style === 'shiny' ? 0.42 : 0.38), '#ffffff');
+      this.ellipse(x + r * 0.38, ey - r * 0.45, r * 0.17, r * 0.17, '#ffffff');
+      if (style === 'shiny') this.ellipse(x + r * 0.1, ey - r * 0.1, r * 0.1, r * 0.1, 'rgba(255,255,255,.7)');
+    };
+    const brows = (lift = 0) => {
+      if (style !== 'brows') return;
+      for (const s of [-1, 1]) this.stroke([[s * (ex - 0.07), ey + 0.2 + lift], [s * (ex + 0.06), ey + 0.17 + lift]], 0.026, '#c99a6c');
+    };
+    const arcEye = (s, up) => {
+      const x = s * ex, w = Math.max(0.075, eyeR * 0.95);
+      this.stroke(up ? [[x - w, ey - 0.02], [x, ey + 0.08], [x + w, ey - 0.02]] : [[x - w, ey + 0.02], [x, ey - 0.06], [x + w, ey + 0.02]], 0.036);
+    };
+    const my = ey - 0.11; // where the mouth sits: just under the eye line, tiny
+    const smallSmile = (w = 0.06) => this.stroke([[-w, my + 0.015], [0, my - 0.04], [w, my + 0.015]], 0.03);
+    const catMouth = () => {
+      for (const s of [-1, 1]) this.stroke([[0, my + 0.01], [s * 0.035, my - 0.04], [s * 0.07, my + 0.01]], 0.028);
     };
 
     if (mood === 'happy') {
-      openEye(-1); openEye(1);
-      if (this.mouth) this.openMouth(0, ey - 0.2, 0.17, 0.12);
+      openEye(-1); openEye(1); brows();
+      if (mouth === 'smile') this.openMouth(0, my + 0.02, 0.11, 0.075);
+      else if (mouth === 'cat') catMouth();
+      else if (mouth === 'tiny') smallSmile(0.055);
     } else if (mood === 'content') {
-      for (const s of [-1, 1]) this.stroke([[s * ex - 0.1, ey + 0.02], [s * ex, ey - 0.07], [s * ex + 0.1, ey + 0.02]], 0.04);
-      if (this.mouth) this.stroke([[-0.06, ey - 0.18], [0, ey - 0.24], [0.06, ey - 0.18]], 0.036);
+      arcEye(-1, false); arcEye(1, false); brows();
+      if (mouth === 'cat') catMouth();
+      else if (mouth !== 'none') smallSmile(0.045);
     } else if (mood === 'joy') {
-      for (const s of [-1, 1]) this.stroke([[s * ex - 0.1, ey - 0.03], [s * ex, ey + 0.09], [s * ex + 0.1, ey - 0.03]], 0.044);
-      if (this.mouth) this.openMouth(0, ey - 0.18, 0.25, 0.18);
+      arcEye(-1, true); arcEye(1, true); brows(0.02);
+      if (mouth !== 'none') this.openMouth(0, my + 0.03, 0.16, 0.115);
     } else if (mood === 'sad') {
       for (const s of [-1, 1]) {
         // worried brows (inner ends up) and droopy closed eyes
-        this.stroke([[s * (ex + 0.1), ey + 0.15], [s * (ex - 0.08), ey + 0.22]], 0.032);
-        this.stroke([[s * ex - 0.09, ey - 0.02], [s * ex, ey + 0.05], [s * ex + 0.09, ey - 0.02]], 0.04);
+        this.stroke([[s * (ex + 0.09), ey + 0.14], [s * (ex - 0.07), ey + 0.2]], 0.028);
+        this.stroke([[s * ex - 0.08, ey - 0.02], [s * ex, ey + 0.045], [s * ex + 0.08, ey - 0.02]], 0.034);
         // tear at the outer corner
-        const tx = s * (ex + 0.08), ty = ey - 0.1;
+        const tx = s * (ex + 0.07), ty = ey - 0.09;
         const g2 = this.g;
         const [px, py] = this.P(tx, ty);
-        const r = this.W(0.04);
+        const r = this.W(0.035);
         g2.beginPath();
         g2.moveTo(px, py - r * 2.2);
         g2.quadraticCurveTo(px + r * 1.2, py - r * 0.3, px, py + r);
         g2.quadraticCurveTo(px - r * 1.2, py - r * 0.3, px, py - r * 2.2);
         g2.fillStyle = TEAR;
         g2.fill();
-        g2.lineWidth = this.W(0.012);
+        g2.lineWidth = this.W(0.01);
         g2.strokeStyle = '#4f9bc4';
         g2.stroke();
       }
-      if (this.mouth) this.stroke([[-0.08, ey - 0.21], [-0.04, ey - 0.18], [0, ey - 0.21], [0.04, ey - 0.18], [0.08, ey - 0.21]], 0.032);
+      if (mouth !== 'none') this.stroke([[-0.06, my - 0.02], [-0.03, my + 0.005], [0, my - 0.02], [0.03, my + 0.005], [0.06, my - 0.02]], 0.028);
     } else if (mood === 'surprised') {
       openEye(-1, 1.15); openEye(1, 1.15);
-      this.stroke([[ex - 0.09, ey + 0.24], [ex, ey + 0.29], [ex + 0.09, ey + 0.25]], 0.032);
-      if (this.mouth) {
-        this.ellipse(0, ey - 0.22, 0.05, 0.062, INK);
-        this.ellipse(0, ey - 0.226, 0.032, 0.042, MOUTH);
+      this.stroke([[ex - 0.08, ey + 0.23], [ex, ey + 0.27], [ex + 0.08, ey + 0.24]], 0.028);
+      this.stroke([[-ex + 0.08, ey + 0.23], [-ex, ey + 0.27], [-ex - 0.08, ey + 0.24]], 0.028);
+      if (mouth !== 'none') {
+        this.ellipse(0, my - 0.02, 0.04, 0.05, INK);
+        this.ellipse(0, my - 0.025, 0.026, 0.034, MOUTH);
       }
     }
     this.texture.needsUpdate = true;
@@ -168,7 +202,7 @@ export class Face {
     g.fillStyle = TONGUE;
     g.fill();
     g.restore();
-    g.lineWidth = this.W(0.032);
+    g.lineWidth = this.W(0.026);
     g.lineJoin = 'round';
     g.strokeStyle = INK;
     g.stroke(path);

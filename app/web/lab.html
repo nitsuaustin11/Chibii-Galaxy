@@ -14,10 +14,11 @@
 </head>
 <body>
   <!-- Every buddy species, every mood, and the central chibi's growth stages, side by side. -->
-  <div id="info">Character lab · back row: central chibi stages · middle: species · front: moods</div>
+  <div id="info">Character lab · back row: central chibi stages · middle: starters from austin's sheets · front: moods</div>
   <script type="module">
     import * as THREE from 'three';
-    import { Chibi, SPECIES_NAMES, centralSpec } from '/js/three/chibi.js';
+    import { Chibi, centralSpec, closeupSpec } from '/js/three/chibi.js';
+    import { STARTERS } from '/js/three/parts.js';
     import { MOODS } from '/js/three/face.js';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -27,16 +28,21 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
     const q = new URLSearchParams(location.search);
-    const zoom = { species: [[0, 2.6, 12], [0, 0.75, 0]], moods: [[0, 2.4, 13.5], [0, 0.7, 4.2]], stages: [[0, 2.8, 9], [0, 1, -5]] }[q.get('row')];
+    const zoom = { species: [[0, 3.4, 15], [0, 0.6, 0.6]], moods: [[0, 2.4, 13.5], [0, 0.7, 4.2]], stages: [[0, 2.8, 9], [0, 1, -5]] }[q.get('row')];
     camera.position.set(...(zoom ? zoom[0] : [0, 5.5, 24]));
     camera.lookAt(...(zoom ? zoom[1] : [0, 1.2, -1]));
 
     const actors = [];
     const place = (c, x, z, s) => { c.root.position.set(x, 0, z); c.root.scale.setScalar(s); scene.add(c.root); actors.push(c); return c; };
-    const tints = ['cream', 'butter', 'cream', 'peach', 'cream', 'pink', 'sky', 'mint'];
-    SPECIES_NAMES.forEach((kind, i) => place(new Chibi({ kind, tint: tints[i], accessory: ['none', 'flower', 'none', 'none', 'bow', 'leaf', 'none', 'none'][i], ink: 0.034, segs: 32, faceSize: 256 }), -7 + i * 2, 0, 1.25));
+    if (q.get('row') === 'grid') {
+      // every starter, straight on, 5 across
+      camera.fov = +(q.get('fov') || 14); camera.position.set(+(q.get('x') || 0), +(q.get('y') || 2.1), 60); camera.lookAt(+(q.get('x') || 0), +(q.get('y') || 2.1), 0); camera.updateProjectionMatrix();
+      STARTERS.forEach((st, i) => { const c = place(new Chibi(closeupSpec(st.design)), -5.6 + (i % 5) * 2.8, 0, 1.1); c.root.position.y = 5.7 - Math.floor(i / 5) * 2.45; });
+    } else {
+    STARTERS.forEach((st, i) => place(new Chibi(closeupSpec(st.design)), -8.1 + (i % 10) * 1.8, i < 10 ? -0.4 : 1.6, 1.15));
     for (let s = 0; s < 6; s++) place(new Chibi(centralSpec(s)), -6.5 + s * 2.6, -5, 1.45);
-    MOODS.forEach((m, i) => place(new Chibi({ kind: 'sprout', tint: 'cream', ink: 0.03, segs: 40, faceSize: 512 }), -4.4 + i * 2.2, 4.2, 1.2).feel(m, 1e9));
+    MOODS.forEach((m, i) => place(new Chibi(closeupSpec(STARTERS[[0, 6, 9, 10, 15][i]].design)), -4.4 + i * 2.2, 4.2, 1.2).feel(m, 1e9));
+    }
 
     const clock = new THREE.Clock();
     let t = 0;
@@ -44,7 +50,7 @@
     function frame() {
       const dt = Math.min(0.05, clock.getDelta());
       t += dt;
-      for (const a of actors) a.update(dt, t, camera);
+      for (const a of actors) { const y = a.root.position.y; a.update(dt, t, camera, () => y); }
       renderer.render(scene, camera);
       if (!still || t < 1.5) requestAnimationFrame(frame);
       else document.body.dataset.ready = '1';

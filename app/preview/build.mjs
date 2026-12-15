@@ -24,3 +24,14 @@ const html = fs.readFileSync(path.join(dir, 'page.html'), 'utf8').replace('/*CSS
 fs.mkdirSync(path.join(dir, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(dir, 'dist/preview.html'), html);
 console.log('wrote preview/dist/preview.html', (html.length / 1024).toFixed(0), 'KB');
+
+// The public Character Studio as its own single page (same parts library, no server needed).
+const studio = await build({ entryPoints: [path.join(dir, '../web/js/creator.js')], bundle: true, write: false, format: 'esm', target: 'es2022', minify: true });
+const sjs = studio.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+let page = fs.readFileSync(path.join(dir, '../web/creator.html'), 'utf8');
+page = page
+  .replace(/<script type="importmap">.*?<\/script>\n/, '')
+  .replace('<link rel="stylesheet" href="/css/theme.css">', () => `<style>${css}</style>`)
+  .replace('<script type="module" src="/js/creator.js"></script>', () => `<script type="module">${sjs}</script>`);
+fs.writeFileSync(path.join(dir, 'dist/creator.html'), page);
+console.log('wrote preview/dist/creator.html', (page.length / 1024).toFixed(0), 'KB');

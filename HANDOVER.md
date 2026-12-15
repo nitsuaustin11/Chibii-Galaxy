@@ -83,7 +83,8 @@ npm run preview:build    # writes preview/dist/preview.html (self-contained prev
 | `/control` | Connect to a streamer who is LIVE now (type their username → Connect), simulator buttons, and a live log |
 | `/studio` | All 4 panes on a 1920×1080 canvas. Press **E** to drag, resize or hide panes. |
 | `/w/chibi`, `/w/viewers`, `/w/sprites`, `/w/bars` | Each pane on its own page. `?view=<id>` pins one screen. `?bg=green` gives a chroma background. |
-| `/lab.html` | v2 character lab: every buddy species, every chibi stage and every mood side by side (`?row=species`, `?row=stages`, `?row=moods` zoom in). |
+| `/creator.html` | **Character Studio** (public page): build a chibi from the parts library, try moods, save it on the device, share a code/link. |
+| `/lab.html` | v2 character lab: the 20 starters, every chibi stage and every mood side by side (`?row=grid` shows the starters straight on; `?row=species`, `?row=stages`, `?row=moods` zoom in). |
 
 The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it on a real LIVE on
 2026-12-15, and it worked.**
@@ -103,12 +104,20 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   - `js/three/` is the v2 3D code. three.js r187 is an npm dependency, served from `node_modules` at `/vendor/three` through an import map in the HTML pages (works offline on stream day).
     - `toon.js`: toon shading with warm shadows and the brown ink outlines.
     - `face.js`: faces painted on a canvas texture, 5 moods (content, happy, joy, sad, surprised) from austin's emotion reel, plus blinking.
-    - `chibi.js`: the creatures, built from lathe shapes. 8 species from austin's sheet (sprout, fox, owl-deer, chick, bunny-bird, bunny, bear, cat). `specFor(id)` gives every viewer the same buddy forever; `centralSpec(stage)` dresses the central chibi per stage.
+    - `parts.js`: the **parts library**. A character is a small *design* record, one pick per slot:
+      body (7), color (12), ears & horns (15), head (9), eyes (4), mouth (5), markings (4), arms (4), feet (4), extras (4).
+      Also the 20 **starters** copied from austin's chibi sheets, the share code (`CG1-` + one character per slot),
+      and `designFor(id)` (a viewer's buddy: a starter with a seeded color/extra, same every stream).
+      To add a part: add it to `SLOTS` here, then draw it in `chibi.js` (`build()` has one `case` per option).
+    - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` dresses the central chibi per stage; `closeupSpec(design)` is the sharper version for the studio.
     - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, sprites that pop off the chibi and fly into its growth bar, and reactions to game events.
-    - `portrait.js`: renders a viewer's buddy once to a picture for the flat panes (leaderboard, keeper card, banners).
+    - `portrait.js`: renders a viewer's buddy (or any design) once to a picture for the flat panes and the studio's thumbnails.
+  - `creator.html` + `js/creator.js`: the public **Character Studio** (no server calls; saves to the browser's localStorage key `chibi-galaxy.my-chibi`).
   - `js/icons.js`: the one SVG icon set used everywhere.
   - `css/theme.css`: v2 tokens and the quiet card style. The Fredoka font is local (`web/assets/fonts/`).
 - **Preview** (`preview/`): esbuild bundles the real engine, three.js and the font into one HTML file with a mock client.
+  `npm run preview:build` also writes `preview/dist/creator.html`, the studio as one file.
+  - Character Studio: https://claude.ai/artifact/75bgZwYVtSzbQCbwwStTVB
   - v2: https://claude.ai/artifact/8oA5QYUEQd4SE1f1JwuFJ1
   - v1 (left as it was): https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK
 - **Art** (`web/assets/`): v2 loads none of it (everything is drawn in code); it stays for v1 and as reference.
@@ -147,7 +156,11 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   - How the central chibi looks per stage: spotted egg, eggshell hat, plain, with feet, flower, crown.
   - The chibi's mood follows the room: happy while people help, content after 12 quiet seconds, sad after
     2.5 quiet minutes (the egg stays content).
-  - Each viewer's buddy species and color are picked from their id.
+  - Each viewer's buddy is one of the 20 starters (with a seeded color and extra), picked from their id.
+  - Character Studio: the 20 starters and their names, the part names, the "Surprise me" rules, and the
+    "Coming soon: claim your account…" line. The crown and eggshell are kept out of the studio as
+    growth rewards for the central chibi.
+  - Cuteness pass on every face: eyes wider apart and a bit higher, rounder with bigger shine, tiny mouth, cheeks closer to the eyes (matched to austin's sheets).
   - Every comment earns 10 sprites, even short or repeated ones (only stones check length and repeats).
     Fine as is, or should spam earn nothing?
 
@@ -157,7 +170,13 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 2. Confirm the existing-follower fix on a real LIVE: a follower's keeper card should say "follower".
 3. Set up Firestore once austin provides the service-account key locally (see section 3).
 4. Merge PR 1 when austin is happy.
-5. Later: the central chibi's own growth design, more art as austin sends it, and the separate overlay product.
+5. Character Studio → accounts (austin's plan): a standalone site where a viewer claims their TikTok name,
+   makes their chibi, sees their profile and spends upgrades with buttons. The pieces are ready on the
+   game side: the profile would store a `design` (the same record as `parts.js`), the server sends it with
+   the viewer, and `world.js` already passes `u.design` to `specFor`. Needs: a claim/login method (ask
+   austin), a `design` field on the profile, and an endpoint to save it.
+6. More parts as austin sends sheets (each new option is a few lines in `parts.js` + `chibi.js`).
+7. Later: the central chibi's own growth design, more art as austin sends it, and the separate overlay product.
 
 ## 9. Reference links
 
@@ -166,6 +185,7 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
 - TikTok LIVE event source research: https://claude.ai/artifact/6YytYjtXvmRwo2Me48hFng. In short, there is no official API. `tiktok-live-connector` and Euler Stream are the practical route, behind the swappable source.
 - Live preview v2 (pretend viewers, real engine): https://claude.ai/artifact/8oA5QYUEQd4SE1f1JwuFJ1
 - Live preview v1: https://claude.ai/artifact/S642UG7sgDYQFowXgvt2fK
+- Character Studio (public page, one file): https://claude.ai/artifact/75bgZwYVtSzbQCbwwStTVB
 - Old version (reference only): the Python files at this repo's root.
 
 ## 10. Working with austin

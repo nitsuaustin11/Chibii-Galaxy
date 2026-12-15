@@ -351,7 +351,7 @@ export class ChibiWorld {
   }
 
   arrive(u) {
-    const c = new Chibi(specFor(u.id));
+    const c = new Chibi(specFor(u.id, u.design)); // u.design: a viewer's own studio design, once accounts exist
     const [x, z] = this.freeSpot();
     c.root.position.set(x, 0, z);
     c.root.scale.setScalar(BUDDY_SCALE);

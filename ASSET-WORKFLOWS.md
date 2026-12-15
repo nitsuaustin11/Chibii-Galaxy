@@ -14,7 +14,7 @@ meadow, the sprites and every icon are drawn in code:
 
 | What | Where | Cost to add more |
 | --- | --- | --- |
-| New buddy species (shape, ears, beak, antlers, colors) | `app/web/js/three/chibi.js` | 0 credits, one short Claude session each |
+| New character part (body, ears, horns, head-top, face, feet, extra, color) for the Character Studio and the buddies | `app/web/js/three/parts.js` + `chibi.js` | 0 credits, a few lines each |
 | New mood (face) | `app/web/js/three/face.js` | 0 credits |
 | New chibi stage look (hat, crown, flower...) | `centralSpec()` in `chibi.js` | 0 credits |
 | Scenery (trees, flowers, rocks) | `app/web/js/three/world.js` | 0 credits |
@@ -68,6 +68,7 @@ Not recommended:
 | Date | Workflow | Model | Runs | Credits before | Credits after | Per run |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | Balance check only | — | 0 | 1,010 | 1,010 | — |
+| 2026-12-15 | Character Studio + parts library (step 1, built in code) | — | 0 | 1,010 | 1,010 | — |
 
 ## Price quotes (free; Higgsfield quotes without running anything, 2026-12-15)
 
