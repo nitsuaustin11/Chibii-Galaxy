@@ -91,8 +91,9 @@ function smoothNormals(g) {
 }
 
 // ---------------------------------------------------------------- sprites
-// Each sprite pops out of the chibi, then flies up into the growth bar (target), so viewers see
-// their taps turn into sprites that fill the bar. Celebration bursts (home = false) just pop and fade.
+// Each sprite pops out of the buddy of the viewer who earned it, then flies up into the growth bar
+// (target), so viewers see their own taps fill the bar that grows the chibi. Celebration bursts
+// (home = false) just pop and fade.
 class Sprites {
   constructor(scene, max = 160) {
     const geo = sparkleGeometry(0.085);
@@ -144,6 +145,7 @@ class Sprites {
         if (!s.from) {
           s.from = s.p.clone();
           s.ctrl = s.p.clone().lerp(this.target, 0.25).add(new THREE.Vector3(0, 0.8, 0));
+          s.fly += Math.min(0.5, s.p.distanceTo(this.target) * 0.035); // from far away it takes a little longer
         }
         const u = Math.min(1, (s.age - s.pop) / s.fly);
         if (u >= 1) { this.arrived++; continue; }
@@ -189,6 +191,10 @@ export class ChibiWorld {
     this.arrivals = []; // viewers waiting to land, one at a time so a rush still looks like a rain of chibis
     this.held = new Map(); // viewers whose welcome card is showing: they land when it ends
     this.field = { k: 1, target: 1, shrinkSince: 0 };
+    this.camHome = { pos: new THREE.Vector3(0, 3.4, 12.6), look: new THREE.Vector3(0, 1.3, 0) };
+    this.spot = { id: null, w: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() }; // the spotlight camera
+    this.spriteQueue = []; // { id, n, power }: sprites waiting to pop out of a buddy (or the chibi)
+    this.spriteAim = null; // growth bar end, in pane pixels
     this.lastActive = -999;
     this.stage = -1;
     this.central = null;
@@ -326,8 +332,9 @@ export class ChibiWorld {
     });
     for (const m of [...meshes, tufts]) m.instanceMatrix.needsUpdate = true;
     // camera pulls back with the field, so the island fills the pane the same way
-    this.camera.position.set(0, 3.4 * k, 12.6 * k);
-    this.camera.lookAt(0, 1.3 + (k - 1) * 0.35, 0);
+    this.camHome.pos.set(0, 3.4 * k, 12.6 * k);
+    this.camHome.look.set(0, 1.3 + (k - 1) * 0.35, 0);
+    this.placeCamera();
     if (this.central) this.central.root.scale.setScalar(this.centralScale());
     for (const b of this.buddies.values()) if (!b.leaving) b.chibi.root.scale.setScalar(this.buddyScale());
   }
@@ -359,15 +366,49 @@ export class ChibiWorld {
     return (1.4 + step * 0.034) * (1 + (fieldK - 1) * 0.22);
   }
 
-  /** Pane pixel -> world point on the plane z = planeZ (used to aim sprites at the HTML growth bar). */
-  screenToWorld(x, y, planeZ = 1.2) {
+  /** Pane pixel -> world point on the plane z = planeZ (used to aim sprites at the HTML growth bar).
+   *  Never closer than 4 to the camera, so it still works while the spotlight camera is up close. */
+  screenToWorld(x, y, planeZ = 1.2, out = new THREE.Vector3()) {
     const p = new THREE.Vector3((x / this.width) * 2 - 1, 1 - (y / this.height) * 2, 0.5).unproject(this.camera);
     const dir = p.sub(this.camera.position).normalize();
-    return this.camera.position.clone().addScaledVector(dir, (planeZ - this.camera.position.z) / dir.z);
+    const d = Math.max(4, (planeZ - this.camera.position.z) / dir.z);
+    return out.copy(this.camera.position).addScaledVector(dir, d);
   }
 
-  /** Where flying sprites go: the end of the growth bar's fill, in pane pixels. */
-  setSpriteTarget(x, y) { this.sprites.target.copy(this.screenToWorld(x, y)); }
+  /** Where flying sprites go: the end of the growth bar's fill, in pane pixels (re-aimed every frame). */
+  setSpriteTarget(x, y) { this.spriteAim = { x, y }; }
+
+  // ---------------------------------------------------------------- spotlight camera
+  /** Fly the camera in to one buddy, face-on, and follow it. focus(null) flies back out. */
+  focus(id) {
+    const b = id && this.buddies.get(id);
+    this.spot.id = b && !b.leaving ? id : null;
+    if (b) { b.chibi.target = null; b.chibi.feel('joy', 1.6); }
+    return !!this.spot.id;
+  }
+
+  /** Buddies the spotlight could pick: landed, staying, and not hidden behind the big chibi. */
+  spotCandidates() {
+    const ck = this.centralScale();
+    const out = [];
+    for (const [id, b] of this.buddies) {
+      const p = b.chibi.root.position;
+      if (b.leaving || b.chibi.hy !== 0 || this.clock - b.born < 2) continue;
+      if (p.z < 0.6 && Math.abs(p.x) < 0.8 * ck + 0.4) continue;
+      out.push(id);
+    }
+    return out;
+  }
+
+  /** Mix the normal camera and the spotlight camera (w: 0 = normal, 1 = spotlight). */
+  placeCamera() {
+    const s = this.spot;
+    const e = s.w * s.w * (3 - 2 * s.w);
+    const h = this.camHome;
+    this.camera.position.lerpVectors(h.pos, s.pos, e);
+    this._look = (this._look || new THREE.Vector3()).lerpVectors(h.look, s.look, e);
+    this.camera.lookAt(this._look);
+  }
 
   chibiTop() {
     const c = this.central;
@@ -436,7 +477,7 @@ export class ChibiWorld {
     c.hy = 2.6 * Math.sqrt(fieldK); // plops in from above
     c.speed = 0.7 + Math.random() * 0.35;
     this.scene.add(c.root);
-    this.buddies.set(u.id, { id: u.id, chibi: c, nickname: u.nickname, lv: u.lv || 1, lastActive: this.clock, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false });
+    this.buddies.set(u.id, { id: u.id, chibi: c, nickname: u.nickname, lv: u.lv || 1, lastActive: this.clock, born: this.clock, idleUntil: this.clock + 1.5 + Math.random() * 2, leaving: false });
     return c;
   }
 
@@ -485,7 +526,8 @@ export class ChibiWorld {
   fx(f) {
     const c = this.central;
     if (!c) return;
-    const b = f.user && this.buddies.get(f.user.id);
+    const uid = f.user?.id;
+    const b = uid && this.buddies.get(uid);
     if (b && !b.leaving) {
       b.lastActive = this.clock;
       b.chibi.hop(f.kind === 'gain' ? 0.22 : 0.4);
@@ -497,16 +539,14 @@ export class ChibiWorld {
       case 'gain':
         this.lastActive = this.clock;
         if (f.reason === 'like') {
-          c.kick(0.05 + Math.min(10, f.amount) * 0.006);
-          this.queueSprites(Math.min(3, 1 + Math.floor(Math.log10(1 + f.amount))));
+          this.queueSprites(Math.min(3, 1 + Math.floor(Math.log10(1 + f.amount))), 1, uid);
           if (c.mood !== 'joy') c.feel('happy', 2);
         } else if (f.reason === 'comment') {
-          c.kick(0.06);
-          this.queueSprites(2);
+          this.queueSprites(2, 1, uid);
         } else if (f.reason === 'gift') {
-          this.queueSprites(Math.min(24, 6 + Math.floor(f.amount / 500)), 1.3);
+          this.queueSprites(Math.min(24, 6 + Math.floor(f.amount / 500)), 1.3, uid);
         } else {
-          this.queueSprites(1);
+          this.queueSprites(1, 1, uid);
         }
         break;
       case 'likeShout':
@@ -530,9 +570,31 @@ export class ChibiWorld {
   }
 
   // like bursts can arrive dozens a second: spread sprites out so it reads as a stream, not a blob
-  queueSprites(n, power = 1) {
-    this.pendingSprites = Math.min(40, (this.pendingSprites || 0) + n);
-    this.spritePower = Math.max(this.spritePower || 1, power);
+  queueSprites(n, power = 1, id = null) {
+    const q = this.spriteQueue;
+    const last = q[q.length - 1];
+    if (last && last.id === id) { last.n += n; last.power = Math.max(last.power, power); } else q.push({ id, n, power });
+    let total = q.reduce((a, x) => a + x.n, 0);
+    while (total > 40 && q.length > 1) total -= q.shift().n; // too many waiting: drop the oldest
+    if (total > 40) q[0].n = 40;
+  }
+
+  /** Where a viewer's sprites pop out: the top of their buddy, or the big chibi if their buddy isn't here. */
+  spriteSource(id) {
+    const b = id && this.buddies.get(id);
+    if (b && !b.leaving && b.chibi.hy === 0) return { p: b.chibi.headPosition(), power: 0.55, buddy: b };
+    return { p: this.chibiTop(), power: 1 };
+  }
+
+  /** Every buddy on the island with where its head is on screen (for the name tags). */
+  onField() {
+    const out = [];
+    for (const [id, b] of this.buddies) {
+      if (b.leaving) continue;
+      const p = this.toScreen(b.chibi.headPosition());
+      if (p.visible && b.chibi.root.visible) out.push({ id, nickname: b.nickname, lv: b.lv, x: p.x, y: p.y, active: b.lastActive });
+    }
+    return out;
   }
 
   /** world point -> pixel position inside the pane */
@@ -561,17 +623,60 @@ export class ChibiWorld {
     this.central?.setBaseMood(this.stage % 20 === 0 ? 'content' : quiet < 12 ? 'happy' : quiet < 150 ? 'content' : 'sad');
     this.central?.update(dt, t, this.camera, groundY);
 
-    // release queued sprites at a steady rate
-    if (this.pendingSprites > 0) {
-      this.spriteAcc = (this.spriteAcc || 0) + dt * 26;
-      const n = Math.min(this.pendingSprites, Math.floor(this.spriteAcc));
-      if (n > 0) {
-        this.spriteAcc -= n;
-        this.pendingSprites -= n;
-        this.sprites.burst(this.chibiTop(), n, this.spritePower);
-        if (!this.pendingSprites) this.spritePower = 1;
-      }
+    // the spotlight camera: follow the buddy, face-on, a little above its eyes
+    const s = this.spot;
+    const sb = s.id && this.buddies.get(s.id);
+    if (s.id && (!sb || sb.leaving)) s.id = null;
+    if (sb) {
+      const p = sb.chibi.root.position;
+      const h = Math.max(0.3, sb.chibi.headPosition().y);
+      const want = this._spotWant || (this._spotWant = new THREE.Vector3());
+      want.set(p.x, h * 1.1, p.z + h * 6); // a little above its eyes, close enough to fill a third of the pane
+      if (s.w === 0) s.pos.copy(want); else s.pos.lerp(want, Math.min(1, dt * 4));
+      want.set(p.x, h * 0.85, p.z); // the buddy sits low in the frame, so its name and numbers fit above it
+      if (s.w === 0) s.look.copy(want); else s.look.lerp(want, Math.min(1, dt * 4));
     }
+    const sw = s.w;
+    s.w = Math.max(0, Math.min(1, s.w + (sb ? dt : -dt) / 0.8));
+    if (s.w !== sw || s.w > 0) this.placeCamera();
+    // up close, hide the buddies standing between the camera and the one in the spotlight
+    const close = sb && s.w > 0.25;
+    for (const [id, b] of this.buddies) {
+      let show = true;
+      if (close && id !== s.id) {
+        // anything nearer the camera than the featured buddy and inside the view gets out of the way
+        const p = b.chibi.root.position, q = sb.chibi.root.position;
+        const dz = p.z - q.z, toCam = this.camera.position.z - p.z;
+        show = !(dz > 0.12 && toCam > -0.5 && Math.abs(p.x - this.camera.position.x) < 0.2 * Math.max(0, toCam) + 0.9);
+      }
+      b.chibi.root.visible = show;
+    }
+
+    // release queued sprites at a steady rate, each from the buddy that earned it
+    if (this.spriteAim) {
+      // aim at the bar on the chibi's plane; during the spotlight, on the featured buddy's plane, so the
+      // sprites don't rush at the camera
+      const e = s.w * s.w * (3 - 2 * s.w);
+      const planeZ = sb ? 1.2 + (sb.chibi.root.position.z - 1.2) * e : 1.2;
+      this.screenToWorld(this.spriteAim.x, this.spriteAim.y, planeZ, this.sprites.target);
+    }
+    const q = this.spriteQueue;
+    if (q.length) {
+      this.spriteAcc = (this.spriteAcc || 0) + dt * 26;
+      while (q.length && this.spriteAcc >= 1) {
+        const head = q[0];
+        const n = Math.min(head.n, Math.floor(this.spriteAcc), 4);
+        this.spriteAcc -= n;
+        head.n -= n;
+        // during the spotlight only the featured viewer's sprites fly (the rest still count, just unseen)
+        if (!this.spot.w || head.id === this.spot.id) {
+          const src = this.spriteSource(head.id);
+          this.sprites.burst(src.p, n, head.power * src.power);
+          src.buddy?.chibi.kick(0.04);
+        }
+        if (head.n <= 0) q.shift();
+      }
+    } else this.spriteAcc = 0
 
     // land waiting buddies one at a time (faster when many are waiting)
     this.arriveAcc = (this.arriveAcc || 0) + dt;
@@ -599,6 +704,9 @@ export class ChibiWorld {
         const k = Math.max(0, (b.goneAt - t) / 0.45);
         c.root.scale.setScalar(this.buddyScale() * k);
         if (k <= 0) { c.dispose(); this.buddies.delete(id); continue; }
+      } else if (id === this.spot.id) {
+        c.target = null; // the spotlight buddy stays put, facing the camera
+        b.idleUntil = t + 1.5;
       } else if (!c.target && t > b.idleUntil && c.hy === 0) {
         const [x, z] = this.freeSpot();
         c.walkTo(x, z);
@@ -611,6 +719,10 @@ export class ChibiWorld {
       if (cl.mesh.position.x > 9) cl.mesh.position.x = -9;
     }
     this.sprites.update(dt);
+    // sprites landing in the growth bar feed the big chibi: it gives a little bounce
+    const got = this.sprites.arrived - (this.lastArrived || 0);
+    this.lastArrived = this.sprites.arrived;
+    if (got > 0 && this.central) this.central.kick(Math.min(0.1, 0.03 + got * 0.012));
     this.renderer.render(this.scene, this.camera);
     this.onFrame?.(t);
   }

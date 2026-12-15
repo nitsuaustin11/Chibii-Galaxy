@@ -113,7 +113,11 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
       and `designFor(id)` (a viewer's buddy: a starter with a seeded color/extra, same every stream).
       To add a part: add it to `SLOTS` here, then draw it in `chibi.js` (`build()` has one `case` per option).
     - `chibi.js`: builds any design from lathe shapes (wool, fluff and mane bodies are pressed into the lathe; the face stays smooth for the sticker). `specFor(id, design)` is a viewer's buddy (their own design once accounts exist, otherwise `designFor(id)`); `centralSpec(stage)` dresses the central chibi per stage; `closeupSpec(design)` is the sharper version for the studio.
-    - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, sprites that pop off the chibi and fly into its growth bar, and reactions to game events.
+    - `world.js`: the island, trees, flowers, clouds, buddies walking and hopping, and reactions to game events.
+      Sprites pop out of the **buddy of the viewer who earned them** and fly into the growth bar; the big chibi
+      bounces as they land (falls back to the big chibi if that viewer's buddy isn't on the island yet).
+      `focus(id)` is the **spotlight camera**: it flies in face-on to one buddy and follows it; buddies between
+      the camera and it step out of view, and only that viewer's sprites fly while it's on.
       Up to **100 buddies** (`MAX_BUDDIES`). The field and camera grow at 25 / 50 / 100 buddies (`FIELD_TIERS`);
       it grows at once and shrinks only after 20s at a smaller size. New buddies land one at a time (faster when
       many are waiting). From 40 buddies on, new ones are built lighter (fewer polygons) to keep the frame rate up.
@@ -168,6 +172,12 @@ The non-technical Mac guide for austin is `app/LIVE-TESTING.md`. **austin ran it
   commented or gifted before, otherwise "Welcome back!". Shown 2.6s (1.5s when others wait), at most 5 waiting
   (older ones skip the card and just land), and it waits while the how-to-play sheet is up.
 - Field size: zooms out at 25 / 50 / 100 buddies (1.4x / 1.8x / 2.4x wider). Lighter buddies from 40 on.
+- Spotlight: every 15s for 5s (austin's numbers), timed to never overlap the how-to sheet (`SPOTLIGHT` in
+  `windows.js`). Who gets it: a viewer on the island who helped in the last 10 minutes, taking turns (longest
+  since their last spotlight first, then most sprites/min). What it shows: name + level, sprites a minute (and a
+  second), Power (sprites per tap, combo, share, idle per minute), Stones (upgrade + power stones), and upgrade
+  levels. Welcome cards wait during it (one already showing lands right away).
+- Name tags on every buddy: in a crowd, names that would cover each other take turns (most recently active first).
 - The "Lv N!" tag over a buddy when it levels up, and the small evolution window (top-left: now → next, "12/20 · round 2").
 - Tap shout-out: 100 likes in 5 minutes, at most one per viewer every 15s.
 - How-to-play: every 45s, shown for 10s.

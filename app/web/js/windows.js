@@ -9,6 +9,9 @@ export const ROTATE_MS = 15_000;
 export const STAGGER_MS = 5_000;
 // "How to play" slides up inside the chibi pane on turn 2. GUESS: every 45s, for 10s.
 export const HOW_TO_PLAY = { everyMs: 45_000, showMs: 10_000, offsetMs: 2 * STAGGER_MS };
+// Spotlight: the chibi pane's camera follows one viewer's buddy with their stats. austin: every 15s for 5s.
+// It starts right after the how-to sheet, so the 10s sheet always falls in a gap between spotlights.
+export const SPOTLIGHT = { everyMs: 15_000, showMs: 5_000, offsetMs: HOW_TO_PLAY.offsetMs + HOW_TO_PLAY.showMs };
 
 export const WINDOWS = [
   {

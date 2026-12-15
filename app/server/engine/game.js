@@ -525,6 +525,10 @@ export class GameEngine extends EventEmitter {
       shareMult: this.shareMult(p),
       shareActive: t ? t.shareUntil > now : false,
       combo: t ? t.lastCombo : 1,
+      // sprites one tap earns right now, and sprites earned in the last minute (the spotlight shows both)
+      tapPower: r1(p.bonuses.likeBase * likeMultiplier(p.levels.like) * (t ? t.lastCombo : 1) * (t && t.shareUntil > now ? this.shareMult(p) : 1)),
+      idlePerMin: Math.round(60 * p.bonuses.idleBase * idleMultiplier(p.levels.idle) * (p.following ? GAME.follow.idleMult : 1)),
+      spm: Math.round(this.spmByViewer?.get(p.id) || 0),
       levels: p.levels,
       following: p.following,
       power: p.power,
@@ -561,6 +565,7 @@ export class GameEngine extends EventEmitter {
     const spritesPerMinute = this.gainLog.reduce((s, [, c]) => s + c, 0);
     const byViewer = new Map();
     for (const [, n, id] of this.gainLog) byViewer.set(id, (byViewer.get(id) || 0) + n);
+    this.spmByViewer = byViewer; // viewer cards read their own sprites/min from here
     const topSpm = [...byViewer.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)

@@ -1,10 +1,11 @@
 // Chibi world pane: the 3D meadow with the central chibi and the buddies of active viewers.
-// On top, kept small: the growth bar, a name chip over whoever just helped, one banner at a time
-// for big moments, and the how-to-play sheet that slides up now and then.
+// On top, kept small: the growth bar, a small name over every buddy (a bigger chip with +sprites over
+// whoever just helped), one banner at a time for big moments, the how-to-play sheet that slides up now
+// and then, and the spotlight: every 15s the camera follows one viewer's buddy for 5s with their stats.
 import { on } from '../client.js';
 import { icon } from '../icons.js';
 import { esc, short } from '../util.js';
-import { HOW_TO_PLAY } from '../windows.js';
+import { HOW_TO_PLAY, SPOTLIGHT } from '../windows.js';
 import { ChibiWorld } from '../three/world.js';
 import { buddyImg, centralPortrait } from '../three/portrait.js';
 
@@ -23,7 +24,15 @@ export function mount(root) {
       <div class="evowin"><div class="ew-pics"><span class="ew-now"></span><i></i><span class="ew-next"></span></div><div class="ew-lbl"></div></div>
       <div class="banner"></div>
       <div class="hello"></div>
+      <div class="names"></div>
       <div class="tags"></div>
+      <div class="spot">
+        <div class="sp-head"><div class="sp-k">${icon('star')} Spotlight</div><div class="sp-n"><b></b><span class="cg-chip"></span></div>
+          <div class="sp-rate"></div></div>
+        <div class="sp-card sp-power"></div>
+        <div class="sp-card sp-stones"></div>
+        <div class="sp-ups"></div>
+      </div>
       <div class="howto">
         <div class="ht-title">How to play</div>
         <div class="ht-rows">
@@ -59,7 +68,40 @@ export function mount(root) {
       .world-panel .bn .big { font-size: 34px; font-weight: 700; display: flex; align-items: center; gap: 6px; color: var(--ink); }
       .world-panel .bn .big .cg-icon { width: 32px; height: 32px; }
       @keyframes cg-drop { 0% { transform: translateY(-30px) scale(.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
-      .world-panel .tags { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+      .world-panel .tags { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+      /* everyone's name, always: small, so 100 of them still leave the chibis visible */
+      .world-panel .names { position: absolute; inset: 0; z-index: 4; pointer-events: none; --nm: 15px; transition: opacity .3s; }
+      .world-panel .names.off { opacity: 0; }
+      .world-panel .nm { position: absolute; left: 0; top: 0; padding: 0 6px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: var(--nm); font-weight: 600; line-height: 1.4; color: var(--ink); background: rgba(255, 250, 240, 0.8);
+        border: 1.5px solid rgba(74, 52, 40, 0.45); border-radius: 999px; will-change: transform; }
+      .world-panel .nm.hide { display: none; }
+      /* spotlight: one viewer up close with their numbers */
+      .world-panel .spot { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .35s; }
+      .world-panel .spot.show { opacity: 1; }
+      .world-panel .sp-head { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 6px; will-change: transform; }
+      .world-panel .sp-k { font-size: 16px; font-weight: 700; color: #c98714; display: flex; align-items: center; gap: 4px; background: rgba(255, 250, 240, 0.92); padding: 1px 10px; border-radius: 999px; }
+      .world-panel .sp-k .cg-icon { width: 16px; height: 16px; }
+      .world-panel .sp-n { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 16px; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; box-shadow: var(--lift); }
+      .world-panel .sp-n b { font-size: 26px; font-weight: 700; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .world-panel .sp-n .cg-chip { font-size: 16px; background: #e4f5d8; }
+      .world-panel .sp-rate { display: flex; align-items: baseline; gap: 6px; padding: 4px 14px; background: rgba(255, 250, 240, 0.94); border: 2.5px solid var(--ink); border-radius: 16px; font-size: 17px; font-weight: 600; color: var(--ink-2); }
+      .world-panel .sp-rate .num { font-size: 30px; font-weight: 700; color: var(--ink); }
+      .world-panel .sp-rate .cg-icon { width: 22px; height: 22px; align-self: center; }
+      .world-panel .sp-rate small { font-size: 14px; }
+      .world-panel .sp-card { position: absolute; top: 0; width: 150px; padding: 9px 12px 10px; background: rgba(255, 250, 240, 0.95); border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: var(--lift); }
+      .world-panel .sp-power { left: 14px; }
+      .world-panel .sp-stones { right: 14px; }
+      .world-panel .sp-card h4 { margin: 0 0 5px; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+      .world-panel .sp-card h4 .cg-icon { width: 20px; height: 20px; }
+      .world-panel .sp-card div { display: flex; align-items: center; gap: 5px; font-size: 16px; font-weight: 500; color: var(--ink-2); line-height: 1.5; }
+      .world-panel .sp-card div b { color: var(--ink); font-weight: 700; }
+      .world-panel .sp-card div.on b { color: #2f8f3a; }
+      .world-panel .sp-card .cg-icon { width: 17px; height: 17px; }
+      .world-panel .sp-ups { position: absolute; left: 14px; right: 14px; bottom: 26px; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+      .world-panel .sp-ups .cg-chip { font-size: 17px; background: rgba(255, 250, 240, 0.95); border: 2px solid var(--ink); }
+      .world-panel .sp-ups .cg-chip .cg-icon { width: 18px; height: 18px; }
+      .world-panel .sp-ups .cg-chip.on { background: #e4f5d8; }
       .world-panel .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 12px; white-space: nowrap;
         background: rgba(255, 250, 240, 0.95); border: 2.5px solid var(--ink); border-radius: 999px; font-size: 17px; font-weight: 600;
         transition: opacity .3s; will-change: transform; }
@@ -142,6 +184,8 @@ export function mount(root) {
     const k = W / pr.width;
     world.setSpriteTarget((mr.left - pr.left) * k + Math.max(10, mr.width * k * progress), (mr.top - pr.top + mr.height / 2) * k);
   };
+  let cards = new Map(); // recent viewers' cards from the server (sprites/min, power, stones, upgrades)
+  let spotId = null;
   const evowin = root.querySelector('.evowin');
   let evoShown = -1;
   const showEvolution = (st) => {
@@ -163,6 +207,8 @@ export function mount(root) {
     sub.innerHTML = `${icon('sprite')} <b class="num">${short(s.community.totalSprites)}</b> / ${short(st.nextAt)} to <b>${esc(st.nextName)}</b>`;
     showEvolution(st);
     world.syncBuddies(s.rates?.active || []);
+    cards = new Map((s.cards || []).map((v) => [v.id, v]));
+    if (spotId) fillSpot(cards.get(spotId));
   });
 
   // ---- name chips: who just helped, and how much ----
@@ -193,19 +239,55 @@ export function mount(root) {
     t.w = 0; // re-measure for edge clamping
   };
   const TOP_SAFE = 196; // chips stay below the growth bar
+  const namesEl = root.querySelector('.names');
+  const names = new Map(); // viewer id -> its small name tag
+  let nmSize = 15;
   let arrived = 0, bump = 0;
   world.onFrame = () => {
     const now = performance.now();
+    const spotOn = world.spot.w > 0.05;
     for (const [id, t] of tags) {
       if (now > t.until + 400) { t.el.remove(); tags.delete(id); continue; }
       const p = world.headOf(id);
-      if (!p) { t.el.classList.add('hide'); continue; }
+      if (!p || spotOn) { t.el.classList.add('hide'); continue; }
       t.el.classList.toggle('hide', now > t.until);
       if (!t.w) t.w = t.el.offsetWidth || 120;
       const x = Math.min(W - 10 - t.w / 2, Math.max(10 + t.w / 2, p.x));
       const y = Math.min(H - 10, Math.max(TOP_SAFE, p.y));
       t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
+    // every buddy's name, just above its head (hidden while its +sprites chip shows, and during the spotlight)
+    namesEl.classList.toggle('off', spotOn);
+    if (!spotOn) {
+      const fs = Math.round(15 - Math.min(3, (world.field.k - 1) * 3));
+      if (fs !== nmSize) { nmSize = fs; namesEl.style.setProperty('--nm', `${fs}px`); }
+      const seen = new Set();
+      // In a crowd, names that would sit on top of each other take turns: whoever helped most recently
+      // goes first, and a name that would mostly cover one already placed waits (its +sprites chip still shows).
+      const placed = [];
+      const field = world.onField().sort((a, b) => b.active - a.active);
+      for (const u of field) {
+        seen.add(u.id);
+        let el = names.get(u.id);
+        if (!el) { el = document.createElement('div'); el.className = 'nm'; namesEl.append(el); names.set(u.id, el); }
+        if (el.textContent !== u.nickname) { el.textContent = u.nickname; el._w = 0; }
+        const tag = tags.get(u.id);
+        let show = u.y >= 120 && !(tag && now < tag.until);
+        if (show) {
+          if (!el._w || el._fs !== nmSize) { el.classList.remove('hide'); el._w = el.offsetWidth || 80; el._h = el.offsetHeight || 20; el._fs = nmSize; }
+          const r = { l: u.x - el._w / 2, r: u.x + el._w / 2, t: u.y - 3 - el._h, b: u.y - 3 };
+          const area = (r.r - r.l) * (r.b - r.t);
+          show = !placed.some((o) => Math.max(0, Math.min(r.r, o.r) - Math.max(r.l, o.l)) * Math.max(0, Math.min(r.b, o.b) - Math.max(r.t, o.t)) > area * 0.2);
+          if (show) placed.push(r);
+        }
+        el.classList.toggle('hide', !show);
+        if (!show) continue;
+        el.style.transform = `translate(${u.x.toFixed(1)}px, ${(u.y - 3).toFixed(1)}px) translate(-50%, -100%)`;
+        el.style.zIndex = Math.round(u.y); // nearer buddies' names on top
+      }
+      for (const [id, el] of names) if (!seen.has(id)) { el.remove(); names.delete(id); }
+    }
+    if (spotId) placeSpot();
     // the bar gives a little bounce as sprites land in it
     const got = world.sprites.arrived - arrived;
     arrived = world.sprites.arrived;
@@ -258,6 +340,7 @@ export function mount(root) {
   const helloEl = root.querySelector('.hello');
   const hellos = [];
   let helloBusy = false;
+  let helloCut = null;
   const MAX_WAITING = 5;
   function welcome(f) {
     const held = world.hold(f.user);
@@ -272,7 +355,7 @@ export function mount(root) {
   function nextHello() {
     if (!hellos.length) { helloBusy = false; return; }
     helloBusy = true;
-    if (howto.classList.contains('show')) { setTimeout(nextHello, 400); return; } // wait for the how-to sheet
+    if (howto.classList.contains('show') || world.spot.w > 0) { setTimeout(nextHello, 400); return; } // wait for the how-to sheet / spotlight
     const h = hellos.shift();
     const u = h.user, lv = u.lv || 1;
     helloEl.innerHTML = `<div class="hl"><div class="hl-pic">${buddyImg(u.id, 124, 'buddy', lv)}</div><div>
@@ -282,10 +365,11 @@ export function mount(root) {
     helloEl.querySelector('.hl-n').textContent = u.nickname;
     const card = helloEl.firstElementChild;
     const showMs = hellos.length >= 2 ? 1500 : 2600;
-    setTimeout(() => {
+    const finish = (quick = false) => {
+      helloCut = null;
       const pic = card.querySelector('.hl-pic');
       const img = pic.querySelector('.buddy');
-      if (h.held && img && img.tagName === 'IMG') {
+      if (h.held && !quick && img && img.tagName === 'IMG') {
         // the picture jumps from the card to its spot on the island, then the 3D chibi lands there
         const from = paneXY(img), spot = world.landingSpot();
         const fly = img.cloneNode();
@@ -302,8 +386,84 @@ export function mount(root) {
       } else if (h.held) world.release(u.id);
       card.classList.add('out');
       setTimeout(() => { helloEl.innerHTML = ''; nextHello(); }, hellos.length ? 350 : 700);
-    }, showMs);
+    };
+    const timer = setTimeout(finish, showMs);
+    helloCut = () => { clearTimeout(timer); finish(true); }; // the spotlight is starting: land now, no fly-in
   }
+
+  // ---- spotlight: every 15s the camera follows one viewer's buddy for 5s, with their numbers ----
+  // It picks someone on the island who helped recently, taking turns (whoever had it longest ago goes next).
+  const spotted = new Map(); // viewer id -> when they last had the spotlight
+  const spotEl = root.querySelector('.spot');
+  const spHead = spotEl.querySelector('.sp-head');
+  const spCards = [spotEl.querySelector('.sp-power'), spotEl.querySelector('.sp-stones')];
+  const pickSpot = () => {
+    const can = world.spotCandidates().filter((id) => cards.has(id));
+    if (!can.length) return null;
+    can.sort((a, b) => (spotted.get(a) || 0) - (spotted.get(b) || 0) || (cards.get(b).spm || 0) - (cards.get(a).spm || 0));
+    return can[0];
+  };
+  const POWER_TIERS = ['generic', 'common', 'rare', 'epic', 'legendary'];
+  const fillSpot = (v) => {
+    if (!v) return;
+    spHead.querySelector('.sp-n b').textContent = v.nickname;
+    spHead.querySelector('.sp-n .cg-chip').innerHTML = `${icon('star')} Lv ${v.lv || 1}`;
+    const spm = v.spm || 0;
+    spHead.querySelector('.sp-rate').innerHTML = spm
+      ? `${icon('sprite')}<span class="num">${short(spm)}</span> a minute <small>· ${short(Math.round(spm / 60))} a second</small>`
+      : `${icon('sprite')} <span>warming up…</span>`;
+    const lv = v.levels || {};
+    const html = [
+      `<h4>${icon('like')} Power</h4>
+       <div>1 tap = <b>${short(v.tapPower ?? v.likeMult)}</b> ${icon('sprite')}</div>
+       <div class="${v.combo > 1 ? 'on' : ''}">${icon('combo')} combo <b>${v.combo}×</b></div>
+       <div class="${v.shareActive ? 'on' : ''}">${icon('share')} share <b>${v.shareMult}×</b></div>
+       <div>${icon('idle')} idle <b>${v.idlePerMin ? `${short(v.idlePerMin)}/min` : 'off'}</b></div>`,
+      `<h4>${icon('stone')} Stones</h4>
+       <div><b>${short(v.upgradeStones || 0)}</b> upgrade</div>
+       ${POWER_TIERS.filter((t) => v.power?.[t]).map((t) => `<div>${icon(`power-${t}`)} <b>${short(v.power[t])}</b> ${t}</div>`).join('') || '<div>no power stones yet</div>'}`,
+    ];
+    spCards.forEach((el, i) => { if (el.innerHTML !== html[i]) el.innerHTML = html[i]; });
+    const ups = `
+      <span class="cg-chip">${icon('like')} Taps Lv ${lv.like || 0}</span>
+      <span class="cg-chip">${icon('idle')} Idle Lv ${lv.idle || 0}</span>
+      <span class="cg-chip">${icon('share')} Share Lv ${lv.share || 0}</span>
+      ${v.following ? `<span class="cg-chip on">${icon('follow')} follower</span>` : ''}
+      ${v.evolutionCount ? `<span class="cg-chip on">${icon('evo')} evolved ×${v.evolutionCount}</span>` : ''}`;
+    const upsEl = spotEl.querySelector('.sp-ups');
+    if (upsEl.innerHTML !== ups) upsEl.innerHTML = ups;
+  };
+  // the name and rate sit above the buddy's head; the two cards flank it
+  const placeSpot = () => {
+    const p = world.headOf(spotId);
+    if (!p) return;
+    const w = spHead.offsetWidth || 260, h = spHead.offsetHeight || 120;
+    const x = Math.min(W - 10 - w / 2, Math.max(10 + w / 2, p.x));
+    const y = Math.max(282, p.y - h - 6); // below the banner spot, so a big moment never covers the name
+    spHead.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${y.toFixed(1)}px)`;
+    const cy = Math.min(H - 330, Math.max(y + h + 14, p.y + 40));
+    for (const el of spCards) el.style.transform = `translateY(${cy.toFixed(1)}px)`;
+  };
+  const endSpot = () => {
+    spotId = null;
+    world.focus(null);
+    spotEl.classList.remove('show');
+  };
+  setInterval(() => {
+    const t = (Date.now() - SPOTLIGHT.offsetMs) % SPOTLIGHT.everyMs;
+    const due = t >= 0 && t < SPOTLIGHT.showMs;
+    if (spotId && (!due || world.spot.id !== spotId)) endSpot();
+    else if (!spotId && due && t < 1000 && !howto.classList.contains('show')) {
+      const id = pickSpot();
+      if (id && world.focus(id)) {
+        helloCut?.();
+        spotId = id;
+        spotted.set(id, Date.now());
+        fillSpot(cards.get(id));
+        spotEl.classList.add('show');
+      }
+    }
+  }, 250);
 
   // ---- how to play: slides up on the clock so every window agrees ----
   const howto = root.querySelector('.howto');
