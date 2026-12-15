@@ -9,14 +9,14 @@
   <style>#box { position: fixed; inset: 0; }</style>
 </head>
 <body>
-  <!-- One mini window per page: /w/chibi, /w/leaderboard, ... Optional ?bg=green for chroma key. -->
+  <!-- One mini window per page: /w/chibi, /w/viewers, ... Optional ?bg=green for chroma key. -->
   <div id="box"></div>
   <script type="module">
     import { byId } from '/js/windows.js';
     import { mountWindow, applyBg } from '/js/frame.js';
     const id = location.pathname.split('/').filter(Boolean)[1];
     const def = byId(id);
-    applyBg('cream');
+    applyBg(def?.bg || 'cream'); // Pip's overlay is green (for chroma key) unless ?bg= says otherwise
     if (!def) { const p = document.createElement('p'); p.style.padding = '20px'; p.innerHTML = 'No window with that name. <a href="/">See all windows</a>'; document.body.replaceChildren(p); }
     else { document.title = `${def.title} · Chibi Galaxy`; await mountWindow(document.getElementById('box'), def); }
   </script>

@@ -37,17 +37,19 @@ export const WINDOWS = [
     views: [{ id: 'counter', title: 'Community sprites', load: () => import('./panels/counter.js') }],
   },
   {
-    // Pip, the AI helper bunny that answers the chat (austin: a strip at the bottom; it never leaves its pane)
-    id: 'bunny', title: 'Pip (AI bunny)', size: [800, 260], pos: [1110, 790],
-    views: [{ id: 'bunny', title: 'Pip answers the chat', load: () => import('./panels/bunny.js') }],
-  },
-  {
     id: 'bars', title: 'Progress bars', size: [800, 300], pos: [1110, 250],
     turn: 1,
     views: [
       { id: 'spm', title: 'Sprites per minute', load: () => import('./panels/spm.js') },
       { id: 'heat', title: 'Likes per minute', load: () => import('./panels/heat.js') },
     ],
+  },
+  {
+    // Pip, the AI helper bunny (austin): a full-screen GREEN window put on top of the whole LIVE and keyed out,
+    // so Pip pops in from the edges and hops around in front of every panel. A phone screen: 1080x1920.
+    // overlay: the studio and preview lay it over the whole canvas instead of giving it a slot.
+    id: 'bunny', title: 'Pip (AI bunny, green-screen overlay)', size: [1080, 1920], pos: [0, 0], overlay: true, bg: 'green',
+    views: [{ id: 'bunny', title: 'Pip pops in and answers the chat', load: () => import('./panels/bunny.js') }],
   },
 ];
 export const byId = (id) => WINDOWS.find((w) => w.id === id);

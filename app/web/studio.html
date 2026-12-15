@@ -73,6 +73,14 @@
       const box = document.createElement('div');
       Object.assign(box.style, { position: 'absolute', inset: '0' });
       el.prepend(box);
+      if (def.overlay) {
+        // Pip's overlay covers the whole canvas, on top of every panel, and can't be dragged
+        Object.assign(layout[def.id], { x: 0, y: 0, w: CW, h: CH });
+        Object.assign(el.style, { zIndex: 30, pointerEvents: 'none' });
+        mountWindow(box, { ...def, size: [CW, CH] });
+        place(def.id);
+        continue;
+      }
       mountWindow(box, def);
       place(def.id);
       drag(el, def.id);

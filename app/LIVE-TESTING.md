@@ -64,11 +64,18 @@ With the game running, open each pane in **its own browser window** (File → Ne
 | Viewers (top keepers ↔ keeper cards) | <http://localhost:4747/w/viewers> | tall, about 440 × 880 |
 | Total sprites | <http://localhost:4747/w/sprites> | wide, about 800 × 200 |
 | Per-minute bars | <http://localhost:4747/w/bars> | wide, about 800 × 300 |
-| Pip, the AI bunny | <http://localhost:4747/w/bunny> | wide, about 800 × 260 (bottom corner) |
 
 In TikTok LIVE Studio add a **Window Capture** for each window and place them where you like. Keep those
 windows **open and not minimized**: browsers pause animation in minimized windows, which looks frozen on stream.
 Optional: add `?bg=green` to an address for a green background you can key out.
+
+**Pip, the AI bunny, goes on top of everything:** open <http://localhost:4747/w/bunny> in its own browser window too.
+It's a plain **green screen** shaped like a phone (1080 × 1920). In LIVE Studio:
+1. Add a **Window Capture** of it and stretch it over the **whole** screen.
+2. Move it to the **top** of your sources list, so it's in front of every panel.
+3. Add a **Chroma Key** filter to it (key color: green). The green disappears and only Pip and the speech bubble show.
+
+Pip pops in from an edge now and then, hops around over your panels, answers chat, and hops away again.
 
 **Sound:** click once inside the **Chibi world** window and once inside the **Pip** window after opening them (the
 little "click for sound" chip disappears). Browsers keep a window silent until it's clicked. In LIVE Studio, make
