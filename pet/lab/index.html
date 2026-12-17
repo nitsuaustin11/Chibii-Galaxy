@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bunny animation lab</title>
+<meta name="claude:search" content="A small animation lab for a hand-drawn white bunny: pick an animation such as a hop or a walk, watch it play as a flip book across a cozy side-view room, and tune each frame's timing, distance and jump height on a timeline. Like a sprite animation editor or flip-book tester for 2D game characters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf5ec,#1f1814);--panel:light-dark(#fffdf8,#2b221c);--ink:light-dark(#3a2c22,#f3e6d3);--soft:light-dark(#8a7564,#b9a690);--line:light-dark(#eadcc8,#43362c);--pink:#e57f8d;--pinkbg:light-dark(#fde8eb,#4a2a30);--wood:#c9a57c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:18px;margin-bottom:10px}
+header{max-width:1240px;margin:0 auto;padding:18px 20px 6px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+header p{margin:0;color:var(--soft);font-size:15px}
+main{max-width:1240px;margin:0 auto;padding:8px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px}
+.side{display:grid;gap:14px;align-content:start}
+#stage{display:block;width:100%;aspect-ratio:16/9;border-radius:18px;border:2px solid var(--ink);background:#f3e6d3;touch-action:none}
+button,select,input[type=number]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--soft)}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;min-width:110px}
+button[aria-pressed=true]{background:var(--pinkbg);border-color:var(--pink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.transport{margin:12px 0 10px}
+.small{font-size:13px;color:var(--soft)}
+label.check{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--pink)}
+/* timeline: one block per frame, as wide as its time */
+#timeline{position:relative;display:flex;gap:4px;padding:8px;border-radius:14px;background:light-dark(#f3e6d3,#2b221c);border:1.5px solid var(--line);overflow:hidden}
+.key{position:relative;flex-basis:0;min-width:34px;border:2px solid transparent;border-radius:10px;background:var(--panel);padding:4px 2px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:12px;color:var(--soft);min-height:0}
+.key img{width:100%;max-width:64px;height:40px;object-fit:contain}
+.key.on{border-color:var(--pink);color:var(--ink)}
+.key.playing{background:var(--pinkbg)}
+.key.rest{background:transparent;border:2px dashed var(--line);cursor:default}
+#head{position:absolute;top:0;bottom:0;width:2px;background:var(--pink);pointer-events:none;left:8px}
+.lib{display:grid;gap:6px}
+.lib button{text-align:start;display:flex;justify-content:space-between;gap:8px}
+.lib small{color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0 10px}
+.grid button{padding:2px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.grid img{width:100%;height:36px;object-fit:contain}
+.slider{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;margin:4px 0}
+.slider output{text-align:end;font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--pink);height:28px}
+input[type=text]{font:inherit;font-size:16px;width:100%;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;min-height:44px;padding:6px 12px}
+#status{font-size:13px;color:var(--soft)}
+pre{overflow-x:auto;font-size:12px;background:light-dark(#f3e6d3,#2b221c);padding:10px;border-radius:10px;max-height:220px}
+.hint{font-size:13px;color:var(--soft);margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bunny animation lab</h1>
+  <p>Tune each frame's time, distance and jump height, then watch it play. Changes save by themselves, and Claude can read them.</p>
+</header>
+<main>
+  <section>
+    <canvas id="stage" aria-label="The bunny playing the chosen animation"></canvas>
+    <div class="row transport">
+      <button class="main" id="play" type="button">Pause</button>
+      <button id="prev" type="button" aria-label="Previous frame">◀ Frame</button>
+      <button id="next" type="button" aria-label="Next frame">Frame ▶</button>
+      <button id="restart" type="button">Restart</button>
+      <label class="small" for="speed">Speed</label>
+      <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <label class="check"><input type="checkbox" id="travel" checked> Move across</label>
+      <label class="check"><input type="checkbox" id="ghost"> Ghost of last frame</label>
+      <label class="check"><input type="checkbox" id="names"> Frame names</label>
+    </div>
+    <div id="timeline" aria-label="Timeline: one block per frame, as wide as its time"><div id="head"></div></div>
+    <p class="hint">Click a frame in the timeline to edit it. Space plays and pauses; ← → step one frame; Ctrl+Z undoes.</p>
+    <div class="panel" style="margin-top:14px">
+      <h2>Whole animation</h2>
+      <div class="slider"><label for="hops">Repeats</label><input type="range" id="hops" min="1" max="8" step="1"><output id="hopsV"></output></div>
+      <div class="slider"><label for="rest">Rest after</label><input type="range" id="rest" min="0" max="4000" step="100"><output id="restV"></output></div>
+      <div class="row"><label class="small" for="restFrame">Rest pose</label><select id="restFrame"></select>
+        <span class="small" id="total"></span></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>Library</h2>
+      <div class="lib" id="lib"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="copyAnim" type="button">New copy</button>
+        <button id="del" type="button">Delete</button>
+        <button id="undo" type="button" disabled>Undo</button>
+      </div>
+      <label class="small" for="name" style="display:block;margin-top:10px">Name</label>
+      <input type="text" id="name" maxlength="40">
+      <p id="status">Loading saved animations…</p>
+    </div>
+    <div class="panel">
+      <h2 id="keyTitle">Frame 1</h2>
+      <span class="small">Picture</span>
+      <div class="grid" id="pick"></div>
+      <div class="slider"><label for="ms">Time</label><input type="range" id="ms" min="40" max="800" step="10"><output id="msV"></output></div>
+      <div class="slider"><label for="move">Moves</label><input type="range" id="move" min="0" max="120" step="1"><output id="moveV"></output></div>
+      <div class="slider"><label for="lift">Height</label><input type="range" id="lift" min="0" max="100" step="1"><output id="liftV"></output></div>
+      <p class="small" style="margin:2px 0 8px">Moves: how far it travels during this frame (% of its body length). Height: how high it is by the end of this frame (% of its body height).</p>
+      <div class="row">
+        <button id="left" type="button" aria-label="Move this frame earlier">◀</button>
+        <button id="right" type="button" aria-label="Move this frame later">▶</button>
+        <button id="dup" type="button">Duplicate</button>
+        <button id="rm" type="button">Remove</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Settings as text</h2>
+      <button id="copy" type="button">Copy</button>
+      <pre id="json"></pre>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+// ---------------------------------------------------------------- the frames (cut from your two hop sheets; eye = pin point)
+const META = {
+  a1:{w:249,h:266,eye:[52,141]},a2:{w:327,h:275,eye:[51,130]},a3:{w:275,h:273,eye:[49,126]},a4:{w:398,h:244,eye:[61,131]},a5:{w:278,h:281,eye:[55,145]},a6:{w:269,h:275,eye:[57,138]},
+  b1:{w:271,h:256,eye:[45,133]},b2:{w:301,h:265,eye:[66,131]},b3:{w:293,h:270,eye:[46,132]},b4:{w:438,h:237,eye:[64,128]},b5:{w:284,h:267,eye:[50,133]},b6:{w:286,h:267,eye:[54,130]},
+};
+const NAMES = Object.keys(META);
+const IMG = {};
+for (const n of NAMES) { const i = new Image(); i.src = `frames/${n}.webp`; IMG[n] = i; }
+const BODY_LEN = 280, BODY_H = 270; // sprite pixels: one body length, one body height
+
+// starting animations: calmer than the game's first try (fewer hops in a row, a rest, lower jumps)
+const k = (f, ms, move, lift) => ({ f, ms, move, lift });
+const DEFAULTS = [
+  { id: 'hop-2', name: 'Hop (sheet 2)', hops: 2, rest: 1200, restFrame: 'b6', keys: [k('b1', 140, 0, 0), k('b2', 110, 12, 8), k('b4', 180, 40, 30), k('b3', 120, 14, 6), k('b5', 170, 0, 0)] },
+  { id: 'hop-1', name: 'Hop (sheet 1)', hops: 2, rest: 1200, restFrame: 'a6', keys: [k('a1', 140, 0, 0), k('a2', 110, 12, 8), k('a4', 180, 40, 30), k('a3', 120, 14, 6), k('a5', 170, 0, 0)] },
+  { id: 'hop-small', name: 'Small hop', hops: 1, rest: 1600, restFrame: 'b6', keys: [k('b1', 160, 0, 0), k('b2', 130, 10, 4), k('b4', 160, 22, 14), k('b3', 130, 10, 3), k('b5', 220, 0, 0)] },
+  { id: 'walk', name: 'Walk (no jump)', hops: 3, rest: 900, restFrame: 'b6', keys: [k('b6', 240, 0, 0), k('b2', 260, 16, 0), k('b5', 240, 12, 0)] },
+];
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const hot = window.claude?.hot;
+let st = { anims: clone(DEFAULTS), cur: 0, sel: 0 };
+let past = [];
+
+// ---------------------------------------------------------------- playing
+const play = { on: true, i: 0, t: 0, done: 0, resting: false, x: 0, dir: -1, from: 0 };
+const anim = () => st.anims[st.cur];
+const cycleMs = (a) => a.keys.reduce((s, q) => s + q.ms, 0);
+function restart() { Object.assign(play, { i: 0, t: 0, done: 0, resting: false, x: 0.35, dir: -1, from: 0.35 }); }
+
+const cv = $('stage'), cx = cv.getContext('2d');
+let W = 800, H = 450;
+new ResizeObserver(() => {
+  const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); cx.setTransform(d, 0, 0, d, 0, 0);
+}).observe(cv);
+const scale = () => (H * 0.36) / BODY_H; // the bunny stands about a third of the picture tall
+const floorY = () => H * 0.8;
+const toPx = (x) => W / 2 + x * W * 0.45; // x runs -1 (left) to 1 (right)
+
+function advance(dt) {
+  const a = anim(); if (!a.keys.length) return;
+  const bodyX = (BODY_LEN * scale()) / (W * 0.45); // one body length in x units
+  play.t += dt;
+  // turn around before running out of room
+  const turn = () => {
+    const span = a.keys.reduce((s, q) => s + q.move, 0) / 100 * bodyX * a.hops;
+    if ($('travel').checked && Math.abs(play.from + play.dir * span) > 0.85) play.dir = -play.dir;
+  };
+  if (play.resting) {
+    if (play.t >= a.rest) { play.resting = false; play.t = 0; play.done = 0; play.i = 0; play.from = play.x; turn(); }
+    return;
+  }
+  while (play.t >= a.keys[play.i].ms) {
+    play.t -= a.keys[play.i].ms;
+    play.from += play.dir * (a.keys[play.i].move / 100) * bodyX * ($('travel').checked ? 1 : 0);
+    play.i++;
+    if (play.i >= a.keys.length) {
+      play.i = 0; play.done++;
+      if (play.done >= a.hops) { play.x = play.from; if (a.rest > 0) { play.resting = true; play.t = 0; return; } play.done = 0; turn(); }
+    }
+  }
+  const q = a.keys[play.i], u = play.t / q.ms;
+  play.x = play.from + play.dir * (q.move / 100) * bodyX * u * ($('travel').checked ? 1 : 0);
+  if (!$('travel').checked) play.x = 0;
+}
+
+function liftNow() {
+  const a = anim(); if (play.resting || !a.keys.length) return 0;
+  const q = a.keys[play.i], prev = play.i ? a.keys[play.i - 1].lift : 0, u = Math.min(1, play.t / q.ms);
+  return prev + (q.lift - prev) * Math.sin(u * Math.PI / 2);
+}
+
+function drawRoom() {
+  const fy = floorY();
+  cx.fillStyle = '#f3e6d3'; cx.fillRect(0, 0, W, fy);
+  cx.fillStyle = 'rgba(214,190,160,.3)'; const sw = W / 24;
+  for (let i = 0; i < 24; i += 2) cx.fillRect(i * sw, 0, sw * .9, fy);
+  cx.fillStyle = '#e9dcc7'; cx.fillRect(W * .62 - 8, H * .12 - 8, W * .2 + 16, H * .34 + 16);
+  cx.fillStyle = '#d8ebf3'; cx.fillRect(W * .62, H * .12, W * .2, H * .34);
+  cx.fillStyle = '#e9dcc7'; cx.fillRect(W * .72 - 3, H * .12, 6, H * .34); cx.fillRect(W * .62, H * .29 - 3, W * .2, 6);
+  cx.fillStyle = '#d9c3a5'; cx.fillRect(0, fy - H * .035, W, H * .035);
+  cx.fillStyle = '#c9a57c'; cx.fillRect(0, fy, W, H - fy);
+  cx.strokeStyle = 'rgba(110,76,44,.25)'; cx.lineWidth = 2;
+  for (const f of [.87, .94]) { cx.beginPath(); cx.moveTo(0, H * f); cx.lineTo(W, H * f); cx.stroke(); }
+  // distance marks: one body length apart, to judge how far each hop goes
+  cx.fillStyle = 'rgba(58,44,34,.35)';
+  const step = BODY_LEN * scale();
+  for (let x = W / 2 % step; x < W; x += step) cx.fillRect(x - 1, fy + 4, 2, 8);
+}
+
+function drawBunny(name, x, lift, alpha) {
+  const img = IMG[name], m = META[name]; if (!img?.complete || !m) return;
+  const s = scale(), px = toPx(x), fy = floorY(), up = (lift / 100) * BODY_H * s;
+  cx.save(); cx.globalAlpha = alpha;
+  if (alpha === 1) {
+    cx.fillStyle = `rgba(60,40,20,${.18 - lift / 1000})`;
+    cx.beginPath(); cx.ellipse(px - play.dir * (m.w / 2 - m.eye[0]) * s, fy + 2, m.w * s * (.42 - lift / 600), 6, 0, 0, Math.PI * 2); cx.fill();
+  }
+  cx.translate(px, fy - up);
+  if (play.dir > 0) cx.scale(-1, 1);
+  cx.drawImage(img, -m.eye[0] * s, -m.h * s, m.w * s, m.h * s);
+  cx.restore();
+  if (alpha === 1 && $('names').checked) {
+    cx.font = '700 13px Nunito, sans-serif'; cx.fillStyle = 'rgba(58,44,34,.75)'; cx.textAlign = 'center';
+    cx.fillText(name, px, fy + 28);
+  }
+}
+
+function draw() {
+  const a = anim();
+  drawRoom();
+  if (!a.keys.length) return;
+  const name = play.resting ? a.restFrame : a.keys[play.i].f;
+  if ($('ghost').checked && !play.resting) {
+    const pi = (play.i - 1 + a.keys.length) % a.keys.length;
+    drawBunny(a.keys[pi].f, play.from, a.keys[pi].lift, .3);
+  }
+  drawBunny(name, play.x, liftNow(), 1);
+  // playhead over the timeline
+  // the timeline shows one cycle plus the rest; map the playhead onto it
+  const tl = $('timeline'), one = cycleMs(a), shown = one + a.rest;
+  const inShown = play.resting ? one + play.t : a.keys.slice(0, play.i).reduce((s, q) => s + q.ms, 0) + play.t;
+  $('head').style.left = `${8 + (tl.clientWidth - 16) * Math.min(1, inShown / Math.max(1, shown))}px`;
+  hiliteKey(play.resting ? -1 : play.i);
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(100, now - last) * Number($('speed').value); last = now;
+  if (play.on) advance(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------------------------------------------------------------- the editor
+let shownKey = -2;
+function hiliteKey(i) {
+  if (i === shownKey) return; shownKey = i;
+  [...$('timeline').querySelectorAll('.key[data-i]')].forEach((e) => e.classList.toggle('playing', Number(e.dataset.i) === i));
+}
+function renderLib() {
+  $('lib').innerHTML = st.anims.map((a, i) => `<button type="button" data-a="${i}" aria-pressed="${i === st.cur}"><span></span><small></small></button>`).join('');
+  [...$('lib').children].forEach((b, i) => {
+    const a = st.anims[i];
+    b.children[0].textContent = a.name;
+    b.children[1].textContent = `${(cycleMs(a) / 1000).toFixed(2)} s × ${a.hops}`;
+    b.onclick = () => { st.cur = i; st.sel = 0; restart(); renderAll(); };
+  });
+}
+function renderTimeline() {
+  const a = anim(), tl = $('timeline');
+  tl.querySelectorAll('.key').forEach((e) => e.remove());
+  a.keys.forEach((q, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'key' + (i === st.sel ? ' on' : ''); b.dataset.i = i;
+    b.style.flexGrow = q.ms; b.setAttribute('aria-label', `Frame ${i + 1}: ${q.f}, ${q.ms} ms`);
+    const img = document.createElement('img'); img.src = `frames/${q.f}.webp`; img.alt = '';
+    const t = document.createElement('span'); t.textContent = `${q.ms}`;
+    b.append(img, t);
+    b.onclick = () => { st.sel = i; play.on = false; jumpTo(i); renderAll(); };
+    tl.append(b);
+  });
+  if (a.rest > 0) {
+    const r = document.createElement('div');
+    r.className = 'key rest'; r.style.flexGrow = a.rest;
+    const img = document.createElement('img'); img.src = `frames/${a.restFrame}.webp`; img.alt = '';
+    const t = document.createElement('span'); t.textContent = `rest ${a.rest}`;
+    r.append(img, t); tl.append(r);
+  }
+  shownKey = -2;
+}
+function renderKey() {
+  const a = anim(), q = a.keys[st.sel];
+  $('keyTitle').textContent = q ? `Frame ${st.sel + 1} of ${a.keys.length}` : 'No frames';
+  $('pick').innerHTML = NAMES.map((n) => `<button type="button" data-f="${n}" aria-label="${n}" aria-pressed="${q?.f === n}"><img src="frames/${n}.webp" alt=""></button>`).join('');
+  [...$('pick').children].forEach((b) => { b.onclick = () => edit((x) => { x.keys[st.sel].f = b.dataset.f; }); });
+  for (const id of ['ms', 'move', 'lift']) { $(id).value = q ? q[id] : 0; $(id + 'V').textContent = q ? (id === 'ms' ? `${q.ms} ms` : `${q[id]}%`) : ''; }
+  $('rm').disabled = a.keys.length <= 1;
+}
+function renderAnim() {
+  const a = anim();
+  if (document.activeElement !== $('name')) $('name').value = a.name;
+  $('hops').value = a.hops; $('hopsV').textContent = `${a.hops}×`;
+  $('rest').value = a.rest; $('restV').textContent = `${(a.rest / 1000).toFixed(1)} s`;
+  $('restFrame').innerHTML = NAMES.map((n) => `<option value="${n}"${n === a.restFrame ? ' selected' : ''}>${n}</option>`).join('');
+  $('total').textContent = `One cycle ${(cycleMs(a) / 1000).toFixed(2)} s · whole loop ${((cycleMs(a) * a.hops + a.rest) / 1000).toFixed(1)} s`;
+  $('json').textContent = JSON.stringify(a, null, 1);
+  $('undo').disabled = !past.length;
+  $('del').disabled = st.anims.length <= 1;
+  $('play').textContent = play.on ? 'Pause' : 'Play';
+}
+function renderAll() { renderLib(); renderTimeline(); renderKey(); renderAnim(); }
+
+function jumpTo(i) { play.resting = false; play.i = i; play.t = 0; play.x = play.from; }
+
+// every change goes through here: remembered for undo, drawn, saved
+function edit(fn, redrawAll = true) {
+  past.push(clone(st)); if (past.length > 60) past.shift();
+  fn(anim());
+  if (redrawAll) renderAll(); else { renderTimeline(); renderAnim(); renderLib(); }
+  queueSave(anim());
+}
+const slide = (id, apply) => {
+  $(id).addEventListener('input', () => {
+    const v = Number($(id).value);
+    // one undo step per drag, not per pixel
+    if (!slide.dragging) { past.push(clone(st)); if (past.length > 60) past.shift(); slide.dragging = true; }
+    apply(anim(), v); renderTimeline(); renderAnim(); renderLib();
+    if (['ms', 'move', 'lift'].includes(id)) $(id + 'V').textContent = id === 'ms' ? `${v} ms` : `${v}%`;
+    queueSave(anim());
+  });
+  $(id).addEventListener('change', () => { slide.dragging = false; });
+};
+slide('ms', (a, v) => { a.keys[st.sel].ms = v; });
+slide('move', (a, v) => { a.keys[st.sel].move = v; });
+slide('lift', (a, v) => { a.keys[st.sel].lift = v; });
+slide('hops', (a, v) => { a.hops = v; $('hopsV').textContent = `${v}×`; });
+slide('rest', (a, v) => { a.rest = v; $('restV').textContent = `${(v / 1000).toFixed(1)} s`; });
+$('restFrame').onchange = () => edit((a) => { a.restFrame = $('restFrame').value; });
+$('name').addEventListener('input', () => { anim().name = $('name').value.slice(0, 40) || 'Untitled'; renderLib(); $('json').textContent = JSON.stringify(anim(), null, 1); queueSave(anim()); });
+$('left').onclick = () => { if (st.sel > 0) edit((a) => { const [q] = a.keys.splice(st.sel, 1); a.keys.splice(--st.sel, 0, q); }); };
+$('right').onclick = () => { if (st.sel < anim().keys.length - 1) edit((a) => { const [q] = a.keys.splice(st.sel, 1); a.keys.splice(++st.sel, 0, q); }); };
+$('dup').onclick = () => edit((a) => { a.keys.splice(st.sel + 1, 0, clone(a.keys[st.sel])); st.sel++; });
+$('rm').onclick = () => { if (anim().keys.length > 1) edit((a) => { a.keys.splice(st.sel, 1); st.sel = Math.max(0, st.sel - 1); restart(); }); };
+$('undo').onclick = undo;
+function undo() { if (!past.length) return; st = past.pop(); st.sel = Math.min(st.sel, anim().keys.length - 1); restart(); renderAll(); for (const a of st.anims) queueSave(a); }
+$('copyAnim').onclick = () => {
+  past.push(clone(st));
+  const c = clone(anim()); c.id = `anim-${st.anims.length}-${Math.round(performance.now())}`; c.name = `${anim().name} copy`;
+  st.anims.push(c); st.cur = st.anims.length - 1; st.sel = 0; restart(); renderAll(); queueSave(c);
+};
+let delArmed = 0;
+$('del').onclick = () => {
+  if (st.anims.length <= 1) return;
+  if (Date.now() - delArmed > 3000) { delArmed = Date.now(); $('del').textContent = 'Sure? Click again'; setTimeout(() => { $('del').textContent = 'Delete'; }, 3000); return; }
+  past.push(clone(st));
+  const [gone] = st.anims.splice(st.cur, 1); st.cur = Math.max(0, st.cur - 1); st.sel = 0; restart(); renderAll();
+  $('del').textContent = 'Delete'; delArmed = 0;
+  removeSaved(gone.id);
+};
+$('play').onclick = () => { play.on = !play.on; renderAnim(); };
+$('restart').onclick = () => { restart(); play.on = true; renderAnim(); };
+const step = (d) => { const a = anim(); play.on = false; st.sel = (st.sel + d + a.keys.length) % a.keys.length; jumpTo(st.sel); renderAll(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(anim(), null, 1)); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Select the text below'; } setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); };
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input[type=text], select')) return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowLeft' && !e.target.matches('input')) { e.preventDefault(); step(-1); }
+  else if (e.key === 'ArrowRight' && !e.target.matches('input')) { e.preventDefault(); step(1); }
+  else if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); }
+});
+
+// ---------------------------------------------------------------- saving (one document per animation, so Claude can read them)
+let db = null, loaded = false;
+const timers = {}, writing = {}, again = {};
+function status(t) { $('status').textContent = t; }
+function queueSave(a) {
+  if (!db) { status('Not saved: saving needs the Claude app (use Copy to keep a change).'); return; }
+  clearTimeout(timers[a.id]);
+  status('Saving…');
+  timers[a.id] = setTimeout(() => write(a.id), 700);
+}
+async function write(id) {
+  if (writing[id]) { again[id] = true; return; }
+  const i = st.anims.findIndex((a) => a.id === id); if (i < 0) return;
+  writing[id] = true;
+  try { await db.collection('anims').doc(id).set({ ...clone(st.anims[i]), order: i }); status('Saved. Claude can read these.'); }
+  catch (e) { status(e?.code === 'invalid_argument' ? 'You can view but not save changes here.' : 'Could not save just now; it will try again on your next change.'); }
+  writing[id] = false;
+  if (again[id]) { again[id] = false; write(id); }
+}
+async function removeSaved(id) { if (!db) return; try { await db.collection('anims').doc(id).delete(); status('Deleted.'); } catch { status('Could not delete just now.'); } }
+
+async function connect() {
+  db = await window.claude?.use?.('db');
+  if (!db) { status('Not saved: saving needs the Claude app (use Copy to keep a change).'); return; }
+  const wait = setTimeout(() => { if (!loaded) status('Saved animations can’t be reached yet; showing the built-in ones.'); }, 10000);
+  db.collection('anims').onSnapshot((snap) => {
+    if (loaded) return; // load once; after that this page is the one making changes
+    if (snap.metadata.fromCache && snap.empty) return;
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(wait); }
+    if (!snap.empty && !past.length) {
+      st.anims = snap.docs.map((d) => clone(d.data())).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(({ order, ...a }) => a);
+      st.cur = Math.min(st.cur, st.anims.length - 1); st.sel = 0; restart(); renderAll();
+    }
+    status(snap.empty ? 'Built-in animations. Your changes save by themselves.' : 'Saved. Claude can read these.');
+  }, () => { clearTimeout(wait); status('Saved animations can’t be reached; showing the built-in ones.'); });
+}
+
+// ---------------------------------------------------------------- start
+function start(data) {
+  if (data?.anims?.length) st = data;
+  restart(); renderAll(); requestAnimationFrame(loop); connect();
+  hot?.snapshot?.(() => st);
+}
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
