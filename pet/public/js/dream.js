@@ -30,6 +30,8 @@ export function initDream({ render, makeCamera }) {
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
+  let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
+  const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
   let provider = null, falApp = 'decart/lucy-2-6/realtime';
 
   // ---------------------------------------------------------------- presets and status
@@ -110,14 +112,24 @@ export function initDream({ render, makeCamera }) {
       const file = $('dream-image').files[0] || null;
       lastImage = file;
       seconds = 0;
+      firstFrameAt = 0;
+      detail = '';
       wallStart = performance.now();
       rt = provider === 'fal' ? await openFal(sdk, file) : await openDecart(sdk, file);
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
-        const wall = (performance.now() - wallStart) / 1000;
-        if (provider === 'fal') { seconds = wall; paint(); } // fal sends no ticks: count every second from the start
-        if (seconds >= cap || wall > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
+        const now = performance.now();
+        const wall = (now - wallStart) / 1000;
+        if (!firstFrameAt) {
+          // still connecting: the "Stop after" clock only starts once a restyled picture is on screen
+          if (wall > CONNECT_WAIT) stop(`No restyled picture came back after ${CONNECT_WAIT} seconds (last step: ${detail || state}). fal may be busy; try again in a few minutes.`, true);
+          else paint();
+          return;
+        }
+        if (provider === 'fal') seconds = (now - firstFrameAt) / 1000; // fal sends no ticks: count from the first picture
+        paint();
+        if (seconds >= cap || (now - firstFrameAt) / 1000 > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
       }, 500);
       $('dream-start').textContent = 'Stop now (Esc)';
       $('dream-start').classList.add('running');
@@ -185,7 +197,9 @@ export function initDream({ render, makeCamera }) {
       input,
       localStream: stream,
       tokenProvider: (scope) => ticket(scope),
-      onMedia: (s) => { video.srcObject = s; show(); },
+      negotiationTimeoutMs: CONNECT_WAIT * 1000,
+      onDiagnostic: (d) => { if (d?.phase === 'connection-state' && d.detail?.state) { detail = d.detail.state; paint(); } },
+      onMedia: (s) => { video.srcObject = s; detail = 'video arriving'; show(); video.play?.().catch(() => {}); },
       onState: (s) => {
         state = { opening: 'connecting', live: 'generating', closed: 'disconnected' }[s] || s;
         // onError carries the reason and normally arrives with this; this is only the fallback
@@ -224,7 +238,7 @@ export function initDream({ render, makeCamera }) {
   function stop(why = 'Stopped.', bad = false) {
     if (stopping || (!rt && !stream)) return; // closing the connection can call back in here: do it once
     stopping = true;
-    const used = provider === 'fal' && wallStart ? Math.max(seconds, (performance.now() - wallStart) / 1000) : seconds;
+    const used = provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
     seconds = 0;
     total += used;
     try { cleanup(); } finally { stopping = false; }
@@ -235,6 +249,7 @@ export function initDream({ render, makeCamera }) {
     const live = rt;
     rt = null; // first, so anything the disconnect sets off sees the session as over
     wallStart = 0;
+    firstFrameAt = 0;
     try { live?.disconnect(); } catch { /* already gone */ }
     clearInterval(guard);
     stream?.getTracks().forEach((t) => t.stop());
@@ -270,10 +285,21 @@ export function initDream({ render, makeCamera }) {
     window.dispatchEvent(new Event('resize'));
   }
   for (const r of document.querySelectorAll('input[name="dream-view"]')) r.addEventListener('change', show);
+  // the moment the first restyled picture actually shows up
+  const markFirst = () => { if (rt && video.srcObject && !firstFrameAt && video.videoWidth > 0) { firstFrameAt = performance.now(); paint(); } };
+  video.addEventListener('loadeddata', markFirst);
+  video.addEventListener('playing', markFirst);
+  video.addEventListener('resize', markFirst);
 
+  const STEPS = { negotiating: 'asking fal for a Lucy session', new: 'setting up the video link', connecting: 'connecting the video link', connected: 'linked, waiting for the first picture', 'video arriving': 'first picture on its way' };
   function paint() {
     if (!rt) return;
-    const words = { connecting: 'Connecting…', connected: 'Connected, warming up…', generating: 'Dreaming', reconnecting: 'Reconnecting…', disconnected: 'Disconnected' }[state] || state;
+    if (!firstFrameAt) {
+      const wall = Math.round((performance.now() - wallStart) / 1000);
+      meter(`Connecting… ${wall} s (${STEPS[detail] || detail || 'starting'}). The ${fmt(cap)} timer starts when the first picture shows.`);
+      return;
+    }
+    const words = { reconnecting: 'Reconnecting…', disconnected: 'Disconnected' }[state] || 'Dreaming';
     meter(`${words} · ${fmt(seconds)} of ${fmt(cap)} · about $${(seconds * RATE).toFixed(2)}`);
   }
   function meter(text, bad = false) {
