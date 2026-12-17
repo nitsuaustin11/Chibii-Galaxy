@@ -7,7 +7,8 @@
 // hidden or closed, and the server hands out a limited number of sessions per start.
 
 let RATE = 0.02; // dollars a second; the server says which (fal $0.02, Decart $0.01, Dec 2026). Check your dashboard.
-const W = 1280, H = 704, FPS = 30;
+const W = 1280, FPS = 30;
+let H = 720; // Lucy 2.5 (fal) wants 1280 x 720; Decart's Lucy Restyle 2 wants 1280 x 704
 const PRESETS = [
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
   ['Puppy', 'photorealistic: a fluffy golden retriever puppy in a cozy living room, wooden floor, a red ball, a cardboard box, warm light'],
@@ -57,6 +58,9 @@ export function initDream({ render, makeCamera }) {
       provider = s.provider;
       if (s.app) falApp = s.app;
       if (s.rate) RATE = s.rate;
+      H = provider === 'decart' ? 704 : 720;
+      stage.style.aspectRatio = `${W} / ${H}`; // the room on screen frames exactly like the picture sent
+      dispatchEvent(new Event('resize'));
       if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
       $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${s.sessionsLeft} sessions left`;
@@ -142,10 +146,34 @@ export function initDream({ render, makeCamera }) {
 
   // fal.ai: Decart's Lucy 2.5, hosted by fal, over fal's WebRTC helper.
   async function openFal({ fal, lucyRealtime }, file) {
-    const input = { prompt: prompt(), enable_prompt_expansion: true, image_url: feed.toDataURL('image/jpeg', 0.6) };
+    const small = document.createElement('canvas');
+    small.width = 640; small.height = Math.round(640 * H / W);
+    small.getContext('2d').drawImage(feed, 0, 0, small.width, small.height);
+    const input = { prompt: prompt(), enable_prompt_expansion: true, image_url: small.toDataURL('image/jpeg', 0.7) };
     if (file) input.reference_image_url = await asDataUrl(file);
     state = 'connecting';
-    const handle = fal.realtime.open(lucyRealtime({ endpoints: [falApp] }), {
+    // fal's Lucy helper reports a signaling error without its text; listen in on the messages to keep the reason
+    let lucySaid = '';
+    const base = lucyRealtime({ endpoints: [falApp] });
+    const ext = {
+      ...base,
+      open(ctx, opts) {
+        const spy = Object.create(ctx);
+        spy.connect = (id, h) => ctx.connect(id, {
+          ...h,
+          onResult: (m) => {
+            if (m && (String(m.type).toLowerCase() === 'error' || m.error)) {
+              lucySaid = describe(m.error ?? m.message ?? m.detail ?? m);
+              console.warn('Lucy said:', m);
+            }
+            h.onResult(m);
+          },
+          onError: (e) => { lucySaid ||= describe(e?.body ?? e?.message ?? e); h.onError?.(e); },
+        });
+        return base.open(spy, opts);
+      },
+    };
+    const handle = fal.realtime.open(ext, {
       input,
       localStream: stream,
       tokenProvider: (scope) => ticket(scope),
@@ -153,11 +181,11 @@ export function initDream({ render, makeCamera }) {
       onState: (s) => {
         state = { opening: 'connecting', live: 'generating', closed: 'disconnected' }[s] || s;
         // onError carries the reason and normally arrives with this; this is only the fallback
-        if (s === 'failed') setTimeout(() => stop('The connection to fal failed. Try again in a moment.', true), 300);
+        if (s === 'failed') setTimeout(() => stop(lucySaid ? `Lucy said: ${lucySaid}` : 'The connection to fal failed. Try again in a moment.', true), 300);
         else if (s === 'closed' && rt) stop('fal ended the session.');
         else paint();
       },
-      onError: (e) => stop(e?.message || 'fal reported an error.', true),
+      onError: (e) => stop(lucySaid ? `Lucy said: ${lucySaid}` : e?.message || 'fal reported an error.', true),
     });
     return {
       setPrompt: (text) => handle.send({ prompt: text, enable_prompt_expansion: true }),
@@ -165,6 +193,8 @@ export function initDream({ render, makeCamera }) {
       disconnect: () => handle.close(),
     };
   }
+
+  const describe = (x) => (typeof x === 'string' ? x : JSON.stringify(x) || String(x)).slice(0, 300);
 
   // a picture, as a JPEG data URL at least 512 px on its short side (Lucy's minimum for a reference)
   async function asDataUrl(f) {
