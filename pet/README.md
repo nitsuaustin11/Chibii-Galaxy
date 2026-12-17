@@ -84,6 +84,15 @@ on Pudding: the room shows a simple brush, or water and bubbles, and the AI is t
 The key stays in `.env` on your computer. The page only ever gets a short-lived ticket for one session.
 Dream mode needs Chrome, Edge or another Chromium browser.
 
+## Hop test (one motion, your own frames)
+
+Open http://localhost:8899/hop.html (or "Try the hop test" at the top of Pudding). Your bunny, drawn from your own
+Midjourney frames like a flip book, hops left and right across a side-view room. Hold the arrow keys or the buttons to
+steer. The frames are in `public/sprites/bunny-hop/` (cut from your two sheets; each frame is pinned to the bunny's eye
+so the head moves smoothly). Dream mode works here too, and starts each session from the game's own first frame, so no
+extra picture is made or paid for. The "What the AI gets" panel shows the video it's sent, the starting picture, and
+every line of words it's given, live.
+
 ## Files
 
 - `public/js/world.js`: the room, the camera (3D to screen), the ball and treat physics

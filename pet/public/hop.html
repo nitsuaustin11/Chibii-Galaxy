@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hop test · Pudding</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Hop test<i>.</i></h1>
+      <p class="sub">One motion only: your bunny, drawn from your own frames like a flip book, hops left and right. Dream mode restyles it live, and the panel on the right shows what the AI is given. <a href="./">Back to Pudding</a></p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="stage" id="stage">
+        <canvas id="view" aria-label="A side view of a room. The bunny hops left and right."></canvas>
+        <video id="dream-video" autoplay playsinline muted hidden></video>
+        <span class="dream-tag" id="dream-tag" hidden>Dream</span>
+      </div>
+      <p class="hint">Hold <b>←</b> or <b>→</b> (or the buttons) to steer · let go and it goes back to hopping on its own</p>
+      <div class="tools">
+        <button type="button" id="go-left">◀ Hop left</button>
+        <button type="button" id="go-right">Hop right ▶</button>
+        <label class="check"><input type="checkbox" id="auto" checked> Back and forth on its own</label>
+        <label class="small" for="frames">Frames</label>
+        <select id="frames"><option value="b" selected>Sheet 2</option><option value="a">Sheet 1</option></select>
+        <label class="check"><input type="checkbox" id="names"> Show frame names</label>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card dream" id="dream">
+        <div class="row"><b>Dream mode</b><span class="muted" id="dream-status">checking…</span></div>
+        <p class="muted small">An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about 2¢ a second while on.</p>
+        <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
+        <label class="small" for="dream-prompt">Style</label>
+        <textarea id="dream-prompt" rows="3" maxlength="400"></textarea>
+        <label class="check"><input type="checkbox" id="dream-guide"> Dim the room so the bunny stands out</label>
+        <label class="check"><input type="checkbox" id="dream-close"> Close-up (the dream follows the bunny)</label>
+        <label class="check"><input type="checkbox" id="dream-context" checked> Tell the AI what the bunny is doing (live)</label>
+        <div hidden>
+        <label class="small" for="dream-image">Your character (a picture of it, like a design sheet)</label>
+        <input id="dream-image" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="anchor" id="dream-anchor" hidden>
+          <img id="dream-anchor-img" alt="The starting picture: your character in the room">
+          <span class="muted small" id="dream-anchor-note"></span>
+        </div>
+        <div class="row gap">
+          <button type="button" id="dream-anchor-make" disabled>Make starting picture</button>
+          <button type="button" id="dream-anchor-clear" hidden>Forget it</button>
+        </div>
+        </div>
+        <div class="row gap length" id="dream-model-row" hidden>
+          <label class="small" for="dream-model">Model</label>
+          <select id="dream-model"></select>
+        </div>
+        <div class="row gap length">
+          <label class="small" for="dream-length">Stop after</label>
+          <select id="dream-length">
+            <option value="10" selected>10 seconds (about $0.20)</option>
+            <option value="30">30 seconds (about $0.60)</option>
+            <option value="60">1 minute (about $1.20)</option>
+            <option value="120">2 minutes (about $2.40)</option>
+          </select>
+        </div>
+        <div class="row gap">
+          <button type="button" id="dream-start">Start dreaming</button>
+          <button type="button" id="dream-apply" disabled>Apply style</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="What to show">
+          <label><input type="radio" name="dream-view" value="dream" checked> Dream</label>
+          <label><input type="radio" name="dream-view" value="split"> Side by side</label>
+          <label><input type="radio" name="dream-view" value="plain"> Original</label>
+        </div>
+        <p class="meter-line" id="dream-meter" aria-live="polite"></p>
+      </div>
+      <div class="card sees">
+        <b>What the AI gets</b>
+        <p class="muted small">Right now the bunny is: <span id="now">sitting</span></p>
+        <span class="small">The video it's sent (live while dreaming)</span>
+        <canvas id="dream-sees" width="320" height="176"></canvas>
+        <span class="small">The starting picture</span>
+        <img id="dream-start-img" alt="The starting picture sent with the session" hidden>
+        <span class="small">The words, newest first</span>
+        <ol id="dream-said" class="said"><li><span class="muted">Press Start dreaming to see them.</span></li></ol>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="js/hop.js"></script>
+</body>
+</html>

@@ -40,7 +40,7 @@ const REASONS = {
 const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
 const ANCHOR_KEY = 'pudding.dream.start'; // the starting picture, kept in this browser
 
-export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {} }) {
+export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false }) {
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
@@ -53,9 +53,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
 
   // ---------------------------------------------------------------- the picture sent to the model
   let zoom = 1, pan = null;
-  function drawFeed(t) {
-    const guide = $('dream-guide').checked;
-    fctx.setTransform(1, 0, 0, 1, 0, 0);
+  function drawFeed(t, c = fctx, guide = $('dream-guide').checked) {
+    c.setTransform(1, 0, 0, 1, 0, 0);
     if (zoom > 1 && focus) {
       // a close-up that follows the cat, eased so the camera doesn't jitter with every step
       const p = focus(), q = fcam.p(p.x, 0.35, p.z);
@@ -63,9 +62,9 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       want.x = Math.min(0, Math.max(W - W * zoom, want.x));
       want.y = Math.min(0, Math.max(H - H * zoom, want.y));
       pan = pan ? { x: pan.x + (want.x - pan.x) * 0.08, y: pan.y + (want.y - pan.y) * 0.08 } : want;
-      fctx.setTransform(1, 0, 0, 1, pan.x, pan.y);
+      c.setTransform(1, 0, 0, 1, pan.x, pan.y);
     }
-    render(fctx, fcam, t, { guide });
+    render(c, fcam, t, { guide });
   }
 
   // ---------------------------------------------------------------- presets and status
@@ -135,7 +134,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       o.textContent = `${secs < 60 ? `${secs} seconds` : `${secs / 60} minute${secs > 60 ? 's' : ''}`} (about $${(billedSecs * RATE).toFixed(2)})`;
     }
     const desc = document.querySelector('#dream p.muted');
-    if (desc) desc.textContent = `An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about ${(RATE * 100).toFixed(RATE < 0.01 ? 2 : 0)}¢ a second while on.`;
+    if (desc) desc.textContent = `An AI redraws the scene live, in any style, while the character keeps moving. Costs about ${(RATE * 100).toFixed(RATE < 0.01 ? 2 : 0)}¢ a second while on.`;
   }
 
   // how long a session may run: the "Stop after" choice, never more than the server allows
@@ -180,7 +179,21 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       detail = '';
       wallStart = performance.now();
       $('dream-model').disabled = true;
-      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, useAnchor ? anchor.img : null, file) : await openDecart(sdk, file);
+      let first = useAnchor ? anchor.img : null;
+      if (!first && frameAnchor && provider === 'fal' && isEden(falApp)) {
+        // the game already draws the final character: its own first frame (without the dimming) is the starting picture
+        const still = document.createElement('canvas');
+        still.width = W;
+        still.height = H;
+        drawFeed(performance.now() / 1000, still.getContext('2d'), false);
+        first = await asSmallDataUrl(still);
+      }
+      clearLog();
+      if (first && $('dream-start-img')) { $('dream-start-img').src = first; $('dream-start-img').hidden = false; }
+      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, first, file) : await openDecart(sdk, file);
+      said = prompt(); // what the session started with; changes are sent from here on
+      saidAt = performance.now();
+      if (!(provider === 'fal' && isEden(falApp))) note('Start', prompt());
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
@@ -330,6 +343,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       onError: (e) => stop(modelSaid ? `Eden Live said: ${modelSaid}` : e?.message || 'fal reported an error.', true),
     });
     handle.send(configure); // queued until the control channel opens
+    note('Start', configure.prompt, `seed ${configure.seed}${start ? ', with the starting picture' : ', no starting picture'}`);
     return {
       setPrompt: (text) => handle.send({ type: 'prompt', prompt: text }),
       setImage: async () => {}, // Eden keeps its starting picture for the whole session
@@ -402,7 +416,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     const file = $('dream-image').files[0] || null;
     try {
       if (file !== lastImage && !(provider === 'fal' && isEden(falApp))) { await rt.setImage(file); lastImage = file; }
-      else await rt.setPrompt(prompt());
+      else { said = prompt(); await rt.setPrompt(said); note('Style', said); }
       paint();
     } catch (err) { meter(err?.message || 'Could not change the style.', true); }
   }
@@ -415,6 +429,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     if (!said) { said = text; return; } // the first words went with the start
     said = text;
     saidAt = now;
+    note('Update', text);
     Promise.resolve(rt.setPrompt(text)).catch(() => {});
   }
   const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
@@ -490,6 +505,29 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     }
   });
 
+  // ---------------------------------------------------------------- what the model is given (shown if the page has room for it)
+  function clearLog() { if ($('dream-said')) $('dream-said').innerHTML = ''; }
+  function note(kind, text, extra = '') {
+    const list = $('dream-said');
+    if (!list) return;
+    const li = document.createElement('li');
+    const when = wallStart ? `${((performance.now() - wallStart) / 1000).toFixed(1)} s` : '';
+    const head = document.createElement('b');
+    head.textContent = `${kind}${when ? ` · ${when}` : ''}${extra ? ` · ${extra}` : ''}`;
+    const body = document.createElement('span');
+    body.textContent = text;
+    li.append(head, body);
+    list.prepend(li);
+    while (list.children.length > 30) list.lastChild.remove();
+  }
+  let previewTick = 0;
+  function preview() {
+    const out = $('dream-sees');
+    if (!out || !feed || ++previewTick % 4) return;
+    const c = out.getContext('2d');
+    c.drawImage(feed, 0, 0, out.width, out.height);
+  }
+
   // ---------------------------------------------------------------- what you see
   function show() {
     const view = document.querySelector('input[name="dream-view"]:checked')?.value || 'dream';
@@ -540,7 +578,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
 
   return {
     /** Called every frame: draw the scene into the stream too. */
-    frame(t) { if (rt && fctx) drawFeed(t); },
+    frame(t) { if (rt && fctx) { drawFeed(t); preview(); } },
     get active() { return !!rt; },
   };
 }
