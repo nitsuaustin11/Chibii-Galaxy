@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Dashboard · pips.</title>
+  <meta name="theme-color" content="#fbfbf9">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/brand.css">
+  <style>
+    .dash-main { padding: 28px 0 80px; }
+    .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 18px; }
+    #voice-style { margin-top: 8px; }
+    .screen-center { min-height: calc(100vh - 220px); display: grid; place-items: center; padding: 30px 0; }
+    .auth-card { width: min(430px, 100%); }
+    .auth-card h1 { font-size: 1.8rem; text-align: center; }
+    .auth-tabs { display: flex; justify-content: center; margin: 4px 0 20px; }
+    .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .85rem; margin: 18px 0; }
+    .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+    .g-btn img { width: 18px; height: 18px; }
+    .devbox { border: 2px dashed var(--gold); border-radius: var(--r-md); padding: 16px; background: var(--gold-soft); margin-bottom: 18px; }
+    .msg { min-height: 1.4em; margin: 10px 0 0; font-size: .92rem; }
+    .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+
+    .savebar { position: sticky; top: 66px; z-index: 30; background: rgba(251, 248, 243, .94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+    .savebar .wrap { display: flex; align-items: center; gap: 12px; min-height: 62px; flex-wrap: wrap; padding: 8px 0; }
+    .savebar h1 { font-size: 1.35rem; margin: 0; margin-right: auto; }
+    @media (max-width: 560px) { .savebar h1 { font-size: 1.1rem; } .savebar .wrap { gap: 8px; min-height: 52px; } }
+    .dirty { font-size: .88rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+    .dirty.on { color: #7a5410; }
+    .dirty.on::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+
+    .dash-grid { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 26px; align-items: start; }
+    .preview-col { position: sticky; top: 146px; display: grid; gap: 16px; }
+    @media (max-width: 920px) { .dash-grid { grid-template-columns: 1fr; } .preview-col { position: static; } }
+    .preview-card { padding: 16px; }
+    .preview-box { position: relative; width: 100%; height: 420px; border-radius: 16px; overflow: hidden; background: #e9e4da; touch-action: none; }
+    @media (max-width: 920px) { .preview-box { height: min(70vh, 520px); } }
+    .editor-svg { position: absolute; left: 0; top: 0; overflow: visible; z-index: 5; }
+    .editor-svg .hit { stroke: transparent; fill: none; cursor: copy; }
+    .editor-svg .vert { cursor: grab; }
+    .editor-svg .handle { cursor: grab; }
+    .editor-svg :focus { outline: none; }
+    .editor-svg :focus-visible > circle:first-child, .editor-svg circle:focus-visible { stroke: var(--lilac); }
+    .preview-help { font-size: .84rem; color: var(--muted); margin: 10px 2px 0; }
+    .settings { display: grid; gap: 18px; min-width: 0; }
+    .panel h2 { font-size: 1.25rem; margin-bottom: 4px; }
+    .panel > .hint:first-of-type { margin-bottom: 16px; }
+    .panel-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 4px; }
+
+    .char-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+    @media (max-width: 560px) { .char-grid { grid-template-columns: repeat(3, 1fr); } }
+    .char-opt { position: relative; }
+    .char-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; width: 100%; height: 100%; }
+    .char-opt .face { display: grid; gap: 4px; justify-items: center; padding: 10px 6px; border-radius: 16px; border: 2px solid var(--line); background: var(--paper); text-align: center; }
+    .char-opt img { width: 64px; height: 64px; object-fit: contain; }
+    .char-opt b { font: 600 .95rem var(--font-head); }
+    .char-opt input:checked + .face { border-color: var(--ink); background: var(--pink-soft); box-shadow: 0 3px 0 var(--ink); }
+    .char-opt input:focus-visible + .face { outline: 3px solid var(--lilac); outline-offset: 2px; }
+
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+    .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .swatch { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+    .swatch[aria-pressed='true'] { border-color: var(--ink); box-shadow: 0 0 0 3px #fff inset; }
+    .range-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .range-row output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; }
+
+    .item-list { display: grid; gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
+    .item { border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px; background: var(--paper); }
+    .item.sel { border-color: var(--ink); background: var(--gold-soft); }
+    .item-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .item-top .num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 .95rem var(--font-head); background: var(--ink); color: #fff; border: 0; flex: none; }
+    .item-top .pick { flex: 1; text-align: left; font-weight: 600; background: none; border: 0; padding: 6px 0; cursor: pointer; color: var(--ink); font-size: .95rem; min-width: 120px; }
+    .item-top select { width: auto; min-height: 36px; padding: 4px 10px; }
+    .item .range-row { margin-top: 8px; }
+
+    .linkbox { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+    .linkbox code { flex: 1 1 220px; min-width: 0; display: block; padding: 11px 13px; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-sm); font-size: .85rem; overflow-wrap: anywhere; }
+    .setup-steps { margin: 14px 0 0; padding-left: 20px; color: var(--muted); font-size: .92rem; }
+    .setup-steps li { margin-bottom: 6px; }
+    .plan-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 14px; }
+    .try { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+    .try-title { font-size: 1rem; margin: 0 0 8px; }
+    .try-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; }
+    .try-row input { min-height: 40px; padding: 8px 11px; }
+    .try .hint { margin-top: 6px; }
+    .try .msg { margin-top: 4px; min-height: 0; }
+    .field .seg { justify-self: start; }
+    .user-chip { font-size: .85rem; color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 560px) { .user-chip { display: none; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="pips home">
+        <img src="/assets/brand/logo.svg" alt="" width="34" height="34">
+        <span class="brand-text"><b>pips<i>.</i></b><span>a White Rabbit solution</span></span>
+      </a>
+      <nav class="nav" aria-label="Account">
+        <span class="user-chip" id="user-chip"></span>
+        <button class="btn btn-ghost btn-sm" id="signout" type="button" hidden>Sign out</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- while we check who is signed in -->
+    <section id="view-loading" class="wrap screen-center" aria-live="polite">
+      <p class="muted">Loading your dashboard…</p>
+    </section>
+
+    <!-- our server can't be reached -->
+    <section id="view-offline" class="wrap screen-center" hidden>
+      <div class="card auth-card center">
+        <h1>We’ll be right back<i>.</i></h1>
+        <p class="muted" id="offline-msg">We couldn’t reach the pips. server just now.</p>
+        <button class="btn btn-primary" id="retry" type="button">Try again</button>
+      </div>
+    </section>
+
+    <!-- sign in -->
+    <section id="view-signin" class="wrap screen-center" hidden>
+      <div class="card auth-card">
+        <h1 id="auth-title">Welcome back<i>.</i></h1>
+        <p class="muted center small" id="auth-sub">Sign in to set up your pip and get your overlay link.</p>
+
+        <div id="dev-signin" hidden>
+          <div class="devbox">
+            <span class="tag tag-gold">Local test mode</span>
+            <p class="small" style="margin:8px 0 0">This copy of the site runs on your own computer with no real sign-in. Type any email to try it out.</p>
+          </div>
+          <form id="dev-form" novalidate>
+            <div class="field">
+              <label for="dev-email">Email</label>
+              <input id="dev-email" type="email" autocomplete="email" maxlength="254" required>
+            </div>
+            <button class="btn btn-dark btn-block" type="submit">Sign in (test mode)</button>
+          </form>
+        </div>
+
+        <div id="fb-signin" hidden>
+          <button class="btn btn-ghost btn-block g-btn" id="google" type="button">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23FFC107' d='M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z'/%3E%3Cpath fill='%23FF3D00' d='m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z'/%3E%3Cpath fill='%234CAF50' d='M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z'/%3E%3Cpath fill='%231976D2' d='M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z'/%3E%3C/svg%3E" alt="">
+            Continue with Google
+          </button>
+          <div class="or">or use email</div>
+          <div class="auth-tabs">
+            <div class="seg" role="radiogroup" aria-label="Sign in or create an account">
+              <label><input type="radio" name="authmode" value="in" checked><span>Sign in</span></label>
+              <label><input type="radio" name="authmode" value="up"><span>Create account</span></label>
+            </div>
+          </div>
+          <form id="email-form" novalidate>
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" type="email" autocomplete="email" maxlength="254" required>
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required>
+              <p class="hint" id="pw-hint" hidden>At least 8 characters.</p>
+            </div>
+            <button class="btn btn-dark btn-block" id="email-submit" type="submit">Sign in</button>
+          </form>
+          <p class="center small" style="margin:14px 0 0"><button class="linkish" id="forgot" type="button">Forgot your password?</button></p>
+        </div>
+
+        <div id="no-signin" hidden>
+          <p class="notice">Sign-in isn’t switched on for this site yet. Please check back soon.</p>
+        </div>
+        <p class="msg" id="auth-msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- the editor -->
+    <section id="view-app" hidden>
+      <div class="savebar">
+        <div class="wrap">
+          <h1>Your pip<i>.</i></h1>
+          <span class="dirty" id="dirty" role="status" aria-live="polite">All changes saved</span>
+          <button class="btn btn-primary btn-sm" id="save" type="button" disabled>Save changes</button>
+        </div>
+      </div>
+
+      <div class="wrap dash-main" style="padding-top:0">
+        <div class="dash-grid">
+          <!-- left: live preview -->
+          <div class="preview-col">
+            <div class="card preview-card">
+              <div class="panel-head">
+                <h2 style="font-size:1.1rem;margin:0">Live preview<i>.</i></h2>
+                <span class="tag" id="preview-mode-tag">Edge mode</span>
+              </div>
+              <div class="preview-box" id="preview" style="margin-top:10px"></div>
+              <p class="preview-help" id="preview-help">Drag the corners to shape your screen. Click on a line to add a corner. Drag the numbered dots to move entry points.</p>
+              <form id="try-form" class="try" novalidate>
+                <h3 class="try-title">Try it with a test comment</h3>
+                <div class="try-row">
+                  <label for="try-name" class="sr-only">Viewer name</label>
+                  <input id="try-name" type="text" maxlength="40" value="viewer123" autocomplete="off" aria-describedby="try-hint">
+                  <label for="try-text" class="sr-only">Comment</label>
+                  <input id="try-text" type="text" maxlength="200" placeholder="hi! what are we playing?" autocomplete="off" aria-describedby="try-hint">
+                  <button class="btn btn-dark btn-sm" id="try-btn" type="submit">Send</button>
+                </div>
+                <p class="hint" id="try-hint">Viewer name, then a comment. Uses your saved AI settings, with a few free tries per day.</p>
+                <p class="msg" id="try-msg" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+          </div>
+
+          <!-- right: settings -->
+          <div class="settings">
+            <section class="card panel" aria-labelledby="h-plan">
+              <h2 id="h-plan">Your plan<i>.</i></h2>
+              <div class="plan-status"><span class="tag" id="plan-tag">Checking…</span><span class="small muted" id="plan-text"></span></div>
+              <div class="row">
+                <button class="btn btn-primary" id="buy" type="button" hidden>Buy plan</button>
+                <button class="btn btn-ghost" id="portal" type="button" hidden>Manage billing</button>
+              </div>
+              <p class="msg" id="plan-msg" role="status" aria-live="polite"></p>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-buddy">
+              <h2 id="h-buddy">Pip<i>.</i></h2>
+              <p class="hint">Pick your character, name it and choose how big it looks on screen.</p>
+              <div class="char-grid" id="char-grid" role="radiogroup" aria-label="Character"></div>
+              <div class="two">
+                <div class="field">
+                  <label for="name">Display name</label>
+                  <input id="name" type="text" maxlength="16" autocomplete="off">
+                </div>
+                <div class="field">
+                  <span class="label" id="l-aspect">Overlay shape</span>
+                  <div class="seg" role="radiogroup" aria-labelledby="l-aspect">
+                    <label><input type="radio" name="aspect" value="9:16"><span>9:16</span></label>
+                    <label><input type="radio" name="aspect" value="16:9"><span>16:9</span></label>
+                    <label><input type="radio" name="aspect" value="1:1"><span>1:1</span></label>
+                  </div>
+                </div>
+              </div>
+              <div class="field">
+                <label for="size">Size on screen</label>
+                <div class="range-row"><input id="size" type="range" min="0.06" max="0.4" step="0.01"><output id="size-out" for="size"></output></div>
+              </div>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-look">
+              <h2 id="h-look">Look<i>.</i></h2>
+              <p class="hint">How your pip shows up on your stream.</p>
+              <div class="field">
+                <span class="label" id="l-mode">Mode</span>
+                <div class="seg" role="radiogroup" aria-labelledby="l-mode">
+                  <label><input type="radio" name="mode" value="edge"><span>Edge (peek)</span></label>
+                  <label><input type="radio" name="mode" value="island"><span>Island</span></label>
+                </div>
+              </div>
+              <div class="field">
+                <label for="chroma">Chroma (background) colour</label>
+                <div class="swatches">
+                  <input id="chroma" type="color">
+                  <button class="swatch" type="button" data-chroma="#00ff00" style="background:#00ff00" aria-label="Green" aria-pressed="false"></button>
+                  <button class="swatch" type="button" data-chroma="#0047bb" style="background:#0047bb" aria-label="Blue" aria-pressed="false"></button>
+                  <button class="swatch" type="button" data-chroma="#ff00ff" style="background:#ff00ff" aria-label="Magenta" aria-pressed="false"></button>
+                </div>
+                <p class="hint">Pick a colour that isn’t in your scene. Your streaming app’s Chroma Key filter makes this colour see-through.</p>
+              </div>
+              <div class="field">
+                <label class="check"><input id="shroud-on" type="checkbox"> Cloud behind the pip</label>
+                <div class="row" style="margin-top:6px">
+                  <input id="shroud-color" type="color" aria-label="Cloud colour">
+                  <span class="hint">A solid puffy cloud the pip pops out of.</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-shape" id="panel-edge">
+              <h2 id="h-shape">Screen shape &amp; entry points<i>.</i></h2>
+              <p class="hint">Your pip only ever comes in from the edges of this shape. Use straight lines to match your stream layout.</p>
+              <div class="row" style="margin-bottom:6px">
+                <button class="btn btn-ghost btn-sm" id="shape-reset" type="button">Reset to full screen</button>
+                <button class="btn btn-ghost btn-sm" id="vert-del" type="button" disabled>Remove selected corner</button>
+                <span class="small muted" id="shape-count"></span>
+              </div>
+              <div class="panel-head" style="margin-top:16px">
+                <h3 style="margin:0">Entry points</h3>
+                <button class="btn btn-dark btn-sm" id="entry-add" type="button">Add entry point</button>
+              </div>
+              <p class="hint">Peek: slides straight in. Walk: comes in at A and walks along the edge to B. Select one to preview it.</p>
+              <ol class="item-list" id="entry-list"></ol>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-islands" id="panel-island" hidden>
+              <div class="panel-head">
+                <h2 id="h-islands" style="margin:0">Islands<i>.</i></h2>
+                <button class="btn btn-dark btn-sm" id="island-add" type="button">Add island</button>
+              </div>
+              <p class="hint">Drag an island in the preview to move it. Your pip sits on one and hops between them.</p>
+              <ol class="item-list" id="island-list"></ol>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-ai">
+              <h2 id="h-ai">AI<i>.</i></h2>
+              <p class="hint">What your pip knows and how often it talks. This stays private on our server.</p>
+              <div class="field">
+                <label for="persona">Personality</label>
+                <textarea id="persona" maxlength="300" rows="2"></textarea>
+                <div class="counter" id="persona-count"></div>
+              </div>
+              <div class="field">
+                <label for="context">Stream context</label>
+                <textarea id="context" maxlength="1500" rows="5" placeholder="e.g. I stream cozy games Mon/Wed/Fri at 7pm. My cat is called Biscuit. No spoilers please!"></textarea>
+                <div class="counter" id="context-count"></div>
+              </div>
+              <div class="field">
+                <label for="note">Note to your pip, right now</label>
+                <textarea id="note" maxlength="200" rows="2" placeholder="e.g. We just beat the boss! Giveaway at 9pm."></textarea>
+                <p class="hint">Tell your pip what’s happening mid-stream. Save, and it uses this on its very next answer.</p>
+                <div class="counter" id="note-count"></div>
+              </div>
+              <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
+                <legend class="label" style="margin-bottom:6px">When it answers</legend>
+                <div class="seg">
+                  <label><input type="radio" name="cadence" value="5s"><span>Every 5 s</span></label>
+                  <label><input type="radio" name="cadence" value="10s"><span>Every 10 s</span></label>
+                  <label><input type="radio" name="cadence" value="called"><span>Only when called</span></label>
+                </div>
+              </fieldset>
+              <div class="two">
+                <div class="field">
+                  <label for="trigger">Trigger command</label>
+                  <input id="trigger" type="text" maxlength="16" autocomplete="off" spellcheck="false">
+                  <p class="hint">Viewers type this first, e.g. “#pip what’s next?”</p>
+                </div>
+                <div class="field" style="align-content:center">
+                  <label class="check"><input id="mentions" type="checkbox"> Answer @mentions too</label>
+                </div>
+              </div>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-chat">
+              <h2 id="h-chat">Chat &amp; sound<i>.</i></h2>
+              <p class="hint">Where your pip reads comments from. Just your username, no passwords.</p>
+              <div class="two">
+                <div class="field">
+                  <label for="platform">Platform</label>
+                  <select id="platform">
+                    <option value="none">None (test only)</option>
+                    <option value="tiktok">TikTok LIVE</option>
+                    <option value="twitch">Twitch</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="username">Username</label>
+                  <input id="username" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="yourname">
+                </div>
+              </div>
+              <div class="two">
+                <div class="field">
+                  <label class="check"><input id="voice" type="checkbox"> Cute chirp voice</label>
+                  <label for="voice-style" class="sr-only">Voice style</label>
+                  <select id="voice-style">
+                    <option value="chirp">Chirpy</option>
+                    <option value="bubbly">Bubbly</option>
+                    <option value="squeaky">Squeaky</option>
+                    <option value="sleepy">Sleepy</option>
+                    <option value="robot">Little robot</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="volume">Volume</label>
+                  <div class="range-row"><input id="volume" type="range" min="0" max="1" step="0.05"><output id="volume-out" for="volume"></output></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-party">
+              <h2 id="h-party">Celebrations<i>.</i></h2>
+              <p class="hint">Your pip pops in with confetti to thank people. These lines are built in, so they never use your AI.</p>
+              <div class="party-grid">
+                <label class="check"><input type="checkbox" data-party="follow"> Follows <span class="tag">TikTok</span></label>
+                <label class="check"><input type="checkbox" data-party="share"> Shares <span class="tag">TikTok</span></label>
+                <label class="check"><input type="checkbox" data-party="gift"> Gifts <span class="tag">TikTok</span></label>
+                <label class="check"><input type="checkbox" data-party="sub"> Subs <span class="tag">Twitch</span></label>
+                <label class="check"><input type="checkbox" data-party="raid"> Raids <span class="tag">Twitch</span></label>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="party-test" type="button" style="margin-top:14px">Test a celebration</button>
+            </section>
+
+            <section class="card panel" aria-labelledby="h-link">
+              <h2 id="h-link">Your overlay link<i>.</i></h2>
+              <p class="hint">Private: anyone with this link can show your overlay. Make a new one if it ever leaks.</p>
+              <div class="linkbox">
+                <code id="link-text">…</code>
+                <button class="btn btn-ghost btn-sm" id="link-reveal" type="button" aria-pressed="false">Show</button>
+                <button class="btn btn-dark btn-sm" id="link-copy" type="button">Copy</button>
+              </div>
+              <div class="row" style="margin-top:12px">
+                <button class="btn btn-ghost btn-sm" id="link-open" type="button">Open overlay window</button>
+                <button class="btn btn-danger btn-sm" id="link-new" type="button">Make a new link</button>
+              </div>
+              <p class="msg" id="link-msg" role="status" aria-live="polite"></p>
+              <ol class="setup-steps">
+                <li>In OBS add a <b>Browser</b> source with this link (or, in TikTok LIVE Studio, open the overlay window and add a <b>Window capture</b>).</li>
+                <li>Put it on top of your other sources and stretch it over your scene.</li>
+                <li>Add a <b>Chroma Key</b> filter and pick your colour: <b id="key-color"></b>.</li>
+              </ol>
+              <p class="hint" style="margin-top:6px">The overlay works once your plan is active. Save your changes first: the overlay picks them up within a minute.</p>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span class="small">© White Rabbit Solutions · pips.</span>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+      </nav>
+    </div>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+rules_version = '2';
+// pips: browsers may never read or write the database directly.
+// Only our server functions (Firebase Admin, which skips these rules) touch the data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

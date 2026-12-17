@@ -1,0 +1,36 @@
+# Netlify settings for pips. Secrets are NOT here: set them in Netlify -> Site configuration ->
+# Environment variables (see DEPLOY.md).
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  # firebase-admin loads files from its own folder at run time, so it must not be bundled (server agent)
+  external_node_modules = ["firebase-admin"]
+
+# Pretty URLs: /dashboard -> dashboard.html, /overlay -> overlay.html
+[[redirects]]
+  from = "/dashboard"
+  to = "/dashboard.html"
+  status = 200
+[[redirects]]
+  from = "/overlay"
+  to = "/overlay.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com wss://ws.eulerstream.com wss://irc-ws.chat.twitch.tv; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    Cache-Control = "no-store"

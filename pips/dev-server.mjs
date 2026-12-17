@@ -1,0 +1,171 @@
+// Runs the whole site on your computer with NO keys: serves dist/ and answers /api/* with the same handlers
+// as Netlify, but with pretend services: a JSON-file database in dev-data/, sign-in with "dev:<email>",
+// a pretend checkout that turns the plan on, built-in replies (or real Claude if ANTHROPIC_API_KEY is set
+// in your terminal), and no TikTok (that needs real Euler keys).
+// Start: npm run dev   then open http://localhost:8888
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { ROUTES } from './server/routes.js';
+import { memoryDb } from './server/db.js';
+import { builtinReply } from './server/builtin.js';
+import { PublicError } from './server/http.js';
+
+const root = path.dirname(new URL(import.meta.url).pathname);
+const dist = path.join(root, 'dist');
+const PORT = Number(process.env.PORT) || 8888;
+const HOST = process.env.HOST || '127.0.0.1'; // only this computer can reach it
+
+// ---------------------------------------------------------------- pretend services (dev only)
+export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = process.env } = {}) {
+  const db = memoryDb({ file });
+  const realAi = env.ANTHROPIC_API_KEY ? import('./server/ai.js').then((m) => m.createAi(env)) : null;
+  return {
+    env: { ...env, SITE_URL: '' },
+    now: () => Date.now(),
+    db,
+    auth: {
+      // "dev:you@example.com" signs in as that email. The uid is made from the email.
+      async verify(token) {
+        const m = /^dev:([^\s@]{1,64}@[^\s@]{1,190})$/.exec(String(token));
+        if (!m) throw new Error('not a dev token');
+        const email = m[1].toLowerCase();
+        return { uid: `dev_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 20)}`, email };
+      },
+    },
+    billing: {
+      // Pretend checkout: turns the plan on right away and sends you to the success page.
+      async checkout(uid) {
+        await db.set(`users/${uid}`, { plan: { status: 'active', customerId: `cus_dev${uid.slice(4, 14)}`, currentPeriodEnd: Date.now() + 30 * 86400_000 } }, { merge: true });
+        return '/success.html';
+      },
+      async portal() {
+        return '/dashboard';
+      },
+      async parseWebhook() {
+        throw new Error('no webhooks in dev');
+      },
+    },
+    ai: {
+      async reply(input) {
+        if (realAi) return (await realAi).reply(input);
+        return builtinReply(input.text, { name: input.name, buddy: input.charName });
+      },
+    },
+    euler: {
+      async jwt() {
+        throw new PublicError(503, 'TikTok chat needs real Euler Stream keys, so it is off on this computer. Add &demo=1 to the overlay address to see pretend chat.');
+      },
+    },
+  };
+}
+
+// ---------------------------------------------------------------- static files
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.map': 'application/json',
+};
+const PRETTY = { '/': '/index.html', '/dashboard': '/dashboard.html', '/overlay': '/overlay.html' };
+// Same security headers as netlify.toml, but without forcing https on localhost.
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com wss://ws.eulerstream.com wss://irc-ws.chat.twitch.tv; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
+function sendFile(res, urlPath, dist) {
+  let p;
+  try {
+    p = decodeURIComponent(urlPath);
+  } catch {
+    p = '';
+  }
+  if (!p || p.includes('\0')) return notFound(res);
+  p = PRETTY[p] || p;
+  const file = path.resolve(dist, `.${path.posix.normalize(p)}`);
+  // never serve anything outside dist/
+  if (file !== dist && !file.startsWith(dist + path.sep)) return notFound(res);
+  let target = file;
+  try {
+    if (fs.statSync(target).isDirectory()) target = path.join(target, 'index.html');
+    if (!fs.statSync(target).isFile()) return notFound(res);
+  } catch {
+    if (!path.extname(file) && fs.existsSync(`${file}.html`)) target = `${file}.html`;
+    else return notFound(res);
+  }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...SECURITY });
+  fs.createReadStream(target).pipe(res);
+}
+
+function notFound(res) {
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY });
+  res.end('Not found');
+}
+
+// ---------------------------------------------------------------- the dev handlers (public-config is special here)
+export function devHandlers(deps) {
+  const out = {};
+  for (const [p, r] of Object.entries(ROUTES)) out[p] = r.handler(deps);
+  out['/api/public-config'] = async (req) => {
+    if (req.method !== 'GET') return Response.json({ error: 'That method is not allowed here.' }, { status: 405 });
+    return Response.json(
+      { firebase: null, devAuth: true, price: { label: process.env.PUBLIC_PRICE_LABEL || '$9.99 / month' }, billing: true },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  };
+  return out;
+}
+
+async function toRequest(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 1024 * 1024) break; // the handlers refuse big bodies themselves; this just caps memory
+    chunks.push(c);
+  }
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+  const hasBody = !['GET', 'HEAD'].includes(req.method);
+  return new Request(`http://${req.headers.host || `localhost:${PORT}`}${req.url}`, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined });
+}
+
+export function startDevServer({ port = PORT, host = HOST, deps = devDeps(), dir = dist } = {}) {
+  const api = devHandlers(deps);
+  const server = http.createServer(async (req, res) => {
+    try {
+      const urlPath = (req.url || '/').split('?')[0].split('#')[0];
+      if (urlPath.startsWith('/api/')) {
+        const h = api[urlPath];
+        if (!h) {
+          res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          return res.end(JSON.stringify({ error: 'No such API.' }));
+        }
+        const out = await h(await toRequest(req), {});
+        const headers = Object.fromEntries(out.headers);
+        res.writeHead(out.status, { ...headers, 'Cache-Control': 'no-store' });
+        return res.end(Buffer.from(await out.arrayBuffer()));
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { 'Content-Type': 'text/plain' });
+        return res.end('Method not allowed');
+      }
+      return sendFile(res, urlPath, dir);
+    } catch {
+      if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Server error');
+    }
+  });
+  return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  if (!fs.existsSync(dist)) console.warn('No dist/ folder yet: run "npm run build" first (npm run dev does both).');
+  await startDevServer();
+  console.log(`pips dev site: http://localhost:${PORT}  (sign in with any email; payments and TikTok are pretend)`);
+  if (process.env.ANTHROPIC_API_KEY) console.log('Replies use real Claude (ANTHROPIC_API_KEY is set in this terminal).');
+}

@@ -1,0 +1,57 @@
+# pips. — a White Rabbit solution
+
+**Your stream's own AI character.** Stream your own brand or character as a cute AI agent. It peeks into your
+stream and chats with your viewers, one short sentence at a time.
+
+A pip is a tiny AI character with its own name and personality. The streamer picks one, shapes where it peeks in,
+pastes one private link into OBS or TikTok LIVE Studio, and keys out the background colour.
+
+## What's in it
+
+| Part | Where |
+| --- | --- |
+| Storefront (home page, pricing, FAQ) | `public/index.html`, `src/pages/store.js` |
+| Dashboard (sign in, editor, live preview, billing, overlay link) | `public/dashboard.html`, `src/pages/dashboard.js` |
+| The overlay the streamer puts on stream | `public/overlay.html`, `src/pages/overlay.js`, `src/overlay/` |
+| Characters (3 in 3D, 2 in 2D) | `src/characters/` |
+| Server functions (Netlify) | `server/`, `netlify/functions/` |
+| Shared settings rules (browser and server) | `src/shared/config.js` |
+| Brand rules | `BRAND.md` · build contract: `CONTRACT.md` · security: `SECURITY.md` · going live: `DEPLOY.md` |
+
+### Features
+- **Edge mode:** 1 to 8 entry points on the edges of a shape you draw with straight lines; peek or walk A→B.
+- **Island mode:** up to 3 floating islands, surrounded by the key colour.
+- **Any chroma colour**, a cloud "burrow" behind the pip, size and aspect (9:16, 16:9, 1:1).
+- **AI replies** (Claude Haiku) every 5 s, every 10 s, or only when called (`#pip` or `@name`).
+- **Stream context** and a **note to your pip, right now** (e.g. "giveaway at 9pm"), both private on the server.
+- **Celebrations:** follows, shares, gifts (TikTok) and subs, raids (Twitch) get confetti and a thank-you.
+  These lines are built in, so they never use the AI.
+- **Voice styles:** chirpy, bubbly, squeaky, sleepy, little robot (made in the browser, no sound files).
+- **Plan:** $9.99 / month through Stripe Checkout; cancel in the Stripe billing portal.
+
+## Run it on your computer
+
+```bash
+cd pips
+npm install
+npm run dev
+```
+
+Then open http://localhost:8888. Sign in with any email (local test mode); payments and TikTok are pretend.
+Add `&demo=1` to an overlay link to see pretend viewers chatting and celebrating.
+
+```bash
+npm test
+```
+
+## What the AI costs (Claude Haiku)
+
+One reply is roughly 800 tokens in and 150 out, about **$0.0002**. A reply every 5 seconds for a 3-hour stream is
+at most about 2,000 replies, about **$0.40**. Each account is capped at 1,500 replies a day (`server/http.js`), so
+the most one subscriber can cost is about **$0.25 a day**. Celebrations and demo mode cost nothing.
+
+## Roadmap (ideas, not built)
+- **Real voices** with ElevenLabs text-to-speech, a few cute voices to pick from (the server would hold the key).
+- **Things the pip can notice on stream:** game or scene changes, milestones, "first time chatter" greetings.
+- **Say this now:** a button in the dashboard that makes the pip say a line on stream straight away.
+- More characters and refined art; per-character animations.
