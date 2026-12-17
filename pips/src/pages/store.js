@@ -52,15 +52,26 @@ const DEMO_LINES = [
   { to: 'kai_88', q: '@Pip are you a real bunny?', text: 'Real fluffy, real hoppy, and really happy you’re here!' },
 ];
 
+// lines for a ferret demo (when the demo box says data-character="ferret")
+const BIZ_LINES = [
+  { to: 'mira.plays', q: 'hi biz!! 👋', text: 'Hey Mira! Welcome to the business, grab a desk!' },
+  { to: 'leo', q: 'what are we playing next?', text: 'Cozy farming next. I already filed the paperwork.' },
+  { to: 'sunny.days', q: 'love the tie lol', text: 'Thank you! Casual Friday, but make it business.' },
+  { to: 'kai_88', q: 'are you a real ferret?', text: 'Real ferret, real tie, really happy you’re here!' },
+];
+
 async function startDemo() {
   const box = $('demo');
   if (!box) return;
+  const who = box.dataset.character || '';
+  const lines = who === 'ferret' ? BIZ_LINES : DEMO_LINES;
   let stage;
   try {
     const { createStage } = await import('../overlay/engine.js');
     const base = defaults();
     const cfg = sanitize({
       ...base,
+      ...(who ? { character: who } : {}),
       chroma: '#efe9ff', // same soft colour as the pretend stream, so no key colour is ever visible
       size: 0.34,
       shroud: { on: true, color: '#fff4e0' },
@@ -83,7 +94,7 @@ async function startDemo() {
   let i = 0;
   const next = async () => {
     if (visible && !document.hidden) {
-      const line = DEMO_LINES[i++ % DEMO_LINES.length];
+      const line = lines[i++ % lines.length];
       try { await stage.say(line.text, { to: line.to, q: line.q }); } catch { /* keep looping */ }
     }
     setTimeout(next, 9000);
