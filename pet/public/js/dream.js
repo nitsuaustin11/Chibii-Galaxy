@@ -277,7 +277,7 @@ export function initDream({ render, makeCamera, focus }) {
   // (/api/fal/proxy), which adds the key, so the page never holds it.
   async function openEden({ createFalClient, wma }, file) {
     const client = createFalClient({ proxyUrl: '/api/fal/proxy' });
-    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false };
+    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false, seed: seedFor(prompt()) };
     if (file) configure.image_url = await asSmallDataUrl(file);
     state = 'connecting';
     detail = 'negotiating';
@@ -314,7 +314,7 @@ export function initDream({ render, makeCamera, focus }) {
     handle.send(configure); // queued until the control channel opens
     return {
       setPrompt: (text) => handle.send({ type: 'prompt', prompt: text }),
-      setImage: async (f) => handle.send({ type: 'reset', prompt: prompt(), image_url: f ? await asSmallDataUrl(f) : null }),
+      setImage: async (f) => handle.send({ type: 'reset', prompt: prompt(), seed: seedFor(prompt()), image_url: f ? await asSmallDataUrl(f) : null }),
       disconnect: () => { try { handle.send({ type: 'stop' }); } catch { /* closing anyway */ } return handle.close(); },
     };
   }
@@ -387,6 +387,8 @@ export function initDream({ render, makeCamera, focus }) {
       paint();
     } catch (err) { meter(err?.message || 'Could not change the style.', true); }
   }
+  // The same style text always gets the same seed, so a style looks the same from one session to the next.
+  const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
   const prompt = () => KEEP + ($('dream-prompt').value.trim() || PRESETS[0][1]);
 
   // ---------------------------------------------------------------- what you see
