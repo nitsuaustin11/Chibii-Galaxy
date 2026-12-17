@@ -49,7 +49,7 @@ export function preloadImage(src) {
 /** Build a 2D buddy from a picture path. Returns the same shape as every character. */
 // Options for buddies that bring their own animation (see clip2d.js): `media` replaces the picture,
 // `talkWobble: false` keeps it still while talking, `autoFlip: false` stops it turning round on look().
-export async function createSprite2d(src, { sizePx = 160, media = null, talkWobble = true, autoFlip = true } = {}) {
+export async function createSprite2d(src, { sizePx = 160, media = null, talkWobble = true, autoFlip = true, still = false } = {}) {
   const img = media || await preloadImage(src);
   if (!media) {
     img.alt = '';
@@ -167,11 +167,12 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
 
     // mood poses
     const since = clock - moodAt;
-    let breatheAmp = 0.025, breatheSpeed = 2.3, sway = 0, droop = 0;
-    if (mood === 'happy') sway = Math.sin(time * 1.6 + phase) * 0.06;
-    if (mood === 'joy') { breatheAmp = 0.04; breatheSpeed = 4.2; }
-    if (mood === 'sad') { breatheAmp = 0.015; breatheSpeed = 1.3; droop = 0.06; sway = 0.05; }
-    if (mood === 'content') breatheAmp = 0.02;
+    // calm on purpose: no side-to-side rocking, only a soft breath (none at all for video buddies, who move by themselves)
+    let breatheAmp = 0.012, breatheSpeed = 2.1, sway = 0, droop = 0;
+    if (mood === 'joy') { breatheAmp = 0.025; breatheSpeed = 3.6; }
+    if (mood === 'sad') { breatheAmp = 0.008; breatheSpeed = 1.3; droop = 0.04; sway = 0.04; }
+    if (mood === 'content') breatheAmp = 0.01;
+    if (still) { breatheAmp = 0; sway = 0; droop = 0; }
 
     // little extras now and then
     if (clock > nextFx) {
@@ -187,12 +188,12 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
     // talking: a quick wobble and bob
     let wobble = 0, bob = 0;
     if (talking && talkWobble) {
-      wobble = Math.sin(time * 15 + phase) * 0.045;
-      bob = Math.abs(Math.sin(time * 11 + phase)) * 0.035;
+      wobble = Math.sin(time * 15 + phase) * 0.015;
+      bob = Math.abs(Math.sin(time * 11 + phase)) * 0.02;
     }
 
     // looking: lean toward the side, and turn round when looking far to one side
-    lean += (lookX * 0.09 - lean) * Math.min(1, step * 8);
+    lean += ((still ? 0 : lookX * 0.06) - lean) * Math.min(1, step * 8);
     const want = autoFlip && lookX < -0.5 ? -1 : 1;
     facing += (want - facing) * Math.min(1, step * 10);
 

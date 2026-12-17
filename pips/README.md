@@ -31,6 +31,10 @@ pastes one private link into OBS or TikTok LIVE Studio, and keys out the backgro
 
 ## Run it on your computer
 
+On a Mac, the easy way: install Node.js (the LTS version from nodejs.org) once, then double-click
+`Start pips.command` in this folder. The first time, macOS may say it can't check the file: right-click it, choose
+Open, then Open again. Or in a terminal:
+
 ```bash
 cd pips
 npm install

@@ -50,7 +50,7 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
     vids[name] = v;
   }
 
-  const sprite = await createSprite2d(null, { sizePx, media, talkWobble: false, autoFlip: false });
+  const sprite = await createSprite2d(null, { sizePx, media, talkWobble: false, autoFlip: false, still: true });
 
   let facing = 1; // 1 = as drawn (looking to the viewer's right), -1 = mirrored
   let current = null; // the clip playing now

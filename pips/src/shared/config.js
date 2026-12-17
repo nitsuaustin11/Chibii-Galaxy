@@ -19,7 +19,7 @@ export const LIMITS = {
   shapePoints: [3, 16],
   islands: [1, 3],
   size: [0.06, 0.4], // character height as a fraction of the overlay's shorter side
-  depth: [0.25, 1], // how much of the character comes into the screen (1 = fully in, standing on the edge)
+  depth: [0.25, 0.7], // how much of the character comes into the screen: at most 70%, so it always stays half behind the edge
   context: 1500, // characters of stream context the streamer can give the AI
   persona: 300,
   note: 200, // a quick 'right now' note from the streamer to their pip
@@ -46,9 +46,9 @@ export function defaults() {
     // where the character comes in: on edge `edge` of `shape` (edge i runs from point i to point i+1),
     // at `t` (0..1 along that edge). A `walk` entry walks along the same edge from t to t2.
     entries: [
-      { edge: 3, t: 0.62, kind: 'peek', t2: 0.62, depth: 0.95 },
-      { edge: 1, t: 0.3, kind: 'peek', t2: 0.3, depth: 0.9 },
-      { edge: 0, t: 0.8, kind: 'peek', t2: 0.8, depth: 0.85 },
+      { edge: 3, t: 0.62, kind: 'peek', t2: 0.62, depth: 0.55 },
+      { edge: 1, t: 0.3, kind: 'peek', t2: 0.3, depth: 0.5 },
+      { edge: 0, t: 0.8, kind: 'peek', t2: 0.8, depth: 0.5 },
     ],
     islands: [{ x: 0.78, y: 0.82, w: 0.3 }],
     ai: {
@@ -121,7 +121,7 @@ function cleanEntries(v, edges, d) {
       t,
       kind,
       t2: kind === 'walk' ? round(clamp(e.t2, 0, 1, t)) : t,
-      depth: round(clamp(e.depth, LIMITS.depth[0], LIMITS.depth[1], 0.9)),
+      depth: round(clamp(e.depth, LIMITS.depth[0], LIMITS.depth[1], 0.5)),
     };
   });
   return out.length >= LIMITS.entries[0] ? out : d;

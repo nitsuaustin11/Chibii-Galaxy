@@ -23,7 +23,21 @@ const CONFETTI = ['#d92b2b', '#ffc93c', '#ffffff', '#ff8fb3', '#7fd3ff', '#15171
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const easeOutBack = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;
+const easeOutCubic = (u) => 1 - (1 - u) ** 3;
+// climbing in over the edge: three pulls (grab, pull, swing up) with a short hold between each
+const CLIMB_S = 1.6;
+const PULLS = [[0, 0.3, 0, 0.45], [0.4, 0.65, 0.45, 0.78], [0.75, 1, 0.78, 1]];
+function climbIn(u) {
+  let at = 0;
+  for (const [s, e, a, b] of PULLS) {
+    if (u < s) return at;
+    if (u <= e) return a + (b - a) * easeOutCubic((u - s) / (e - s));
+    at = b;
+  }
+  return 1;
+}
+// a small lean to one side, then the other, with each pull (hand over hand), gone by the top
+const climbTilt = (u) => 0.07 * Math.sin(Math.min(1, u) * Math.PI * 3) * (1 - Math.min(1, u));
 const easeIn = (u) => u * u;
 const smooth = (u) => u * u * (3 - 2 * u);
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -231,7 +245,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     phase: 'away', // away | entering | in | leaving
     entryIdx: 0, inAmt: 0, u: 0, walkDir: 1, walkPause: 0,
     anim: null, visitStart: 0, leaveAt: 0, nextVisit: 0, nextLook: 0,
-    island: 0, hop: null, nextHop: 0,
+    island: 0, hop: null, nextHop: 0, climbAt: 0,
   };
   let previewIdx = null, guidesOn = edit;
   let clock = performance.now() / 1000;
@@ -251,9 +265,10 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     if (n > 1 && i === st.entryIdx) i = (i + 1) % n;
     Object.assign(st, { entryIdx: i, inAmt: 0, u: 0, walkDir: 1, walkPause: 0.6, phase: 'entering', visitStart: t });
     st.leaveAt = t + rnd(...VISIT) + (cfg.entries[i].kind === 'walk' ? 4 : 0);
-    char?.setMood('surprised');
+    char?.setMood('content');
     char?.look(0);
-    tween('inAmt', 1, 0.7, easeOutBack, () => {
+    st.climbAt = t;
+    tween('inAmt', 1, CLIMB_S, climbIn, () => {
       st.phase = 'in';
       char?.setMood('happy');
       char?.hop();
@@ -404,7 +419,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     if (cfg.mode === 'edge') {
       const entry = cfg.entries[Math.min(st.entryIdx, cfg.entries.length - 1)];
       const p = pose(entry, st.inAmt, st.u, cfg, W, H);
-      if (!edit && st.phase !== 'away') p.rot += Math.sin(t * 1.7) * 0.06; // curious little sway
+      if (!edit && st.phase === 'entering') p.rot += climbTilt((t - st.climbAt) / CLIMB_S);
       return p;
     }
     if (!islands.length) return null;
@@ -420,8 +435,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       y = ay + (by - ay) * e - (size * 0.8 + Math.abs(by - ay) * 0.3) * 4 * u * (1 - u);
       if (u >= 1) { st.island = st.hop.to; st.hop = null; }
     }
-    const rot = edit ? 0 : Math.sin(t * 1.4) * 0.04;
-    return { x, y, rot, nx: 0, ny: -1, hx: x, hy: y - size * 0.55, size };
+    return { x, y, rot: 0, nx: 0, ny: -1, hx: x, hy: y - size * 0.55, size };
   }
 
   function draw(t, dt) {

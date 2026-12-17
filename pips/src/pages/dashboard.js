@@ -585,7 +585,7 @@ $('entry-add').addEventListener('click', () => {
   list.sort((a, b) => a.n - b.n || b.len - a.len);
   const edge = list[0]?.i ?? 0;
   const t = cfg.entries.some((x) => x.edge === edge && Math.abs(x.t - 0.5) < 0.1) ? 0.25 : 0.5;
-  cfg.entries.push({ edge, t, kind: 'peek', t2: t, depth: 0.7 });
+  cfg.entries.push({ edge, t, kind: 'peek', t2: t, depth: 0.5 });
   sel.entry = cfg.entries.length - 1;
   changed({ lists: true });
   selectCurrent();

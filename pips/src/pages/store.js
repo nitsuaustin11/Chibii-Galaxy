@@ -76,9 +76,9 @@ async function startDemo() {
       size: 0.34,
       shroud: { style: 'cloud', color: '#fff4e0' },
       entries: [
-        { edge: 3, t: 0.72, kind: 'peek', depth: 0.75 },
-        { edge: 2, t: 0.35, kind: 'walk', t2: 0.7, depth: 1 },
-        { edge: 1, t: 0.45, kind: 'peek', depth: 0.7 },
+        { edge: 3, t: 0.72, kind: 'peek', depth: 0.55 },
+        { edge: 2, t: 0.35, kind: 'walk', t2: 0.7, depth: 0.6 },
+        { edge: 1, t: 0.45, kind: 'peek', depth: 0.5 },
       ],
       sound: { voice: false, volume: 0 },
     });
