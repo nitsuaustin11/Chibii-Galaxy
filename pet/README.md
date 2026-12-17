@@ -43,21 +43,29 @@ never sent to the page. Each message costs a tiny fraction of a cent; the server
 
 ## Dream mode (an AI redraws the scene live)
 
-The pet's brain and body stay exactly the same. Dream mode streams the drawn room to Decart's realtime model
-(Lucy Restyle 2) and lays the redrawn video back over it, so the same kitten can look like a real kitten, clay,
+The pet's brain and body stay exactly the same. Dream mode streams the drawn room to a realtime video model
+(Decart's Lucy) and lays the redrawn video back over it, so the same kitten can look like a real kitten, clay,
 crochet, a storybook or anything you type. Clicks and drags still go to the real scene underneath.
 
-**Cost:** about $0.01 a second while it's drawing, so about $0.60 a minute and about $6 for 10 minutes. Decart
-gives new accounts some free credit. Guard rails: each session stops by itself after 2 minutes, when you hide the
-tab, or when you close it, and the server allows 10 sessions each time you start it. To change those, add
-`DREAM_MINUTES=5` (up to 10) or `DREAM_SESSIONS=3` to `.env`.
+It works with either of two keys in `.env`:
 
-To turn it on:
+| Key | Model | Cost |
+| - | - | - |
+| `FAL_KEY` (fal.ai) | Lucy 2.5, hosted by fal | about $0.02 a second: $1.20 a minute, $2.40 for a 2-minute session |
+| `DECART_API_KEY` (Decart) | Lucy Restyle 2 | about $0.01 a second (Decart's sign-ups were paused in Dec 2026) |
 
-1. Go to platform.decart.ai and sign in.
-2. Open **API Keys**, click **Create key**, and copy it.
-3. In the `pet` folder, open `.env` (or make it) and add a line: `DECART_API_KEY=` followed by the key.
-4. Start the pet again. The Dream panel on the right says "ready".
+If both are set it uses Decart, the cheaper one. Guard rails: each session stops by itself after 2 minutes, when
+you hide the tab, or when you close it, and the server allows 10 sessions each time you start it. To change those,
+add `DREAM_MINUTES=1` (0.5 to 10) or `DREAM_SESSIONS=3` to `.env`. The meter on the page counts every second from
+the moment you click Start, so it never shows less than you're charged.
+
+To turn it on with fal.ai:
+
+1. Go to fal.ai, sign in, and add a little credit under **Billing**.
+2. Under **API Keys**, create a key and copy it.
+3. In Terminal, run this and paste the key when it asks (nothing shows while you paste):
+   `cd ~/Chibii-Galaxy-claude-intelligent-heisenberg-pogd49/pet && read -s -p "Paste your fal key, then press Return: " k && echo "FAL_KEY=$k" >> .env && echo " saved"`
+4. Start the pet again. The Dream panel says "ready (fal.ai)".
 5. Pick a style (or type your own, or add a picture of the character you want), then click **Start dreaming**.
    **Apply style** changes it while it runs. **Split** shows the plain scene and the dream side by side.
 
@@ -70,8 +78,8 @@ Dream mode needs Chrome, Edge or another Chromium browser.
 - `public/js/pet.js`: the skeleton, stepping feet, springs, face and drawing
 - `public/js/brain.js`: needs, behaviours, the offline keyword brain
 - `public/js/main.js`: the page: mouse, buttons, chat
-- `public/js/dream.js`: Dream mode: sends the scene to Decart and shows what comes back
-- `server.mjs`: serves the page, asks Claude Haiku (`POST /api/brain`), and hands out Decart session tickets (`POST /api/dream-token`)
+- `public/js/dream.js`: Dream mode: sends the scene to fal.ai or Decart and shows what comes back
+- `server.mjs`: serves the page, asks Claude Haiku (`POST /api/brain`), and hands out one-session video tickets (`POST /api/dream-token`)
 
 `npm test` runs the small tests.
 

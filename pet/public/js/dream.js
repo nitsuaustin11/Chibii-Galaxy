@@ -1,11 +1,13 @@
 // Dream mode: an AI redraws the scene live, in any style, while the pet keeps its brain and its procedural body.
-// The scene is drawn a second time, every frame, into a hidden canvas at the exact size the model wants
-// (Decart's lucy-restyle-2, 1280 x 704). That canvas is streamed to Decart, and the restyled video comes back and
-// is laid over the room. Clicks and drags still go to the real scene underneath, so everything keeps working.
+// The scene is drawn a second time, every frame, into a hidden 1280 x 704 canvas. That canvas is streamed to a
+// realtime video model (Decart's Lucy, either hosted by fal.ai or straight from Decart, whichever key the server has),
+// and the restyled video comes back and is laid over the room. Clicks and drags still go to the real scene
+// underneath, so everything keeps working.
 // Cost guard rails: each session stops by itself at the server's time limit (default 2 minutes), when the tab is
 // hidden or closed, and the server hands out a limited number of sessions per start.
 
-const RATE = 0.01; // dollars a second, from Decart's pricing page (Dec 2026). Check your dashboard for the real figure.
+let RATE = 0.02; // dollars a second; the server says which (fal $0.02, Decart $0.01, Dec 2026). Check your dashboard.
+const W = 1280, H = 704, FPS = 30;
 const PRESETS = [
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
   ['Puppy', 'photorealistic: a fluffy golden retriever puppy in a cozy living room, wooden floor, a red ball, a cardboard box, warm light'],
@@ -27,6 +29,7 @@ export function initDream({ render, makeCamera }) {
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
   let state = 'off', seconds = 0, total = 0, cap = 120, wallStart = 0, guard = 0, lastImage = null;
+  let provider = null, falApp = 'decart/lucy-2-5/realtime';
 
   // ---------------------------------------------------------------- presets and status
   let chosen = 0;
@@ -50,54 +53,49 @@ export function initDream({ render, makeCamera }) {
     .then((s) => {
       if (!s) { $('dream-status').textContent = 'needs the local server'; $('dream-start').disabled = true; return; }
       cap = s.minutes * 60;
-      if (!s.key) { $('dream-status').textContent = 'add a Decart key'; $('dream-start').disabled = true; meter('Put DECART_API_KEY in pet/.env and restart (see the README).'); return; }
+      provider = s.provider;
+      if (s.app) falApp = s.app;
+      if (s.rate) RATE = s.rate;
+      if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
-      $('dream-status').textContent = `ready · ${fmt(cap)} a session · ${s.sessionsLeft} left`;
+      $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${fmt(cap)} a session · ${s.sessionsLeft} left`;
     });
 
   // ---------------------------------------------------------------- start and stop
+  // asks our own server for a one-session ticket; the real key never reaches the page
+  async function ticket(app) {
+    const r = await fetch('/api/dream-token' + (app ? `?app=${encodeURIComponent(app)}` : ''), { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The server would not start a session.');
+    cap = (j.minutes || 2) * 60;
+    return j.apiKey;
+  }
+
   async function start() {
     if (rt) return stop('Stopped.');
     $('dream-start').disabled = true;
     meter('Connecting… (the first frames take a few seconds)');
     try {
-      const { createDecartClient, models } = await import('/vendor/decart.js');
-      const model = models.realtime('lucy-restyle-2');
-      const fps = typeof model.fps === 'number' ? model.fps : model.fps.ideal || model.fps.max || 20;
+      const sdk = await import('/vendor/decart.js');
       feed = document.createElement('canvas');
-      feed.width = model.width;
-      feed.height = model.height;
+      feed.width = W;
+      feed.height = H;
       fctx = feed.getContext('2d');
-      fcam = makeCamera(model.width, model.height);
+      fcam = makeCamera(W, H);
       render(fctx, fcam, performance.now() / 1000);
-      stream = feed.captureStream(fps);
-      const client = createDecartClient({
-        telemetry: false,
-        apiKeyProvider: async () => {
-          const r = await fetch('/api/dream-token', { method: 'POST' });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(j.error || 'The server would not start a session.');
-          cap = (j.minutes || 2) * 60;
-          return j.apiKey;
-        },
-      });
+      stream = feed.captureStream(FPS);
       const file = $('dream-image').files[0] || null;
       lastImage = file;
       seconds = 0;
-      rt = await client.realtime.connect(stream, {
-        model,
-        retries: 2,
-        onRemoteStream: (s) => { video.srcObject = s; show(); },
-        onConnectionChange: (s) => { state = s; paint(); },
-        initialState: { prompt: { text: prompt(), enhance: true }, ...(file ? { image: file } : {}) },
-      });
-      rt.on('generationTick', ({ seconds: s }) => { seconds = s; if (s >= cap) stop(`Stopped at the ${fmt(cap)} limit.`); else paint(); });
-      rt.on('sessionEnded', ({ reason }) => stop(REASONS[reason] || `Decart ended the session (${reason}).`, true));
-      rt.on('queuePosition', ({ position }) => meter(`Waiting in Decart's line: ${position} ahead of you (not billed while waiting).`));
-      rt.on('error', (e) => meter(e?.message || 'Something went wrong.', true));
       wallStart = performance.now();
-      // a backstop in case the ticks stop coming: never let a session outlive its limit by much
-      guard = setInterval(() => { if (rt && (performance.now() - wallStart) / 1000 > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`); }, 1000);
+      rt = provider === 'fal' ? await openFal(sdk, file) : await openDecart(sdk, file);
+      // the meter, and a backstop so a session never outlives its limit by much
+      guard = setInterval(() => {
+        if (!rt) return;
+        const wall = (performance.now() - wallStart) / 1000;
+        if (provider === 'fal') { seconds = wall; paint(); } // fal sends no ticks: count every second from the start
+        if (seconds >= cap || wall > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
+      }, 500);
       $('dream-start').textContent = 'Stop dreaming';
       $('dream-apply').disabled = false;
       paint();
@@ -107,6 +105,65 @@ export function initDream({ render, makeCamera }) {
     } finally {
       $('dream-start').disabled = false;
     }
+  }
+
+  // Decart directly: Lucy Restyle 2. Returns the small set of controls the rest of this file uses.
+  async function openDecart({ createDecartClient, models }, file) {
+    const client = createDecartClient({ telemetry: false, apiKeyProvider: () => ticket() });
+    const live = await client.realtime.connect(stream, {
+      model: models.realtime('lucy-restyle-2'),
+      retries: 2,
+      onRemoteStream: (s) => { video.srcObject = s; show(); },
+      onConnectionChange: (s) => { state = s; paint(); },
+      initialState: { prompt: { text: prompt(), enhance: true }, ...(file ? { image: file } : {}) },
+    });
+    live.on('generationTick', ({ seconds: s }) => { seconds = s; paint(); });
+    live.on('sessionEnded', ({ reason }) => stop(REASONS[reason] || `Decart ended the session (${reason}).`, true));
+    live.on('queuePosition', ({ position }) => meter(`Waiting in Decart's line: ${position} ahead of you (not billed while waiting).`));
+    live.on('error', (e) => meter(e?.message || 'Something went wrong.', true));
+    return {
+      setPrompt: (text) => live.setPrompt(text, { enhance: true }),
+      setImage: (f) => live.setImage(f, { prompt: prompt(), enhance: true }),
+      disconnect: () => live.disconnect(),
+    };
+  }
+
+  // fal.ai: Decart's Lucy 2.5, hosted by fal, over fal's WebRTC helper.
+  async function openFal({ fal, lucyRealtime }, file) {
+    const input = { prompt: prompt(), enable_prompt_expansion: true, image_url: feed.toDataURL('image/jpeg', 0.6) };
+    if (file) input.reference_image_url = await asDataUrl(file);
+    state = 'connecting';
+    const handle = fal.realtime.open(lucyRealtime({ endpoints: [falApp] }), {
+      input,
+      localStream: stream,
+      tokenProvider: (scope) => ticket(scope),
+      onMedia: (s) => { video.srcObject = s; show(); },
+      onState: (s) => {
+        state = { opening: 'connecting', live: 'generating', closed: 'disconnected' }[s] || s;
+        // onError carries the reason and normally arrives with this; this is only the fallback
+        if (s === 'failed') setTimeout(() => stop('The connection to fal failed. Try again in a moment.', true), 300);
+        else if (s === 'closed' && rt) stop('fal ended the session.');
+        else paint();
+      },
+      onError: (e) => stop(e?.message || 'fal reported an error.', true),
+    });
+    return {
+      setPrompt: (text) => handle.send({ prompt: text, enable_prompt_expansion: true }),
+      setImage: async (f) => handle.send({ prompt: prompt(), reference_image_url: f ? await asDataUrl(f) : null }),
+      disconnect: () => handle.close(),
+    };
+  }
+
+  // a picture, as a JPEG data URL at least 512 px on its short side (Lucy's minimum for a reference)
+  async function asDataUrl(f) {
+    const bmp = await createImageBitmap(f);
+    const short = Math.min(bmp.width, bmp.height), long = Math.max(bmp.width, bmp.height);
+    const scale = Math.max(512 / short, Math.min(1, 1536 / long)); // grow small pictures, shrink huge ones
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.9);
   }
 
   function stop(why = 'Stopped.', bad = false) {
@@ -136,8 +193,8 @@ export function initDream({ render, makeCamera }) {
     if (!rt) return;
     const file = $('dream-image').files[0] || null;
     try {
-      if (file !== lastImage) { await rt.setImage(file, { prompt: prompt(), enhance: true }); lastImage = file; }
-      else await rt.setPrompt(prompt(), { enhance: true });
+      if (file !== lastImage) { await rt.setImage(file); lastImage = file; }
+      else await rt.setPrompt(prompt());
       paint();
     } catch (err) { meter(err?.message || 'Could not change the style.', true); }
   }

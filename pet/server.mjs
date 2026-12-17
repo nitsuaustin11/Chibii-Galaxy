@@ -15,30 +15,49 @@ const PORT = Number(process.env.PORT) || 8899;
 const MODEL = (process.env.CLAUDE_MODEL || '').trim() || 'claude-haiku-5-5';
 const PUBLIC = path.join(here, 'public');
 
-// ---------------------------------------------------------------- dream mode (Decart realtime restyling)
-// The page streams its own drawing to Decart, which sends back a restyled video. The Decart key stays here: the page
-// gets a short-lived client token per session. Guard rails, so a forgotten tab can't run up a bill:
+// ---------------------------------------------------------------- dream mode (live AI restyle of the scene)
+// The page streams its own drawing to a realtime video model, which sends back a restyled video. Two providers:
+//   - fal.ai (FAL_KEY): Decart's Lucy 2.5 hosted by fal, about $0.02 a second
+//   - Decart directly (DECART_API_KEY): Lucy Restyle 2, about $0.01 a second
+// If both keys are set, Decart is used (cheaper). The key stays here: the page gets a short-lived ticket per session.
+// Guard rails, so a forgotten tab can't run up a bill:
 //   - the page stops a session after DREAM_MINUTES (default 2, at most 10) and whenever the tab is hidden
-//   - this server hands out at most DREAM_SESSIONS tokens (default 10) per start
-// Worst case per server start: DREAM_SESSIONS x DREAM_MINUTES minutes of generation (default 20 min, about $12 at
-// $0.01/s). Restart the server to reset the count.
+//   - this server hands out at most DREAM_SESSIONS tickets (default 10) per start; restart to reset
 const DREAM_MINUTES = Math.min(10, Math.max(0.5, Number(process.env.DREAM_MINUTES) || 2));
 const DREAM_SESSIONS = Math.min(50, Math.max(1, Number(process.env.DREAM_SESSIONS) || 10));
+const FAL_APP = 'decart/lucy-2-5/realtime';
+const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
+const RATE = { decart: 0.01, fal: 0.02 };
 let dreamTokens = 0;
 let decart = null;
-let vendor = null; // the SDK bundled for the browser, built once at start
+let vendor = null; // the SDKs bundled for the browser, built once at start
 async function bundleVendor() {
   try {
     const out = await build({ entryPoints: [path.join(here, 'dream', 'sdk-entry.js')], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, write: false, logLevel: 'silent' });
     vendor = out.outputFiles[0].contents;
   } catch (err) {
-    console.error('dream mode: could not bundle the Decart SDK:', err?.message || err);
+    console.error('dream mode: could not bundle the video SDKs:', err?.message || err);
   }
 }
-async function dreamToken() {
-  decart ||= createDecartClient({ apiKey: process.env.DECART_API_KEY });
-  const { apiKey } = await decart.tokens.create({ expiresIn: 120 });
-  return apiKey;
+async function dreamToken(scope) {
+  if (PROVIDER === 'decart') {
+    decart ||= createDecartClient({ apiKey: process.env.DECART_API_KEY });
+    const { apiKey } = await decart.tokens.create({ expiresIn: 120 });
+    return apiKey;
+  }
+  // fal: a short-lived token that only opens the Lucy realtime app
+  const r = await fetch('https://rest.fal.ai/tokens/realtime', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Key ${process.env.FAL_KEY}` },
+    body: JSON.stringify({ allowed_apps: [scope], duration: 120 }),
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`fal said ${r.status}: ${text.slice(0, 200)}`);
+  let data = text;
+  try { data = JSON.parse(text); } catch { /* a bare token */ }
+  const token = typeof data === 'string' ? data : data.token || data.detail;
+  if (!token) throw new Error('fal sent no token');
+  return token;
 }
 
 const ACTIONS = ['come_to_you', 'sit', 'beg', 'play_ball', 'fetch', 'eat', 'sleep', 'hop_on_box', 'spin', 'zoomies', 'look_at_you', 'sniff_around', 'shy_away', 'idle'];
@@ -112,20 +131,23 @@ const server = http.createServer(async (req, res) => {
     return res.end(vendor);
   }
   if (url.pathname === '/api/dream') {
-    return json(res, 200, { ready: !!process.env.DECART_API_KEY && !!vendor, key: !!process.env.DECART_API_KEY, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
+    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
   }
   if (url.pathname === '/api/dream-token') {
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
-    if (!process.env.DECART_API_KEY) return json(res, 503, { error: 'No Decart key: add DECART_API_KEY to pet/.env and restart.' });
+    if (!PROVIDER) return json(res, 503, { error: 'No key: add FAL_KEY (or DECART_API_KEY) to pet/.env and restart.' });
+    // fal tokens are scoped to one app: only ever the Lucy realtime one
+    const scope = url.searchParams.get('app') || FAL_APP;
+    if (PROVIDER === 'fal' && !scope.startsWith(FAL_APP)) return json(res, 400, { error: 'That model is not allowed here.' });
     if (dreamTokens >= DREAM_SESSIONS) return json(res, 429, { error: `That's all ${DREAM_SESSIONS} dream sessions for this run. Restart the server to allow more.` });
     try {
-      const apiKey = await dreamToken();
+      const apiKey = await dreamToken(scope);
       dreamTokens++;
       console.log(`dream: session token ${dreamTokens}/${DREAM_SESSIONS}`);
       return json(res, 200, { apiKey, minutes: DREAM_MINUTES });
     } catch (err) {
       console.error('dream token:', err?.message || err);
-      return json(res, 502, { error: 'Decart refused the key. Check DECART_API_KEY.' });
+      return json(res, 502, { error: PROVIDER === 'fal' ? 'fal refused the key. Check FAL_KEY in pet/.env (and that your fal account has credit).' : 'Decart refused the key. Check DECART_API_KEY.' });
     }
   }
   if (url.pathname === '/api/brain') {
@@ -165,5 +187,5 @@ await bundleVendor();
 server.listen(PORT, () => {
   console.log(`Pudding is at http://localhost:${PORT}`);
   console.log(process.env.ANTHROPIC_API_KEY ? `Brain: ${MODEL}` : 'Brain: offline keywords (no ANTHROPIC_API_KEY set)');
-  console.log(process.env.DECART_API_KEY ? `Dream mode: on (${DREAM_MINUTES} min a session, ${DREAM_SESSIONS} sessions)` : 'Dream mode: off (no DECART_API_KEY set)');
+  console.log(PROVIDER ? `Dream mode: on with ${PROVIDER === 'fal' ? 'fal.ai' : 'Decart'} (${DREAM_MINUTES} min a session, ${DREAM_SESSIONS} sessions)` : 'Dream mode: off (no FAL_KEY or DECART_API_KEY set)');
 });
