@@ -6,3 +6,7 @@ dist/
 firebase-service-account*.json
 .netlify/
 dev-data/
+
+# the repo root ignores *.json (database files); these two are the project itself
+!package.json
+!package-lock.json

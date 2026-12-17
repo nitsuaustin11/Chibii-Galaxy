@@ -1,0 +1,25 @@
+{
+  "name": "pips",
+  "private": true,
+  "version": "0.1.0",
+  "description": "pips. a White Rabbit solution: cute AI characters that peek into a stream and answer chat.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && node dev-server.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "firebase": "^11.0.0",
+    "firebase-admin": "^13.0.0",
+    "stripe": "^17.0.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
