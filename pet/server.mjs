@@ -184,6 +184,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 await bundleVendor();
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\nPudding is already running in another Terminal window (port ${PORT} is taken).`);
+    console.error('Close that window (or press Control+C in it), then start Pudding again.\n');
+    process.exit(1);
+  }
+  throw err;
+});
 server.listen(PORT, () => {
   console.log(`Pudding is at http://localhost:${PORT}`);
   console.log(process.env.ANTHROPIC_API_KEY ? `Brain: ${MODEL}` : 'Brain: offline keywords (no ANTHROPIC_API_KEY set)');

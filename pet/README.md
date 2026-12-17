@@ -64,7 +64,7 @@ To turn it on with fal.ai:
 1. Go to fal.ai, sign in, and add a little credit under **Billing**.
 2. Under **API Keys**, create a key and copy it.
 3. In Terminal, run this and paste the key when it asks (nothing shows while you paste):
-   `cd ~/Chibii-Galaxy-claude-intelligent-heisenberg-pogd49/pet && read -s -p "Paste your fal key, then press Return: " k && echo "FAL_KEY=$k" >> .env && echo " saved"`
+   `cd ~/Chibii-Galaxy-claude-intelligent-heisenberg-pogd49/pet && touch .env && sed -i '' '/^FAL_KEY=/d' .env && read -s -p "Paste your fal key, then press Return: " k && printf '\nFAL_KEY=%s\n' "$k" >> .env && echo " saved"`
 4. Start the pet again. The Dream panel says "ready (fal.ai)".
 5. Pick a style (or type your own, or add a picture of the character you want), then click **Start dreaming**.
    **Apply style** changes it while it runs. **Split** shows the plain scene and the dream side by side.
