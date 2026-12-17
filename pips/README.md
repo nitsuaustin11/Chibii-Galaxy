@@ -31,9 +31,17 @@ pastes one private link into OBS or TikTok LIVE Studio, and keys out the backgro
 
 ## Run it on your computer
 
-On a Mac, the easy way: install Node.js (the LTS version from nodejs.org) once, then double-click
-`Start pips.command` in this folder. The first time, macOS may say it can't check the file: right-click it, choose
-Open, then Open again. Or in a terminal:
+On a Mac, the easy way: install Node.js (the LTS version from nodejs.org) once, then paste this into Terminal.
+It downloads this branch into your home folder and starts the site (macOS doesn't block it, unlike a double-clicked
+file from a ZIP):
+
+```bash
+cd ~ && curl -L -o pips.zip https://github.com/nitsuaustin11/Chibii-Galaxy/archive/refs/heads/claude/intelligent-heisenberg-pogd49.zip && unzip -oq pips.zip && bash "Chibii-Galaxy-claude-intelligent-heisenberg-pogd49/pips/Start pips.command"
+```
+
+Next time, just run the last part: `bash "Chibii-Galaxy-claude-intelligent-heisenberg-pogd49/pips/Start pips.command"`.
+(Double-clicking `Start pips.command` also works once macOS allows it: System Settings, Privacy & Security, Open Anyway.)
+Or by hand in a terminal:
 
 ```bash
 cd pips
