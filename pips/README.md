@@ -13,7 +13,7 @@ pastes one private link into OBS or TikTok LIVE Studio, and keys out the backgro
 | Storefront (home page, pricing, FAQ) | `public/index.html`, `src/pages/store.js` |
 | Dashboard (sign in, editor, live preview, billing, overlay link) | `public/dashboard.html`, `src/pages/dashboard.js` |
 | The overlay the streamer puts on stream | `public/overlay.html`, `src/pages/overlay.js`, `src/overlay/` |
-| Characters (3 in 3D, 2 in 2D) | `src/characters/` |
+| Characters (3 in 3D, 2 in 2D, 1 animated from video clips: Biz the ferret) | `src/characters/` (clip player: `clip2d.js`, clips in `public/assets/characters/ferret/`, how they were made: `docs/ferret/WORKFLOW.md`) |
 | Server functions (Netlify) | `server/`, `netlify/functions/` |
 | Shared settings rules (browser and server) | `src/shared/config.js` |
 | Brand rules | `BRAND.md` · build contract: `CONTRACT.md` · security: `SECURITY.md` · going live: `DEPLOY.md` |

@@ -27,7 +27,7 @@ function renderBuddies() {
     img.width = 160;
     img.height = 160;
     thumb.append(img);
-    const tag = el('span', c.kind === '3d' ? 'tag' : 'tag tag-gold', c.kind === '3d' ? '3D' : '2D');
+    const tag = el('span', c.kind === '3d' ? 'tag' : 'tag tag-gold', { '3d': '3D', clip: '2D animated' }[c.kind] || '2D');
     card.append(thumb, el('h3', '', c.name), el('p', '', c.blurb), tag);
     list.append(card);
   }

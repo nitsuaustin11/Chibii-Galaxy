@@ -47,11 +47,15 @@ export function preloadImage(src) {
 }
 
 /** Build a 2D buddy from a picture path. Returns the same shape as every character. */
-export async function createSprite2d(src, { sizePx = 160 } = {}) {
-  const img = await preloadImage(src);
-  img.alt = '';
-  img.draggable = false;
-  Object.assign(img.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', display: 'block', userSelect: 'none' });
+// Options for buddies that bring their own animation (see clip2d.js): `media` replaces the picture,
+// `talkWobble: false` keeps it still while talking, `autoFlip: false` stops it turning round on look().
+export async function createSprite2d(src, { sizePx = 160, media = null, talkWobble = true, autoFlip = true } = {}) {
+  const img = media || await preloadImage(src);
+  if (!media) {
+    img.alt = '';
+    img.draggable = false;
+    Object.assign(img.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', display: 'block', userSelect: 'none' });
+  }
 
   const el = document.createElement('div');
   el.className = 'sb-character sb-2d';
@@ -182,14 +186,14 @@ export async function createSprite2d(src, { sizePx = 160 } = {}) {
 
     // talking: a quick wobble and bob
     let wobble = 0, bob = 0;
-    if (talking) {
+    if (talking && talkWobble) {
       wobble = Math.sin(time * 15 + phase) * 0.045;
       bob = Math.abs(Math.sin(time * 11 + phase)) * 0.035;
     }
 
     // looking: lean toward the side, and turn round when looking far to one side
     lean += (lookX * 0.09 - lean) * Math.min(1, step * 8);
-    const want = lookX < -0.5 ? -1 : 1;
+    const want = autoFlip && lookX < -0.5 ? -1 : 1;
     facing += (want - facing) * Math.min(1, step * 10);
 
     const breathe = Math.sin(time * breatheSpeed + phase) * breatheAmp;

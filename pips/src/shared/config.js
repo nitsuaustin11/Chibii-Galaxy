@@ -2,7 +2,7 @@
 // Plain ESM with no imports, so both sides use the very same rules. sanitize() never throws: anything missing,
 // wrong or out of range falls back to a safe default. The server always sanitizes before saving or serving.
 
-export const CHARACTER_IDS = ['pip', 'ember', 'mocha', 'lumi', 'hoot'];
+export const CHARACTER_IDS = ['pip', 'ember', 'mocha', 'lumi', 'hoot', 'ferret'];
 export const ASPECTS = { '9:16': [1080, 1920], '16:9': [1920, 1080], '1:1': [1080, 1080] };
 export const MODES = ['edge', 'island'];
 export const CADENCES = ['5s', '10s', 'called'];

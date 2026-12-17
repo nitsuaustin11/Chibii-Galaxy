@@ -1,7 +1,9 @@
 // The pips characters: who they are, and one function that builds any of them on screen.
-// 3D buddies (pip, ember, mocha) are drawn with WebGL; 2D buddies (lumi, hoot) are pictures moved with small tweens.
+// 3D buddies (pip, ember, mocha) are drawn with WebGL; 2D buddies (lumi, hoot) are pictures moved with small tweens;
+// clip buddies (biz) play short see-through video loops (and fall back to their still picture where those can't play).
 // The 3D code is loaded only when a 3D buddy is actually shown, so the store page stays light.
 import { createSprite2d } from './sprite2d.js';
+import { createClipCharacter, clipsSupported } from './clip2d.js';
 
 export const CHARACTERS = [
   { id: 'pip', name: 'Pip', kind: '3d', blurb: 'snow bunny with a bow', voice: 1.0, thumb: '/assets/characters/pip.webp' },
@@ -9,6 +11,7 @@ export const CHARACTERS = [
   { id: 'mocha', name: 'Mocha', kind: '3d', blurb: 'sleepy penguin', voice: 0.8, thumb: '/assets/characters/mocha.webp' },
   { id: 'lumi', name: 'Lumi', kind: '2d', blurb: 'pink axolotl', voice: 1.15, thumb: '/assets/characters/lumi.webp', art: '/assets/characters/lumi.webp' },
   { id: 'hoot', name: 'Hoot', kind: '2d', blurb: 'wise little owl', voice: 0.85, thumb: '/assets/characters/hoot.webp', art: '/assets/characters/hoot.webp' },
+  { id: 'ferret', name: 'Biz', kind: 'clip', blurb: 'business ferret', voice: 0.95, thumb: '/assets/characters/ferret.webp', art: '/assets/characters/ferret/idle.webp', clips: '/assets/characters/ferret/' },
 ];
 
 export const MOODS = ['content', 'happy', 'joy', 'sad', 'surprised'];
@@ -38,6 +41,13 @@ export async function createCharacter(id, { sizePx = 160 } = {}) {
     } catch {
       // no WebGL on this computer: show the still picture instead, with the same little tweens
       return createSprite2d(info.thumb, { sizePx: size });
+    }
+  }
+  if (info.kind === 'clip' && clipsSupported()) {
+    try {
+      return await createClipCharacter(info.clips, { sizePx: size });
+    } catch {
+      // fall through to the still picture
     }
   }
   return createSprite2d(info.art, { sizePx: size });

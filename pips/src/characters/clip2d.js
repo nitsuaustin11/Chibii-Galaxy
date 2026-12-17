@@ -1,0 +1,156 @@
+// A buddy that plays short see-through video clips (the ferret). Every clip starts and ends on the same idle
+// picture, so the still idle and any clip can follow each other with no jump. The "turn" clip ends on the
+// idle mirrored: after it the whole buddy is flipped, and the next turn (played flipped) brings it back.
+// The breathing, hops and little decorations come from the normal 2D buddy (sprite2d.js).
+import { createSprite2d, preloadImage } from './sprite2d.js';
+
+const IDLE_CLIPS = ['glance', 'think', 'turn'];
+const TALK_CLIPS = ['talk-left', 'talk-right'];
+const ALL_CLIPS = [...IDLE_CLIPS, 'startle', ...TALK_CLIPS];
+const FILL = { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', display: 'block', userSelect: 'none' };
+
+/** See-through WebM plays only in Chromium browsers (OBS, Chrome, Edge). Elsewhere we show the still picture. */
+export function clipsSupported() {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return false;
+  const v = document.createElement('video');
+  if (!v.canPlayType || !v.canPlayType('video/webm; codecs="vp9"')) return false;
+  return /Chrom(e|ium)\//.test(navigator.userAgent || '');
+}
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (list, not) => {
+  const options = list.length > 1 ? list.filter((x) => x !== not) : list;
+  return options[Math.floor(Math.random() * options.length)];
+};
+
+/** Build a clip buddy. `dir` is the folder holding idle.webp and the clip .webm files. */
+export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
+  const media = document.createElement('div');
+  Object.assign(media.style, { position: 'absolute', inset: '0', transformOrigin: '50% 50%' });
+
+  const still = await preloadImage(`${dir}idle.webp`);
+  still.alt = '';
+  still.draggable = false;
+  Object.assign(still.style, FILL);
+  media.appendChild(still);
+
+  const vids = {};
+  for (const name of ALL_CLIPS) {
+    const v = document.createElement('video');
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.setAttribute('muted', '');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('aria-hidden', 'true');
+    v.src = `${dir}${name}.webm`;
+    Object.assign(v.style, FILL, { visibility: 'hidden' });
+    media.appendChild(v);
+    vids[name] = v;
+  }
+
+  const sprite = await createSprite2d(null, { sizePx, media, talkWobble: false, autoFlip: false });
+
+  let facing = 1; // 1 = as drawn (looking to the viewer's right), -1 = mirrored
+  let current = null; // the clip playing now
+  let last = null;
+  let talking = false;
+  let wantStartle = false;
+  let wantTurn = false;
+  let lastTurnAt = -Infinity;
+  let clock = 0;
+  let nextIdle = rnd(2, 5);
+  let destroyed = false;
+
+  function showStill() {
+    media.style.transform = facing < 0 ? 'scaleX(-1)' : '';
+    still.style.visibility = 'visible';
+    for (const v of Object.values(vids)) v.style.visibility = 'hidden';
+  }
+
+  function play(name) {
+    const v = vids[name];
+    if (!v || destroyed) return;
+    current = name;
+    last = name;
+    const token = {};
+    v._token = token;
+    const reveal = () => {
+      if (v._token !== token || current !== name) return;
+      v.style.visibility = 'visible';
+      still.style.visibility = 'hidden';
+    };
+    v.onplaying = reveal;
+    v.onended = () => {
+      if (v._token !== token) return;
+      v.pause();
+      if (name === 'turn') facing = -facing;
+      current = null;
+      showStill();
+    };
+    try { v.currentTime = 0; } catch { /* not loaded yet */ }
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { if (current === name) { current = null; showStill(); } });
+  }
+
+  function stopClip() {
+    if (!current) return;
+    const v = vids[current];
+    v._token = null;
+    v.pause();
+    current = null;
+    showStill();
+  }
+
+  function setMood(m) {
+    sprite.setMood(m);
+    if (m === 'surprised') {
+      wantStartle = true;
+      if (current && current !== 'turn' && !TALK_CLIPS.includes(current)) stopClip();
+    }
+  }
+
+  function talk(on) {
+    talking = !!on;
+    sprite.talk(on);
+    if (talking && current && IDLE_CLIPS.includes(current) && current !== 'turn') stopClip();
+  }
+
+  function look(x) {
+    sprite.look(x);
+    const n = Number(x);
+    // turn to face where it looks, but calmly: at most one turn every 8 seconds
+    if (Number.isFinite(n) && Math.abs(n) >= 0.5 && Math.sign(n) !== facing && !talking && clock - lastTurnAt > 8) wantTurn = true;
+  }
+
+  function update(dt, t) {
+    if (destroyed) return;
+    sprite.update(dt, t);
+    clock = Number.isFinite(t) ? t : clock + (Number(dt) || 0);
+    if (current) return;
+    if (wantStartle) { wantStartle = false; play('startle'); return; }
+    if (talking) { play(pick(TALK_CLIPS, last)); return; }
+    if (wantTurn) { wantTurn = false; lastTurnAt = clock; nextIdle = clock + rnd(4, 8); play('turn'); return; }
+    if (clock >= nextIdle) {
+      nextIdle = clock + rnd(4, 9);
+      const name = pick(IDLE_CLIPS, last);
+      if (name === 'turn') lastTurnAt = clock;
+      play(name);
+    }
+  }
+
+  function destroy() {
+    destroyed = true;
+    for (const v of Object.values(vids)) {
+      v.onplaying = v.onended = null;
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    }
+    sprite.destroy();
+  }
+
+  showStill();
+  return { ...sprite, setMood, talk, look, update, destroy };
+}
