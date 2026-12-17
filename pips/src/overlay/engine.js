@@ -9,7 +9,7 @@
 // Viewer text is only ever put on the page with textContent.
 import { designSize, sanitize } from '../shared/config.js';
 import { cleanTuning, tuningFor, climbProgress, climbLean } from '../shared/tuning.js';
-import { pose, sizePx, centerOf, clipPathFor, islandBox, pointOnEdge } from '../shared/geometry.js';
+import { pose, sizePx, centerOf, clipPathFor, islandBox, pointOnEdge, rotationFor } from '../shared/geometry.js';
 import { createCharacter, CHARACTERS } from '../characters/index.js';
 import { islandSvg } from '../characters/island.js';
 import { chirp, boing, tada, soundChip } from './voice.js';
@@ -238,7 +238,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
     phase: 'away', // away | entering | in | leaving
     entryIdx: 0, inAmt: 0, u: 0, walkDir: 1, walkPause: 0,
     anim: null, visitStart: 0, leaveAt: 0, nextVisit: 0, nextLook: 0,
-    island: 0, hop: null, nextHop: 0, climbAt: 0, walking: false,
+    island: 0, hop: null, nextHop: 0, climbAt: 0, walking: false, walkSign: 0,
   };
   let previewIdx = null, guidesOn = edit;
   let clock = performance.now() / 1000;
@@ -273,6 +273,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
 
   function leave() {
     st.phase = 'leaving';
+    setWalk(0);
     char?.talk(false);
     char?.look(0);
     tween('inAmt', 0, tune.leaveTime, easeIn, () => {
@@ -314,6 +315,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
     bubble.classList.add('show');
     char?.setMood(item.party ? 'joy' : /\?/.test(text) ? 'surprised' : Math.random() < 0.5 ? 'happy' : 'joy');
     if (item.party) char?.hop();
+    setWalk(0);
     char?.look(0);
     char?.talk(true);
     item.resolve(true);
@@ -375,13 +377,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
     if (!talk.on && t > st.leaveAt) { leave(); return; }
     const entry = cfg.entries[st.entryIdx];
     if (entry.kind === 'walk' && !talk.on) {
-      // walk along the edge between t and t2, pausing at each end, never past the edge's ends
-      const len = pointOnEdge(cfg.shape, entry.edge, 0, W, H).len * Math.abs(entry.t2 - entry.t);
-      if (st.walkPause > 0) st.walkPause -= dt;
-      else if (len > 1) {
-        st.u += (st.walkDir * dt * sizePx(scfg, W, H) * tune.walkSpeed) / len;
-        if (st.u >= 1 || st.u <= 0) { st.u = clamp(st.u, 0, 1); st.walkDir *= -1; st.walkPause = rnd(1, 2.5); char?.look(0); }
-      }
+      walkStep(entry, dt, () => rnd(1, 2.5));
     } else if (t > st.nextLook) {
       // little peeking moves: look one way, then the other, now and then a tiny hop
       char?.look([-0.6, 0, 0.6, 0][Math.floor(Math.random() * 4)]);
@@ -396,14 +392,30 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
     if (st.phase !== 'in') return;
     if (!talk.on && queue.length) { speak(queue.shift(), t); return; }
     const entry = cfg.entries[st.entryIdx];
-    if (cfg.mode === 'edge' && entry?.kind === 'walk' && !talk.on && st.walking) {
-      const len = pointOnEdge(cfg.shape, entry.edge, 0, W, H).len * Math.abs(entry.t2 - entry.t);
-      if (st.walkPause > 0) st.walkPause -= dt;
-      else if (len > 1) {
-        st.u += (st.walkDir * dt * sizePx(scfg, W, H) * tune.walkSpeed) / len;
-        if (st.u >= 1 || st.u <= 0) { st.u = clamp(st.u, 0, 1); st.walkDir *= -1; st.walkPause = 0.8; char?.look(0); }
-      }
-    }
+    if (cfg.mode === 'edge' && entry?.kind === 'walk' && !talk.on && st.walking) walkStep(entry, dt, () => 0.8);
+    else setWalk(0);
+  }
+
+  /**
+   * One frame of walking along the edge between t and t2 (never past the edge's ends), pausing at each end.
+   * The buddy is told which way it walks, so a walk clip plays facing that way (or a picture turns that way).
+   */
+  function walkStep(entry, dt, pauseFor) {
+    const e = pointOnEdge(cfg.shape, entry.edge, 0, W, H);
+    const len = e.len * Math.abs(entry.t2 - entry.t);
+    if (st.walkPause > 0) { st.walkPause -= dt; setWalk(0); return; }
+    if (len <= 1) { setWalk(0); return; }
+    st.u += (st.walkDir * dt * sizePx(scfg, W, H) * tune.walkSpeed) / len;
+    // which way that is for the buddy itself: along the edge, against its own "right" (it stands turned to the edge)
+    const along = Math.sign(entry.t2 - entry.t || 1) * st.walkDir;
+    const r = rotationFor(e.nx, e.ny);
+    setWalk(Math.sign((e.tx * Math.cos(r) + e.ty * Math.sin(r)) * along) || 1);
+    if (st.u >= 1 || st.u <= 0) { st.u = clamp(st.u, 0, 1); st.walkDir *= -1; st.walkPause = pauseFor(); setWalk(0); char?.look(0); }
+  }
+  function setWalk(d) {
+    if (st.walkSign === d) return;
+    st.walkSign = d;
+    try { char?.walk?.(d); } catch { /* a buddy that can't walk */ }
   }
 
   function behaveIsland(t) {
@@ -448,11 +460,11 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
     return feet({ x, y, rot: 0, nx: 0, ny: -1, hx: x, hy: y - size * 0.55, size });
   }
 
-  /** Move the buddy out (or in) along its edge by its "feet" tuning, so its feet land where they should. */
+  /** (x, y) is where its feet touch: the middle of its body (hx, hy) comes from its studio center point. */
   function feet(p) {
-    const d = tune.feet * p.size;
-    if (!d) return p;
-    return { ...p, x: p.x - p.nx * d, y: p.y - p.ny * d, hx: p.hx - p.nx * d, hy: p.hy - p.ny * d };
+    const vx = (tune.centerX - tune.feetX) * p.size, vy = (tune.centerY - tune.feetY) * p.size;
+    const c = Math.cos(p.rot), s = Math.sin(p.rot);
+    return { ...p, hx: p.x + vx * c - vy * s, hy: p.y + vx * s + vy * c };
   }
 
   function draw(t, dt) {
@@ -475,7 +487,10 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent, tu
       if (char.el.style.filter !== outline) char.el.style.filter = outline;
       char.el.style.visibility = shown ? 'visible' : 'hidden';
       if (shown) {
-        char.el.style.transform = `translate(${p.x - p.size / 2}px, ${p.y - p.size}px) rotate(${p.rot}rad)`;
+        // the box is placed so its feet point sits on (x, y), and it turns around that point
+        const origin = `${tune.feetX * 100}% ${tune.feetY * 100}%`;
+        if (char.el.style.transformOrigin !== origin) char.el.style.transformOrigin = origin;
+        char.el.style.transform = `translate(${p.x - tune.feetX * p.size}px, ${p.y - tune.feetY * p.size}px) rotate(${p.rot}rad)`;
         try { char.update(dt, t); } catch { /* one bad frame should not stop the stage */ }
       }
     }

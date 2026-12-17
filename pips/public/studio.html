@@ -40,6 +40,30 @@
     .pick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; }
     .pick button .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); visibility: hidden; }
     .pick button.changed .dot { visibility: visible; }
+    .editor { margin-bottom: 18px; }
+    .anims { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+    .anims button { min-height: 34px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: 600 13px/1 var(--font-body, inherit); cursor: pointer; }
+    .anims button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .anims button:disabled { cursor: not-allowed; opacity: .55; border-style: dashed; }
+    .ed-wrap { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 1100px) { .ed-wrap { grid-template-columns: minmax(0, 1fr); } }
+    .ed-box { position: relative; width: 100%; aspect-ratio: 1; border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; touch-action: none; cursor: crosshair;
+      background: repeating-conic-gradient(#e9e6df 0 25%, #f7f5f0 0 50%) 0 0 / 24px 24px; }
+    .ed-box > div, .ed-box > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .ed-box > svg { overflow: visible; }
+    .ed-box text { font: 600 34px/1 var(--font-mono, monospace); paint-order: stroke; stroke: #fff; stroke-width: 8px; }
+    .ed-title { margin: 0 0 4px; font-weight: 700; font-size: 1.05rem; }
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .tools button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .readout { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); font: 500 12.5px/1.6 var(--font-mono, monospace); }
+    .scrub { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-top: 12px; }
+    .scrub[hidden] { display: none; }
+    .track { position: relative; }
+    .track input { width: 100%; }
+    .track .mark { position: absolute; top: -6px; width: 2px; height: calc(100% + 12px); background: var(--red); pointer-events: none; }
+    .track .mark[hidden] { display: none; }
+    .scrub output { font: 500 12px/1 var(--font-mono, monospace); min-width: 7.5em; text-align: right; }
+    details.fine > summary { cursor: pointer; font-weight: 700; padding: 6px 0 12px; }
   </style>
 </head>
 <body>
@@ -73,7 +97,7 @@
 
     <section id="view-app" class="wrap studio-main" hidden>
       <h1 style="font-size:2rem;margin:0 0 6px">Character studio<i>.</i></h1>
-      <p class="muted" style="margin:0 0 22px;max-width:70ch">Tune how each character moves and where it sits. Changes show in the preview right away. <b>Save for everyone</b> sends them to every streamer’s overlay (open overlays pick them up within a few minutes).</p>
+      <p class="muted" style="margin:0 0 22px;max-width:70ch">Pick a character, then an animation. Click on its picture to set where its feet touch the ground and where its middle is; on a clip, scrub to a frame to time the startle or match the walk to its feet. Changes show in the live preview on the left right away. <b>Save for everyone</b> sends them to every streamer’s overlay (open overlays pick them up within a few minutes).</p>
       <div class="layout">
         <div class="left">
           <div class="stage-box" id="stage"></div>
@@ -105,7 +129,32 @@
 
         <div>
           <div class="pick" id="pick" role="group" aria-label="Character"></div>
-          <div id="knobs"></div>
+          <section class="card editor" aria-labelledby="ed-title">
+            <div class="anims" id="anims" role="group" aria-label="Animation to work on"></div>
+            <div class="ed-wrap">
+              <div class="ed-box" id="ed-box" tabindex="0" aria-label="The character's picture. Click to place the chosen point; arrow keys nudge it.">
+                <div id="ed-media"></div>
+                <svg id="ed-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+              <div>
+                <p class="ed-title" id="ed-title"></p>
+                <p class="hint" id="ed-help"></p>
+                <div class="tools" id="ed-tools" role="group" aria-label="What a click places"></div>
+                <div id="ed-extra"></div>
+              </div>
+            </div>
+            <div class="scrub" id="scrub" hidden>
+              <button class="btn btn-ghost btn-sm" type="button" id="ed-play">Play</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="ed-back" aria-label="One frame back">◀</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="ed-fwd" aria-label="One frame on">▶</button>
+              <div class="track"><input type="range" id="ed-time" min="0" max="1" step="0.001" value="0" aria-label="Time in the clip"><i class="mark" id="ed-mark" hidden></i></div>
+              <output id="ed-clock" for="ed-time">0.00 s</output>
+            </div>
+          </section>
+          <details class="fine card">
+            <summary>Fine controls (climbing, hops, idle moves)</summary>
+            <div id="knobs"></div>
+          </details>
           <div class="bar">
             <button class="btn btn-primary" id="save" type="button" disabled>Save for everyone</button>
             <button class="btn btn-ghost btn-sm" id="undo" type="button" disabled>Undo changes</button>

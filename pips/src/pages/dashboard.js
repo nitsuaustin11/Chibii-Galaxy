@@ -570,7 +570,9 @@ function renderEntries() {
     });
     top.append(el('span', 'num', String(i + 1)), pick, kind, del);
     li.append(top, rangeRow(`depth-${i}`, 'How far it comes in', LIMITS.depth[0], LIMITS.depth[1], 0.05, c.entries[i]?.depth ?? e.depth,
-      (v) => `${Math.round(v * 100)}%`, (v) => { e.depth = v; sel.entry = i; markSelection(); changed(); selectCurrent(); }));
+      (v) => `${Math.round(v * 100)}%`, (v) => { e.depth = v; sel.entry = i; markSelection(); changed(); selectCurrent(); }),
+    rangeRow(`angle-${i}`, 'Angle it comes in at', LIMITS.angle[0], LIMITS.angle[1], 5, c.entries[i]?.angle ?? e.angle ?? 0,
+      (v) => (v === 0 ? 'Straight' : `${Math.abs(v)}° ${v > 0 ? '↻' : '↺'}`), (v) => { e.angle = v; sel.entry = i; markSelection(); changed(); selectCurrent(); }));
     list.append(li);
   });
   $('entry-add').disabled = cfg.entries.length >= LIMITS.entries[1];

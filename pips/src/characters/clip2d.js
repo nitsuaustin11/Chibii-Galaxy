@@ -4,9 +4,11 @@
 // The hops and little decorations come from the normal 2D buddy (sprite2d.js); the startle pop waits for the clip.
 import { createSprite2d, preloadImage } from './sprite2d.js';
 
-const IDLE_CLIPS = ['glance', 'think', 'turn'];
-const TALK_CLIPS = ['talk-left', 'talk-right'];
-const ALL_CLIPS = [...IDLE_CLIPS, 'startle', ...TALK_CLIPS];
+// The clips a clip buddy can have (its `anims` list in characters/index.js says which it really has).
+// 'walk' is a loop that walks in place: the stage moves the buddy at its studio walk speed while it plays.
+export const CLIP_NAMES = ['glance', 'think', 'turn', 'startle', 'talk-left', 'talk-right', 'walk'];
+const IDLE = ['glance', 'think', 'turn'];
+const TALK = ['talk-left', 'talk-right'];
 const FILL = { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', objectFit: 'contain', objectPosition: '50% 100%', display: 'block', userSelect: 'none' };
 
 /** See-through WebM plays only in Chromium browsers (OBS, Chrome, Edge). Elsewhere we show the still picture. */
@@ -24,7 +26,10 @@ const pick = (list, not) => {
 };
 
 /** Build a clip buddy. `dir` is the folder holding idle.webp and the clip .webm files. */
-export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
+export async function createClipCharacter(dir, { sizePx = 160, anims = CLIP_NAMES.slice(0, 6) } = {}) {
+  const ALL_CLIPS = CLIP_NAMES.filter((n) => anims.includes(n));
+  const IDLE_CLIPS = IDLE.filter((n) => anims.includes(n));
+  const TALK_CLIPS = TALK.filter((n) => anims.includes(n));
   const media = document.createElement('div');
   Object.assign(media.style, { position: 'absolute', inset: '0', transformOrigin: '50% 50%' });
 
@@ -108,17 +113,31 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
 
   function setTuning(t) {
     if (t && Number.isFinite(Number(t.startleAt))) startleAt = Number(t.startleAt);
+    if (t && Number.isFinite(Number(t.feetX))) media.style.transformOrigin = `${t.feetX * 100}% 50%`; // a mirror keeps its feet in place
     sprite.setTuning({ ...t, startleAt: 0 }); // the clip's own clock times the startle, not a delay
   }
 
   function setMood(m) {
-    if (m !== 'surprised') sprite.setMood(m);
+    if (m !== 'surprised' || !vids.startle) sprite.setMood(m); // no startle clip: pop at once
+    if (m === 'surprised' && !vids.startle) return;
     if (m === 'surprised') {
       sparksDue = true;
       sparksBy = clock + 2.5; // if the clip can't play, go off anyway
       wantStartle = true;
       if (current && current !== 'turn' && !TALK_CLIPS.includes(current)) stopClip();
     }
+  }
+
+  let walking = 0; // -1 / 1 while walking along an edge, 0 standing
+  function walk(d) {
+    const want = d ? Math.sign(d) : 0;
+    if (want === walking) return;
+    walking = want;
+    if (walking) {
+      if (facing !== walking) { facing = walking; if (!current) showStill(); }
+      if (current && current !== 'walk') stopClip();
+    } else if (current === 'walk') stopClip();
+    if (!vids.walk) sprite.walk(walking); // no walk clip: lean that way like a picture buddy
   }
 
   function talk(on) {
@@ -143,10 +162,12 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
       sprite.setMood('surprised');
     }
     if (current) return;
-    if (wantStartle) { wantStartle = false; play('startle'); return; }
-    if (talking) { play(pick(TALK_CLIPS, last)); return; }
+    if (wantStartle && vids.startle) { wantStartle = false; play('startle'); return; }
+    if (walking && vids.walk) { play('walk'); return; } // loops: each time it ends, the next frame starts it again
+    if (walking) return; // no idle glances or turns mid-walk
+    if (talking && TALK_CLIPS.length) { play(pick(TALK_CLIPS, last)); return; }
     if (wantTurn) { wantTurn = false; lastTurnAt = clock; nextIdle = clock + rnd(4, 8); play('turn'); return; }
-    if (clock >= nextIdle) {
+    if (clock >= nextIdle && IDLE_CLIPS.length) {
       nextIdle = clock + rnd(4, 9);
       const name = pick(IDLE_CLIPS, last);
       if (name === 'turn') lastTurnAt = clock;
@@ -166,5 +187,5 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
   }
 
   showStill();
-  return { ...sprite, setMood, setTuning, talk, look, update, destroy };
+  return { ...sprite, setMood, setTuning, talk, look, walk, update, destroy };
 }

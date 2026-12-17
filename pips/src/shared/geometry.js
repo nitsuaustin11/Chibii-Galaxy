@@ -77,13 +77,16 @@ export function pose(entry, inAmt, u, cfg, W, H) {
   const t2 = entry?.kind === 'walk' ? safeT(entry?.t2, len, size) : t1;
   const along = t1 + (t2 - t1) * clamp(num(u, 0), 0, 1);
   const p = pointOnEdge(shape, edgeIdx, along, W, H);
-  // how much of the character's height is inside the edge; the feet sit that much minus a full height along the normal
+  // the way it comes in: straight along the inward normal, or turned by entry.angle degrees (+ = clockwise)
+  const a = (clamp(num(entry?.angle, 0), -60, 60) * Math.PI) / 180;
+  const nx = p.nx * Math.cos(a) - p.ny * Math.sin(a), ny = p.nx * Math.sin(a) + p.ny * Math.cos(a);
+  // how much of the character's height is inside the edge; the feet sit that much minus a full height along the way in
   const inside = depth * size * clamp(num(inAmt, 0), 0, 1.15);
   const off = inside - size * 1.02;
-  const x = p.x + p.nx * off, y = p.y + p.ny * off;
+  const x = p.x + nx * off, y = p.y + ny * off;
   return {
-    x, y, rot: rotationFor(p.nx, p.ny), nx: p.nx, ny: p.ny, tx: p.tx, ty: p.ty,
-    hx: x + p.nx * size * 0.55, hy: y + p.ny * size * 0.55, size, ex: p.x, ey: p.y,
+    x, y, rot: rotationFor(nx, ny), nx, ny, tx: p.tx, ty: p.ty,
+    hx: x + nx * size * 0.55, hy: y + ny * size * 0.55, size, ex: p.x, ey: p.y,
   };
 }
 

@@ -5,7 +5,10 @@
 
 export const TUNING_FIELDS = {
   reach: { min: 0.25, max: 1, step: 0.05 }, // most of its height that comes into the screen at an edge (1 = all of it)
-  feet: { min: -0.2, max: 0.3, step: 0.01 }, // moves it down (+) or up (-), as a share of its height, so its feet land right
+  feetX: { min: 0, max: 1, step: 0.005 }, // where its feet touch the ground, inside its picture box (0..1 from the left)
+  feetY: { min: 0.3, max: 1, step: 0.005 }, // ... and from the top (1 = the very bottom of the box)
+  centerX: { min: 0, max: 1, step: 0.005 }, // the middle of its body: the aura, cloud and speech bubble centre on it
+  centerY: { min: 0, max: 1, step: 0.005 },
   scale: { min: 0.6, max: 1.6, step: 0.05 }, // size next to the others
   climbTime: { min: 0.4, max: 3, step: 0.1 }, // seconds to climb in over the edge
   climbPulls: { min: 1, max: 4, step: 1 }, // 1 = one smooth rise, more = pull, hold, pull...
@@ -19,14 +22,16 @@ export const TUNING_FIELDS = {
 };
 
 export const TUNING_DEFAULTS = {
-  reach: 1, feet: 0, scale: 1, climbTime: 1.6, climbPulls: 3, climbHop: true, leaveTime: 0.45,
+  reach: 1, feetX: 0.5, feetY: 1, centerX: 0.5, centerY: 0.45, scale: 1, climbTime: 1.6, climbPulls: 3, climbHop: true, leaveTime: 0.45,
   walkSpeed: 0.7, startleAt: 0, hopHeight: 0.09, breathe: 0.012, talkWobble: 0.015,
 };
 
 // Starting points per character, before any studio change. Biz is tall, so about half of him is plenty;
 // his startle clip jumps 0.8 s in, and his video already moves, so no extra breathing or wiggle.
 export const CHARACTER_TUNING = {
-  ferret: { reach: 0.6, startleAt: 0.78, breathe: 0, talkWobble: 0 },
+  ferret: { reach: 0.6, startleAt: 0.78, breathe: 0, talkWobble: 0, feetX: 0.48, feetY: 0.98, centerY: 0.5 },
+  lumi: { feetY: 0.97, centerY: 0.55 },
+  hoot: { feetY: 0.97, centerY: 0.5 },
 };
 
 const TUNING_IDS = /^[a-z0-9-]{1,24}$/;

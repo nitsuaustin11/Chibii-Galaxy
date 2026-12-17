@@ -68,7 +68,7 @@ const TYPES = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
-  '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.map': 'application/json',
+  '.glb': 'model/gltf-binary', '.webm': 'video/webm', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.map': 'application/json',
 };
 const PRETTY = { '/': '/index.html', '/dashboard': '/dashboard.html', '/overlay': '/overlay.html', '/studio': '/studio.html' };
 // Same security headers as netlify.toml, but without forcing https on localhost.
@@ -78,7 +78,7 @@ const SECURITY = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
-function sendFile(res, urlPath, dist) {
+function sendFile(res, urlPath, dist, range = '') {
   let p;
   try {
     p = decodeURIComponent(urlPath);
@@ -98,7 +98,21 @@ function sendFile(res, urlPath, dist) {
     if (!path.extname(file) && fs.existsSync(`${file}.html`)) target = `${file}.html`;
     else return notFound(res);
   }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...SECURITY });
+  const head = { 'Content-Type': TYPES[path.extname(target).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes', ...SECURITY };
+  // byte ranges, so the studio can scrub through a clip (browsers only seek in video they can fetch in parts)
+  const size = fs.statSync(target).size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (m && size && (m[1] || m[2])) {
+    let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${size}`, ...SECURITY });
+      return res.end();
+    }
+    res.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) });
+    return fs.createReadStream(target, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...head, 'Content-Length': String(size) });
   fs.createReadStream(target).pipe(res);
 }
 
@@ -155,7 +169,7 @@ export function startDevServer({ port = PORT, host = HOST, deps = devDeps(), dir
         res.writeHead(405, { 'Content-Type': 'text/plain' });
         return res.end('Method not allowed');
       }
-      return sendFile(res, urlPath, dir);
+      return sendFile(res, urlPath, dir, req.headers.range);
     } catch {
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end('Server error');

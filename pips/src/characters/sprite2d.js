@@ -149,7 +149,11 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
   }
   function setTuning(t) {
     for (const k of Object.keys(T)) if (t && Number.isFinite(Number(t[k]))) T[k] = Number(t[k]);
+    // squash, lean and hop around its feet point (studio), not just the bottom middle of the box
+    if (t && Number.isFinite(Number(t.feetX)) && Number.isFinite(Number(t.feetY))) body.style.transformOrigin = `${t.feetX * 100}% ${t.feetY * 100}%`;
   }
+  /** Walking along an edge: -1 = to its left, 1 = to its right, 0 = standing. A picture just turns that way. */
+  function walk(dir) { look(dir ? Math.sign(dir) * 0.6 : 0); }
   function talk(on) { talking = !!on; }
   function look(x) {
     const n = Number(x);
@@ -236,5 +240,5 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
   }
 
   update(0, 0);
-  return { el, setSize, setMood, setTuning, talk, look, hop, update, destroy };
+  return { el, setSize, setMood, setTuning, talk, look, hop, walk, update, destroy };
 }

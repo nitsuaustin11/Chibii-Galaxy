@@ -11,7 +11,8 @@ export const CHARACTERS = [
   { id: 'mocha', name: 'Mocha', kind: '3d', blurb: 'sleepy penguin', voice: 0.8, thumb: '/assets/characters/mocha.webp' },
   { id: 'lumi', name: 'Lumi', kind: '2d', blurb: 'pink axolotl', voice: 1.15, thumb: '/assets/characters/lumi.webp', art: '/assets/characters/lumi.webp' },
   { id: 'hoot', name: 'Hoot', kind: '2d', blurb: 'wise little owl', voice: 0.85, thumb: '/assets/characters/hoot.webp', art: '/assets/characters/hoot.webp' },
-  { id: 'ferret', name: 'Biz', kind: 'clip', blurb: 'business ferret', voice: 0.95, thumb: '/assets/characters/ferret.webp', art: '/assets/characters/ferret/idle.webp', clips: '/assets/characters/ferret/' },
+  { id: 'ferret', name: 'Biz', kind: 'clip', blurb: 'business ferret', voice: 0.95, thumb: '/assets/characters/ferret.webp', art: '/assets/characters/ferret/idle.webp', clips: '/assets/characters/ferret/',
+    anims: ['glance', 'think', 'turn', 'startle', 'talk-left', 'talk-right'] }, // add 'walk' once walk.webm is in the folder
 ];
 
 export const MOODS = ['content', 'happy', 'joy', 'sad', 'surprised'];
@@ -45,7 +46,7 @@ export async function createCharacter(id, { sizePx = 160 } = {}) {
   }
   if (info.kind === 'clip' && clipsSupported()) {
     try {
-      return await createClipCharacter(info.clips, { sizePx: size });
+      return await createClipCharacter(info.clips, { sizePx: size, anims: info.anims });
     } catch {
       // fall through to the still picture
     }

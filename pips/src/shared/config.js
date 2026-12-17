@@ -19,7 +19,8 @@ export const LIMITS = {
   shapePoints: [3, 16],
   islands: [1, 3],
   size: [0.06, 0.4], // character height as a fraction of the overlay's shorter side
-  depth: [0.25, 1], // how far the character comes in, as a share of how far that character may come in (its studio 'reach')
+  depth: [0.25, 1],
+  angle: [-60, 60], // degrees: the way it comes in, turned from straight in (0) // how far the character comes in, as a share of how far that character may come in (its studio 'reach')
   context: 1500, // characters of stream context the streamer can give the AI
   persona: 300,
   note: 200, // a quick 'right now' note from the streamer to their pip
@@ -122,6 +123,7 @@ function cleanEntries(v, edges, d) {
       kind,
       t2: kind === 'walk' ? round(clamp(e.t2, 0, 1, t)) : t,
       depth: round(clamp(e.depth, LIMITS.depth[0], LIMITS.depth[1], 1)),
+      angle: Math.round(clamp(e.angle, LIMITS.angle[0], LIMITS.angle[1], 0)),
     };
   });
   return out.length >= LIMITS.entries[0] ? out : d;

@@ -58,12 +58,25 @@ npm test
 
 ## Character studio (team only)
 
-`/studio` tunes how each character moves and sits: how far it comes in at an edge, where its feet land, size,
-climb-in timing, walk speed, hop height, when its startle pop and sparks go off, and its idle breathing and talk
-wiggle. It has a live preview with test buttons. **Save for everyone** stores the tuning on the server
+`/studio` is where the team sets up each character. Pick a character, then one of its animations:
+
+- **Still picture:** click (or drag) where its feet touch the ground and where the middle of its body is. The feet
+  point is what sits on an island or edge and what it tilts around; the cloud, aura and speech bubble centre on the
+  middle. Arrow keys nudge the chosen point.
+- **Startle:** scrub to the frame where it jumps and press *Mark the jump here*. The pop and sparks fire then.
+- **Walk:** click the same planted foot at two frames (A and B). The studio works out how fast its feet really move
+  and *Use this speed* sets its walk speed, so it doesn't skate. *Test on moving ground* checks it.
+- **Other clips:** play them to check the feet stay on the red line.
+
+Climb-in timing, hop height, size, how far in at an edge, idle breathing and talk wiggle are under *Fine controls*.
+The live preview on the left shows every change at once. **Save for everyone** stores the tuning on the server
 (`tuning/characters`) and every overlay picks it up on its next settings refresh, with no new release.
 On the live site only emails in `ADMIN_EMAILS` can open it; on your own computer anyone can. The rules and
 starting values are in `src/shared/tuning.js`.
+
+**Adding a walk clip for Biz:** put a see-through `walk.webm` (walking in place, looping) in
+`public/assets/characters/ferret/`, add `'walk'` to his `anims` list in `src/characters/index.js`, then set its
+speed in the studio.
 
 ## What the AI costs (Claude Haiku)
 

@@ -83,3 +83,16 @@ test('walk stays on its edge and ends at t2', () => {
 test('clip path lists the corners in pixels', () => {
   assert.equal(clipPathFor(RECT, 100, 200), 'polygon(0.0px 0.0px, 100.0px 0.0px, 100.0px 200.0px, 0.0px 200.0px)');
 });
+
+test('an angled entry comes in turned, still through the same spot on the edge', () => {
+  const cfg = cfgFor(RECT);
+  const straight = poseFor({ edge: 3, t: 0.5, kind: 'peek', t2: 0.5, depth: 1 }, 1, cfg, W, H);
+  const tilted = poseFor({ edge: 3, t: 0.5, kind: 'peek', t2: 0.5, depth: 1, angle: 45 }, 1, cfg, W, H);
+  near(tilted.rot - straight.rot, Math.PI / 4);
+  near(tilted.ex, straight.ex);
+  near(tilted.ey, straight.ey);
+  near(Math.hypot(tilted.nx, tilted.ny), 1);
+  // way past the limit is held at 60 degrees
+  const wild = poseFor({ edge: 3, t: 0.5, kind: 'peek', t2: 0.5, depth: 1, angle: 400 }, 1, cfg, W, H);
+  near(wild.rot - straight.rot, Math.PI / 3);
+});
