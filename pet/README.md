@@ -41,13 +41,37 @@ It opens http://localhost:8899. To give it the Claude brain, make a file called 
 one line, `ANTHROPIC_API_KEY=` followed by your key, and start it again. The key stays on your computer and is
 never sent to the page. Each message costs a tiny fraction of a cent; the server allows at most 30 a minute.
 
+## Dream mode (an AI redraws the scene live)
+
+The pet's brain and body stay exactly the same. Dream mode streams the drawn room to Decart's realtime model
+(Lucy Restyle 2) and lays the redrawn video back over it, so the same kitten can look like a real kitten, clay,
+crochet, a storybook or anything you type. Clicks and drags still go to the real scene underneath.
+
+**Cost:** about $0.01 a second while it's drawing, so about $0.60 a minute and about $6 for 10 minutes. Decart
+gives new accounts some free credit. Guard rails: each session stops by itself after 2 minutes, when you hide the
+tab, or when you close it, and the server allows 10 sessions each time you start it. To change those, add
+`DREAM_MINUTES=5` (up to 10) or `DREAM_SESSIONS=3` to `.env`.
+
+To turn it on:
+
+1. Go to platform.decart.ai and sign in.
+2. Open **API Keys**, click **Create key**, and copy it.
+3. In the `pet` folder, open `.env` (or make it) and add a line: `DECART_API_KEY=` followed by the key.
+4. Start the pet again. The Dream panel on the right says "ready".
+5. Pick a style (or type your own, or add a picture of the character you want), then click **Start dreaming**.
+   **Apply style** changes it while it runs. **Split** shows the plain scene and the dream side by side.
+
+The key stays in `.env` on your computer. The page only ever gets a short-lived ticket for one session.
+Dream mode needs Chrome, Edge or another Chromium browser.
+
 ## Files
 
 - `public/js/world.js`: the room, the camera (3D to screen), the ball and treat physics
 - `public/js/pet.js`: the skeleton, stepping feet, springs, face and drawing
 - `public/js/brain.js`: needs, behaviours, the offline keyword brain
 - `public/js/main.js`: the page: mouse, buttons, chat
-- `server.mjs`: serves the page and asks Claude Haiku (`POST /api/brain`)
+- `public/js/dream.js`: Dream mode: sends the scene to Decart and shows what comes back
+- `server.mjs`: serves the page, asks Claude Haiku (`POST /api/brain`), and hands out Decart session tickets (`POST /api/dream-token`)
 
 `npm test` runs the small tests.
 

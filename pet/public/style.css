@@ -9,7 +9,7 @@ h1 i { color: var(--red); font-style: normal; }
 .badge.on { border-color: #1f9d55; color: #1f7a45; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; max-width: 1380px; margin: 0 auto; padding: 10px 24px 40px; }
 @media (max-width: 960px) { .layout { grid-template-columns: minmax(0, 1fr); } }
-.stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border: 2px solid var(--ink); border-radius: 18px; overflow: hidden; background: #efe2d2; touch-action: none; }
+.stage { position: relative; width: 100%; aspect-ratio: 1280 / 704; border: 2px solid var(--ink); border-radius: 18px; overflow: hidden; background: #efe2d2; touch-action: none; }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .hint { margin: 10px 2px 0; color: var(--muted); font-size: 14px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
@@ -35,3 +35,20 @@ button:disabled { opacity: .5; cursor: wait; }
 form { display: flex; gap: 8px; }
 input#text { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); }
 input#text:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* dream mode */
+#dream-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; background: #000; }
+.stage.split #dream-video { left: 50%; width: 50%; object-fit: cover; }
+.stage.split canvas { width: 50%; }
+.dream-tag { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(42, 37, 48, .8); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; }
+.stage.split .dream-tag { left: calc(50% + 10px); }
+.dream { display: grid; gap: 8px; }
+.small { font-size: 13px; margin: 0; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets button { padding: 5px 10px; font-size: 13px; border-radius: 999px; border-color: var(--line); }
+.presets button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+textarea { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid var(--line); resize: vertical; }
+.gap { gap: 8px; justify-content: flex-start; }
+.seg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.meter-line { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.meter-line.bad { color: var(--red); }

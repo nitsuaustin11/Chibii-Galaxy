@@ -2,6 +2,7 @@
 import { makeCamera, makeWorld, stepWorld, drawRoom, worldItems, dropTreat, heightAt } from './world.js';
 import { createPet } from './pet.js';
 import { createBrain, askBrain } from './brain.js';
+import { initDream } from './dream.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -34,13 +35,19 @@ function frame(now) {
   draw(now / 1000);
   requestAnimationFrame(frame);
 }
-function draw(t) {
-  drawRoom(ctx, cam, t);
-  const items = [...worldItems(world, cam, t), ...pet.items(cam)];
+/** Draw the whole scene into any canvas with any camera (the view, or dream mode's feed). */
+function render(c, cm, t) {
+  drawRoom(c, cm, t);
+  const items = [...worldItems(world, cm, t), ...pet.items(cm)];
   items.sort((a, b) => b.key - a.key);
-  for (const it of items) { ctx.save(); it.draw(ctx); ctx.restore(); }
-  if ($('bones').checked) pet.drawDebug(ctx, cam);
+  for (const it of items) { c.save(); it.draw(c); c.restore(); }
 }
+function draw(t) {
+  render(ctx, cam, t);
+  if ($('bones').checked) pet.drawDebug(ctx, cam);
+  dream.frame(t);
+}
+const dream = initDream({ render, makeCamera });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands

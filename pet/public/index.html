@@ -20,6 +20,8 @@
     <section class="stage-col">
       <div class="stage" id="stage">
         <canvas id="view" aria-label="Pudding's room. Drag the ball to throw it, click the floor to drop a treat, press and hold on Pudding to pet it."></canvas>
+        <video id="dream-video" autoplay playsinline muted hidden></video>
+        <span class="dream-tag" id="dream-tag" hidden>Dream</span>
       </div>
       <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a treat · press and hold on <b>Pudding</b> to pet</p>
       <div class="tools">
@@ -35,6 +37,25 @@
         <div class="row"><span class="label">Feeling</span><b id="mood">happy</b></div>
         <div class="row"><span class="label">Doing</span><b id="doing">idle</b></div>
         <div class="meters" id="meters"></div>
+      </div>
+      <div class="card dream" id="dream">
+        <div class="row"><b>Dream mode</b><span class="muted" id="dream-status">checking…</span></div>
+        <p class="muted small">An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about 1¢ a second while on.</p>
+        <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
+        <label class="small" for="dream-prompt">Style</label>
+        <textarea id="dream-prompt" rows="3" maxlength="400"></textarea>
+        <label class="small" for="dream-image">Look like this picture (optional)</label>
+        <input id="dream-image" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="row gap">
+          <button type="button" id="dream-start">Start dreaming</button>
+          <button type="button" id="dream-apply" disabled>Apply style</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="What to show">
+          <label><input type="radio" name="dream-view" value="dream" checked> Dream</label>
+          <label><input type="radio" name="dream-view" value="split"> Side by side</label>
+          <label><input type="radio" name="dream-view" value="plain"> Original</label>
+        </div>
+        <p class="meter-line" id="dream-meter" aria-live="polite"></p>
       </div>
       <div class="card chat">
         <div class="log" id="log" aria-live="polite"><p class="muted">Say something to Pudding. It can’t talk, but it understands you.</p></div>
