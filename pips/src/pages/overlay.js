@@ -52,11 +52,39 @@ function showPill(text, ms = PILL_MS) {
 // A thin dark line around the pip's area, so a window capture can be cropped to it. On when the link has
 // &outline=1 (the dashboard's "Open overlay window" adds it); the O key turns it on and off.
 const crop = el('div', 'sb-crop');
-crop.append(el('span', '', 'Crop just inside this line · press O to hide it'));
+const diagEl = el('div', 'sb-diag');
+crop.append(el('span', '', 'Crop just inside this line · press O to hide it'), diagEl);
+
+// What the chat connection is doing, shown inside the outline (setup only) and in the Terminal on your own computer.
+// Counts and names only: no chat text leaves this page for it.
+const diag = { status: 'starting', frames: 0, shape: '', heard: 0, last: '', replies: 0, problem: '' };
+function showDiag() {
+  if (!cropOn) return;
+  const c = cfg?.chat || {};
+  const where = c.platform === 'tiktok' ? `TikTok @${c.username || '?'}` : c.platform === 'twitch' ? `Twitch ${c.username || '?'}` : 'no chat platform chosen';
+  const when = cfg?.ai?.cadence === 'called' ? `only when someone types ${cfg?.ai?.trigger || '#pip'} or @name` : `about every ${cfg?.ai?.cadence === '10s' ? 10 : 5} seconds`;
+  diagEl.replaceChildren(
+    el('b', '', `Chat: ${where} · ${demo ? 'demo mode' : diag.status}`),
+    el('div', '', `Messages from ${c.platform === 'twitch' ? 'Twitch' : 'TikTok'}: ${diag.frames}${diag.shape ? ` (last: ${diag.shape})` : ''}`),
+    el('div', '', `Comments heard: ${diag.heard}${diag.last ? ` · last from ${diag.last}` : ''}`),
+    el('div', '', `Pip replies: ${diag.replies} · answers ${when}${diag.problem ? ` · problem: ${diag.problem}` : ''}`),
+  );
+}
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+let sentDiag = '';
+setInterval(() => {
+  showDiag();
+  if (!isLocal || stopped) return;
+  const msg = JSON.stringify({ ...diag, platform: cfg?.chat?.platform || '', user: cfg?.chat?.username || '', cadence: cfg?.ai?.cadence || '' });
+  if (msg === sentDiag) return;
+  sentDiag = msg;
+  fetch('/api/dev-status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: msg, credentials: 'omit' }).catch(() => {});
+}, 2_000);
 let cropOn = hash.get('outline') === '1';
 function placeCrop() {
   if (!cropOn) { crop.remove(); return; }
   if (!crop.isConnected) container.append(crop);
+  showDiag();
   const [W, H] = designSize(cfg);
   const cw = container.clientWidth, ch = container.clientHeight;
   const k = Math.min(cw / W, ch / H) || 1, w = W * k, h = H * k;
@@ -195,13 +223,16 @@ function startChat() {
     demoTimer = setTimeout(demoComment, 1_500);
     return;
   }
-  const hear = (c) => responder?.hear(c);
+  const hear = (c) => { diag.heard++; diag.last = c.user.name; responder?.hear(c); };
+  diag.status = ['tiktok', 'twitch'].includes(cfg?.chat?.platform) ? 'connecting' : 'off: choose TikTok or Twitch in the dashboard';
   chat = connectChat(cfg, {
     token,
     onComment: hear,
     onEvent: (e) => party?.hear(e),
+    onFrame: (shape) => { diag.frames++; diag.shape = shape; },
     onStatus: (s) => {
       const text = STATUS_TEXT[s] || (s.startsWith('error: ') ? s.slice(7) : s);
+      diag.status = text;
       showPill(text, s.startsWith('error') ? 10_000 : PILL_MS);
     },
   });
@@ -232,7 +263,8 @@ async function tick() {
     if (demo) text = demoReply(c.user.name);
     else {
       const { status, body } = await post('/api/reply', { t: token, name: c.user.name, text: c.text });
-      if (status === 200 && typeof body.text === 'string') text = body.text;
+      if (status !== 200) diag.problem = typeof body.error === 'string' ? body.error.slice(0, 120) : `server said ${status || 'nothing'}`;
+      if (status === 200 && typeof body.text === 'string') { text = body.text; diag.replies++; diag.problem = ''; }
       else if (status === 401 || status === 402 || status === 403) { load(); return; } // plan or link changed
       else if (status === 429) { pauseUntil = Date.now() + 20_000; return; } // too many: take a short break
       else { failures++; pauseUntil = Date.now() + Math.min(60_000, 2_000 * 2 ** failures); return; }

@@ -7,7 +7,7 @@ import { MAX_COMMENT_CHARS } from './safety.js';
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** Starts listening to chat. Returns { close() }. */
-export function connectChat(cfg, { token, onComment = () => {}, onEvent = () => {}, onStatus = () => {} } = {}) {
+export function connectChat(cfg, { token, onComment = () => {}, onEvent = () => {}, onStatus = () => {}, onFrame = () => {} } = {}) {
   const platform = cfg && cfg.chat ? cfg.chat.platform : 'none';
   const pass = (c) => {
     if (!c || !c.user) return;
@@ -30,7 +30,7 @@ export function connectChat(cfg, { token, onComment = () => {}, onEvent = () => 
     try { onEvent(out); } catch { /* a bad listener must not break the chat */ }
   };
 
-  if (platform === 'tiktok') return connectTikTok({ token, onComment: pass, onEvent: party, onStatus: status });
+  if (platform === 'tiktok') return connectTikTok({ token, onComment: pass, onEvent: party, onStatus: status, onFrame });
   if (platform === 'twitch') return connectTwitch(cfg.chat.username, { onComment: pass, onEvent: party, onStatus: status });
   return { close() {} }; // 'none': no chat source
 }

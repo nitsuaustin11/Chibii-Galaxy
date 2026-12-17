@@ -23,7 +23,12 @@
     }
     .sb-pill.on { display: block; }
     .sb-crop { position: absolute; z-index: 59; box-sizing: border-box; border: 2px solid #17141f; pointer-events: none; }
-    .sb-crop span {
+    .sb-diag {
+      position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 8px 12px; border-radius: 12px;
+      background: #17141f; color: #ffffff; font: 500 12px/1.45 system-ui, sans-serif; overflow-wrap: anywhere;
+    }
+    .sb-diag b { display: block; font-weight: 700; }
+    .sb-crop > span {
       position: absolute; left: 50%; top: 10px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px;
       border-radius: 999px; background: #17141f; color: #ffffff; font: 600 12px system-ui, sans-serif;
     }

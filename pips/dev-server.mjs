@@ -150,6 +150,26 @@ export function devHandlers(deps) {
       { headers: { 'Cache-Control': 'no-store' } },
     );
   };
+  // The overlay window reports how its chat connection is doing (counts and names, no chat text), so the
+  // Terminal can show it while the overlay itself stays clean on stream.
+  let lastKey = '', lastAt = 0, lastLine = '';
+  out['/api/dev-status'] = async (req) => {
+    if (req.method !== 'POST') return Response.json({ error: 'That method is not allowed here.' }, { status: 405 });
+    let d = {};
+    try { d = JSON.parse((await req.text()).slice(0, 4000)) || {}; } catch { /* ignore */ }
+    const s = (v, n = 60) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
+    const where = d.platform === 'tiktok' ? `TikTok @${s(d.user, 40)}` : d.platform === 'twitch' ? `Twitch ${s(d.user, 40)}` : 'no chat platform';
+    const line = `[chat] ${where}: ${s(d.status, 120)} | messages in: ${Number(d.frames) || 0}${d.shape ? ` (${s(d.shape, 120)})` : ''}`
+      + ` | comments heard: ${Number(d.heard) || 0}${d.last ? ` (last from ${s(d.last, 40)})` : ''}`
+      + ` | pip replies: ${Number(d.replies) || 0}${d.problem ? ` | problem: ${s(d.problem, 120)}` : ''}`;
+    // a new line when the connection, a reply or a problem changes, or every 30 s while messages keep coming
+    const key = [d.status, d.replies, d.problem, d.platform, d.user].join('|');
+    if (key !== lastKey || (Date.now() - lastAt > 30_000 && line !== lastLine)) {
+      lastKey = key; lastAt = Date.now(); lastLine = line;
+      console.log(`${new Date().toLocaleTimeString()} ${line}`);
+    }
+    return new Response(null, { status: 204 });
+  };
   return out;
 }
 

@@ -144,6 +144,26 @@ export function expiryMs(v) {
   return Date.now() + 50 * 60_000; // unknown: assume a bit under the usual hour
 }
 
+/** What kind of message TikTok sent, without any chat text: top-level keys and event types. For the setup panel. */
+export function frameShape(data) {
+  if (typeof data !== 'string') return 'binary';
+  let root;
+  try { root = JSON.parse(data.length > MAX_FRAME ? '' : data); } catch { return 'not JSON'; }
+  if (!isObj(root)) return typeof root;
+  const types = new Set();
+  let nodes = 0;
+  const walk = (n, d) => {
+    if (!isObj(n) || d > 4 || ++nodes > 400 || types.size >= 6) return;
+    if (Array.isArray(n)) { for (const x of n) walk(x, d + 1); return; }
+    const t = typeOf(n, EVENT_KEYS);
+    if (t) types.add(t.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 40));
+    for (const k of Object.keys(n)) if (isObj(n[k])) walk(n[k], d + 1);
+  };
+  walk(root, 0);
+  const keys = Object.keys(root).slice(0, 5).map((k) => k.replace(/[^A-Za-z0-9_]/g, '').slice(0, 20)).join(',');
+  return `{${keys}} ${[...types].join(' ')}`.trim();
+}
+
 class StopError extends Error {}
 
 /** Ask our server for a fresh pass. Throws StopError when retrying won't help (plan off, link replaced, ...). */
@@ -175,7 +195,7 @@ async function getPass(token, fetchImpl) {
  * for follows, shares and gifts, and onStatus(...).
  * Reconnects with a growing wait and gets a fresh pass shortly before the old one runs out. Returns { close() }.
  */
-export function connectTikTok({ token, onComment = () => {}, onEvent = () => {}, onStatus = () => {}, WebSocketImpl, fetchImpl } = {}) {
+export function connectTikTok({ token, onComment = () => {}, onEvent = () => {}, onStatus = () => {}, onFrame = () => {}, WebSocketImpl, fetchImpl } = {}) {
   const WS = WebSocketImpl || globalThis.WebSocket;
   const doFetch = fetchImpl || ((...a) => globalThis.fetch(...a));
   let ws = null, pass = null, closed = false, retry = 0, timer = null, refreshTimer = null, status = '';
@@ -219,6 +239,7 @@ export function connectTikTok({ token, onComment = () => {}, onEvent = () => {},
     me.binaryType = 'arraybuffer';
     me.onopen = () => { retry = 0; say('live'); };
     me.onmessage = (ev) => {
+      try { onFrame(frameShape(ev.data)); } catch { /* only for the setup panel */ }
       if (typeof ev.data !== 'string') return; // binary messages are ignored
       for (const c of parseTikTokFrame(ev.data)) onComment({ ...c, ts: Date.now() });
       for (const e of parseTikTokEvents(ev.data)) onEvent({ ...e, ts: Date.now() });
