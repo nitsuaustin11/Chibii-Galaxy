@@ -670,7 +670,7 @@ function fillForm() {
   $('size-out').textContent = `${Math.round(cfg.size * 100)}%`;
   setRadio('mode', cfg.mode);
   $('chroma').value = cfg.chroma;
-  $('shroud-on').checked = cfg.shroud.on;
+  $('shroud-style').value = cfg.shroud.style;
   $('shroud-color').value = cfg.shroud.color;
   $('persona').value = cfg.ai.persona;
   $('context').value = cfg.ai.context;
@@ -704,7 +704,13 @@ function syncLook() {
   const chroma = live().chroma;
   for (const b of document.querySelectorAll('[data-chroma]')) b.setAttribute('aria-pressed', String(b.dataset.chroma === chroma));
   $('key-color').textContent = chroma;
-  $('shroud-color').disabled = !cfg.shroud.on;
+  $('shroud-color').disabled = cfg.shroud.style === 'none';
+  $('shroud-hint').textContent = {
+    none: 'Just your pip, nothing around it.',
+    cloud: island ? 'A puffy cloud your pip pops out of. It shows in Edge mode only.' : 'A solid puffy cloud your pip pops out of.',
+    outline: 'A solid outline around your pip, like a sticker.',
+    aura: 'A soft glowing halo that gently pulses behind your pip.',
+  }[cfg.shroud.style];
 }
 
 function counters() {
@@ -720,7 +726,7 @@ const bind = (id, ev, fn) => $(id).addEventListener(ev, () => { fn($(id)); chang
 bind('name', 'input', (i) => { cfg.name = i.value; });
 bind('size', 'input', (i) => { cfg.size = Number(i.value); $('size-out').textContent = `${Math.round(cfg.size * 100)}%`; });
 bind('chroma', 'input', (i) => { cfg.chroma = i.value; syncLook(); });
-bind('shroud-on', 'change', (i) => { cfg.shroud.on = i.checked; syncLook(); });
+bind('shroud-style', 'change', (i) => { cfg.shroud.style = i.value; syncLook(); });
 bind('shroud-color', 'input', (i) => { cfg.shroud.color = i.value; });
 bind('persona', 'input', (i) => { cfg.ai.persona = i.value; counters(); });
 bind('context', 'input', (i) => { cfg.ai.context = i.value; counters(); });

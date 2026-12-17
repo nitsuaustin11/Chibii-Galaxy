@@ -10,6 +10,8 @@ export const PLATFORMS = ['none', 'tiktok', 'twitch'];
 export const ENTRY_KINDS = ['peek', 'walk'];
 export const VOICE_STYLES = ['chirp', 'bubbly', 'squeaky', 'sleepy', 'robot'];
 // stream moments the pip can celebrate (follow/share/gift come from TikTok, sub/raid from Twitch)
+// what sits around the buddy: nothing, a puffy cloud it pops out of, a solid outline, or a soft pulsing halo
+export const SHROUD_STYLES = ['none', 'cloud', 'outline', 'aura'];
 export const CELEBRATIONS = ['follow', 'share', 'gift', 'sub', 'raid'];
 
 export const LIMITS = {
@@ -37,7 +39,7 @@ export function defaults() {
     mode: 'edge',
     aspect: '9:16',
     chroma: '#00ff00',
-    shroud: { on: true, color: '#f4e9d2' },
+    shroud: { style: 'cloud', color: '#f4e9d2' },
     size: 0.16,
     // the opening the character peeks through, as a polygon in 0..1 overlay coordinates (clockwise from top-left)
     shape: [[0, 0], [1, 0], [1, 1], [0, 1]],
@@ -153,7 +155,11 @@ export function sanitize(input) {
     mode: oneOf(c.mode, MODES, d.mode),
     aspect: oneOf(c.aspect, Object.keys(ASPECTS), d.aspect),
     chroma: hex(c.chroma, d.chroma),
-    shroud: { on: bool(shroud.on, d.shroud.on), color: hex(shroud.color, d.shroud.color) },
+    shroud: {
+      // older saves only had an on/off switch: off means no cloud
+      style: oneOf(shroud.style, SHROUD_STYLES, shroud.on === false ? 'none' : d.shroud.style),
+      color: hex(shroud.color, d.shroud.color),
+    },
     size: round(clamp(c.size, LIMITS.size[0], LIMITS.size[1], d.size)),
     shape,
     entries: cleanEntries(c.entries, shape.length, d.entries.map((e) => ({ ...e, edge: Math.min(e.edge, shape.length - 1) }))),

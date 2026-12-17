@@ -84,6 +84,29 @@ function darker(hex, f = 0.9) {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** A lighter shade of a #rrggbb color (mixed toward white), still fully solid. */
+function lighter(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * f));
+  return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The aura: stepped solid rings and a ring of little dots that turns. Solid colors only, so the key stays clean. */
+function auraSvg(color) {
+  const svg = svgEl('svg', { viewBox: '-115 -115 230 230' });
+  for (const [r, fill] of [[100, lighter(color, 0.55)], [84, lighter(color, 0.3)], [68, color]]) {
+    svg.append(svgEl('circle', { cx: 0, cy: 0, r, fill }));
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    svg.append(svgEl('circle', { cx: Math.cos(a) * 108, cy: Math.sin(a) * 108, r: i % 2 ? 4 : 6, fill: color }));
+  }
+  return svg;
+}
+
+/** A solid outline around the buddy's own shape: four hard-edged shadows, no blur. */
+const outlineFilter = (w, c) => `drop-shadow(${w}px 0 0 ${c}) drop-shadow(-${w}px 0 0 ${c}) drop-shadow(0 ${w}px 0 ${c}) drop-shadow(0 -${w}px 0 ${c})`;
+
 /** The puffy cloud behind the buddy (drawn "pointing up", turned with the buddy). Solid colors only. */
 function cloudSvg(color) {
   const svg = svgEl('svg', { viewBox: '-115 -115 230 230' });
@@ -183,7 +206,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
   const islandBob = (i, t) => (edit ? 0 : Math.sin(t * 1.3 + i * 1.7) * 6 * k);
 
   // ---------- visuals that follow the settings ----------
-  let shroudColor = null;
+  let shroudLook = null;
   function applyLook() {
     root.style.background = cfg.chroma;
     frame.style.background = cfg.chroma;
@@ -192,10 +215,12 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     frame.style.setProperty('--k', String(k));
     guides.setAttribute('viewBox', `0 0 ${W} ${H}`);
     clipLayer.style.clipPath = cfg.mode === 'edge' ? clipPathFor(cfg.shape, W, H) : 'none';
-    if (shroudColor !== cfg.shroud.color) {
-      shroudColor = cfg.shroud.color;
+    const look = `${cfg.shroud.style} ${cfg.shroud.color}`;
+    if (shroudLook !== look) {
+      shroudLook = look;
       shroud.textContent = '';
-      shroud.append(cloudSvg(shroudColor));
+      if (cfg.shroud.style === 'cloud') shroud.append(cloudSvg(cfg.shroud.color));
+      if (cfg.shroud.style === 'aura') shroud.append(auraSvg(cfg.shroud.color));
     }
     whoEl.textContent = cfg.name;
     fit();
@@ -403,14 +428,20 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     const p = currentPose(t);
     const shown = st.phase !== 'away' && !!p;
     for (let i = 0; i < islands.length; i++) islands[i].el.style.transform = `translateY(${islandBob(i, t)}px)`;
-    const useShroud = shown && cfg.mode === 'edge' && cfg.shroud.on;
+    // the cloud is for edge mode (he pops out of it); the aura goes behind him anywhere
+    const style = cfg.shroud.style;
+    const useShroud = shown && ((style === 'cloud' && cfg.mode === 'edge') || style === 'aura');
     shroud.style.visibility = useShroud ? 'visible' : 'hidden';
     if (useShroud) {
-      const d = p.size * 1.9;
+      const aura = style === 'aura';
+      const d = p.size * (aura ? 1.35 + (edit ? 0 : Math.sin(t * 2.2) * 0.05) : 1.9);
+      const spin = aura && !edit ? t * 0.4 : p.rot;
       shroud.style.width = shroud.style.height = `${d}px`;
-      shroud.style.transform = `translate(${p.hx - d / 2}px, ${p.hy - d / 2}px) rotate(${p.rot}rad)`;
+      shroud.style.transform = `translate(${p.hx - d / 2}px, ${p.hy - d / 2}px) rotate(${spin}rad)`;
     }
     if (char) {
+      const outline = shown && style === 'outline' ? outlineFilter(Math.max(2, Math.round(p.size * 0.014)), cfg.shroud.color) : '';
+      if (char.el.style.filter !== outline) char.el.style.filter = outline;
       char.el.style.visibility = shown ? 'visible' : 'hidden';
       if (shown) {
         char.el.style.transform = `translate(${p.x - p.size / 2}px, ${p.y - p.size}px) rotate(${p.rot}rad)`;

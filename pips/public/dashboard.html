@@ -270,11 +270,17 @@
                 <p class="hint">Pick a colour that isn’t in your scene. Your streaming app’s Chroma Key filter makes this colour see-through.</p>
               </div>
               <div class="field">
-                <label class="check"><input id="shroud-on" type="checkbox"> Cloud behind the pip</label>
-                <div class="row" style="margin-top:6px">
-                  <input id="shroud-color" type="color" aria-label="Cloud colour">
-                  <span class="hint">A solid puffy cloud the pip pops out of.</span>
+                <label for="shroud-style">Around your pip</label>
+                <div class="row">
+                  <select id="shroud-style" style="flex:1;width:auto">
+                    <option value="none">Nothing</option>
+                    <option value="cloud">Cloud</option>
+                    <option value="outline">Outline</option>
+                    <option value="aura">Aura</option>
+                  </select>
+                  <input id="shroud-color" type="color" aria-label="Cloud, outline or aura colour">
                 </div>
+                <p class="hint" id="shroud-hint"></p>
               </div>
             </section>
 

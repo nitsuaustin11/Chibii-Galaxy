@@ -106,8 +106,10 @@ Rules (austin): in edge mode the character **only ever enters from an edge of th
 the edge**: a `peek` entry slides in perpendicular to its edge up to `depth` of its height, tilted so the head points
 into the screen; a `walk` entry comes in at `t`, walks along the edge to `t2` (and may go back), staying on the
 edge. The character is **clipped to the shape** (it appears from behind the shape's edges, like climbing over a
-frame). If `cfg.shroud.on`, a solid puffy cloud in `shroud.color` sits behind the character (solid, never
-half-transparent, so the key stays clean). Island mode: 1-3 floating islands; the character sits on one, bobs,
+frame). `cfg.shroud.style` picks what goes around the character, in `shroud.color`: `none`; `cloud`, a solid
+puffy cloud behind it (edge mode only); `outline`, a hard solid outline around its own shape; or `aura`, stepped
+solid rings with a turning ring of dots that gently pulse behind it. All solid, never half-transparent, so the key
+stays clean. Island mode: 1-3 floating islands; the character sits on one, bobs,
 sometimes hops to another, talks from there. Visits: comes in when there's something to say, or now and then
 (every 20-45 s) for a short idle peek; stays 6-10 s idle, longer while talking.
 

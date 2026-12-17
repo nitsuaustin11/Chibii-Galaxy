@@ -74,7 +74,7 @@ async function startDemo() {
       ...(who ? { character: who } : {}),
       chroma: '#efe9ff', // same soft colour as the pretend stream, so no key colour is ever visible
       size: 0.34,
-      shroud: { on: true, color: '#fff4e0' },
+      shroud: { style: 'cloud', color: '#fff4e0' },
       entries: [
         { edge: 3, t: 0.72, kind: 'peek', depth: 0.75 },
         { edge: 2, t: 0.35, kind: 'walk', t2: 0.7, depth: 1 },

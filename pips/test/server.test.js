@@ -263,3 +263,14 @@ test('the streamer note reaches the AI as data, and never reaches the overlay pa
   assert.equal(publicView(c).ai.note, undefined);
   assert.equal(publicView(c).celebrate.follow, true);
 });
+
+test('the look around the buddy: one of four styles, and old on/off saves still work', async () => {
+  const { sanitize, publicView } = await import('../src/shared/config.js');
+  assert.equal(sanitize({}).shroud.style, 'cloud');
+  assert.equal(sanitize({ shroud: { style: 'aura', color: '#123456' } }).shroud.style, 'aura');
+  assert.equal(sanitize({ shroud: { style: 'sparkly-fire' } }).shroud.style, 'cloud');
+  assert.equal(sanitize({ shroud: { on: false } }).shroud.style, 'none'); // saved before styles existed
+  assert.equal(sanitize({ shroud: { on: true, color: '#abcdef' } }).shroud.style, 'cloud');
+  assert.equal(sanitize({ shroud: { style: 'outline', color: 'red;}' } }).shroud.color, '#f4e9d2');
+  assert.equal(publicView(sanitize({ shroud: { style: 'none' } })).shroud.style, 'none');
+});
