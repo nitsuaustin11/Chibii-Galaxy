@@ -40,12 +40,21 @@
       </div>
       <div class="card dream" id="dream">
         <div class="row"><b>Dream mode</b><span class="muted" id="dream-status">checking…</span></div>
-        <p class="muted small">An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about 1¢ a second while on.</p>
+        <p class="muted small">An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about 2¢ a second while on.</p>
         <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
         <label class="small" for="dream-prompt">Style</label>
         <textarea id="dream-prompt" rows="3" maxlength="400"></textarea>
         <label class="small" for="dream-image">Look like this picture (optional)</label>
         <input id="dream-image" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="row gap length">
+          <label class="small" for="dream-length">Stop after</label>
+          <select id="dream-length">
+            <option value="10" selected>10 seconds (about $0.20)</option>
+            <option value="30">30 seconds (about $0.60)</option>
+            <option value="60">1 minute (about $1.20)</option>
+            <option value="120">2 minutes (about $2.40)</option>
+          </select>
+        </div>
         <div class="row gap">
           <button type="button" id="dream-start">Start dreaming</button>
           <button type="button" id="dream-apply" disabled>Apply style</button>

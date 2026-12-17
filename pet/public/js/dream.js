@@ -28,7 +28,7 @@ export function initDream({ render, makeCamera }) {
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
-  let state = 'off', seconds = 0, total = 0, cap = 120, wallStart = 0, guard = 0, lastImage = null;
+  let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
   let provider = null, falApp = 'decart/lucy-2-5/realtime';
 
   // ---------------------------------------------------------------- presets and status
@@ -52,13 +52,14 @@ export function initDream({ render, makeCamera }) {
     .catch(() => null)
     .then((s) => {
       if (!s) { $('dream-status').textContent = 'needs the local server'; $('dream-start').disabled = true; return; }
-      cap = s.minutes * 60;
+      serverMax = s.minutes * 60;
+      pickLength();
       provider = s.provider;
       if (s.app) falApp = s.app;
       if (s.rate) RATE = s.rate;
       if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
-      $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${fmt(cap)} a session · ${s.sessionsLeft} left`;
+      $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${s.sessionsLeft} sessions left`;
     });
 
   // ---------------------------------------------------------------- start and stop
@@ -67,12 +68,22 @@ export function initDream({ render, makeCamera }) {
     const r = await fetch('/api/dream-token' + (app ? `?app=${encodeURIComponent(app)}` : ''), { method: 'POST' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The server would not start a session.');
-    cap = (j.minutes || 2) * 60;
+    serverMax = (j.minutes || 2) * 60;
+    pickLength();
     return j.apiKey;
   }
 
+  // how long a session may run: the "Stop after" choice, never more than the server allows
+  function pickLength() {
+    const chosen = Number($('dream-length').value) || 10;
+    cap = Math.min(chosen, serverMax);
+    for (const o of $('dream-length').options) o.disabled = Number(o.value) > serverMax;
+  }
+  $('dream-length').addEventListener('change', () => { pickLength(); paint(); });
+
   async function start() {
     if (rt) return stop('Stopped.');
+    pickLength();
     $('dream-start').disabled = true;
     meter('Connecting… (the first frames take a few seconds)');
     try {
@@ -96,7 +107,8 @@ export function initDream({ render, makeCamera }) {
         if (provider === 'fal') { seconds = wall; paint(); } // fal sends no ticks: count every second from the start
         if (seconds >= cap || wall > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
       }, 500);
-      $('dream-start').textContent = 'Stop dreaming';
+      $('dream-start').textContent = 'Stop now (Esc)';
+      $('dream-start').classList.add('running');
       $('dream-apply').disabled = false;
       paint();
     } catch (err) {
@@ -166,17 +178,22 @@ export function initDream({ render, makeCamera }) {
     return c.toDataURL('image/jpeg', 0.9);
   }
 
+  let stopping = false;
   function stop(why = 'Stopped.', bad = false) {
-    if (!rt && !stream) return;
-    total += seconds;
-    cleanup();
-    meter(`${why} This session: ${Math.round(seconds)} s, about $${(seconds * RATE).toFixed(2)}. This visit: about $${(total * RATE).toFixed(2)}.`, bad);
+    if (stopping || (!rt && !stream)) return; // closing the connection can call back in here: do it once
+    stopping = true;
+    const used = provider === 'fal' && wallStart ? Math.max(seconds, (performance.now() - wallStart) / 1000) : seconds;
     seconds = 0;
+    total += used;
+    try { cleanup(); } finally { stopping = false; }
+    meter(`${why} This session: ${Math.round(used)} s, about $${(used * RATE).toFixed(2)}. This visit: about $${(total * RATE).toFixed(2)}.`, bad);
   }
 
   function cleanup() {
-    try { rt?.disconnect(); } catch { /* already gone */ }
-    rt = null;
+    const live = rt;
+    rt = null; // first, so anything the disconnect sets off sees the session as over
+    wallStart = 0;
+    try { live?.disconnect(); } catch { /* already gone */ }
     clearInterval(guard);
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -185,6 +202,7 @@ export function initDream({ render, makeCamera }) {
     state = 'off';
     show();
     $('dream-start').textContent = 'Start dreaming';
+    $('dream-start').classList.remove('running');
     $('dream-apply').disabled = true;
   }
 
@@ -224,6 +242,7 @@ export function initDream({ render, makeCamera }) {
 
   $('dream-start').addEventListener('click', start);
   $('dream-apply').addEventListener('click', apply);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && rt) stop('Stopped.'); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && rt) stop('Paused because the tab was hidden.'); });
   addEventListener('pagehide', () => { if (rt) stop(); });
 
