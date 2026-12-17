@@ -8,6 +8,7 @@ import { createStage } from '../overlay/engine.js';
 import { connectChat } from '../overlay/chat/index.js';
 import { createResponder } from '../overlay/chat/responder.js';
 import { createParty, celebrationLine, celebrationLabel } from '../overlay/chat/celebrate.js';
+import { designSize } from '../shared/config.js';
 
 const REFRESH_MS = 60_000; // pick up dashboard changes once a minute
 const TICK_MS = 500; // how often we check for a comment to answer
@@ -46,6 +47,29 @@ function showPill(text, ms = PILL_MS) {
   clearTimeout(pillTimer);
   pillTimer = setTimeout(() => pill.classList.remove('on'), ms);
 }
+
+// ---------------------------------------------------------------- crop outline
+// A thin dark line around the pip's area, so a window capture can be cropped to it. On when the link has
+// &outline=1 (the dashboard's "Open overlay window" adds it); the O key turns it on and off.
+const crop = el('div', 'sb-crop');
+crop.append(el('span', '', 'Crop just inside this line · press O to hide it'));
+let cropOn = hash.get('outline') === '1';
+function placeCrop() {
+  if (!cropOn) { crop.remove(); return; }
+  if (!crop.isConnected) container.append(crop);
+  const [W, H] = designSize(cfg);
+  const cw = container.clientWidth, ch = container.clientHeight;
+  const k = Math.min(cw / W, ch / H) || 1, w = W * k, h = H * k;
+  Object.assign(crop.style, { left: `${(cw - w) / 2}px`, top: `${(ch - h) / 2}px`, width: `${w}px`, height: `${h}px` });
+}
+if (typeof ResizeObserver === 'function') new ResizeObserver(placeCrop).observe(container);
+else addEventListener('resize', placeCrop);
+addEventListener('keydown', (e) => {
+  if (e.key !== 'o' && e.key !== 'O') return;
+  cropOn = !cropOn;
+  placeCrop();
+});
+placeCrop();
 
 function setBackground(color) {
   if (typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) {
@@ -107,6 +131,7 @@ async function start(config, tuning) {
     cfg = config;
     cfgKey = JSON.stringify(config);
     setBackground(config.chroma);
+    placeCrop();
     try {
       tuningKey = JSON.stringify(tuning || {});
       stage = await createStage(container, config, { mode: 'live', tuning: tuning || {} });
@@ -140,6 +165,7 @@ function apply(config) {
   cfg = config;
   cfgKey = key;
   setBackground(config.chroma);
+  placeCrop();
   stage.setConfig(config);
   responder.setConfig(config);
   party.setConfig(config);

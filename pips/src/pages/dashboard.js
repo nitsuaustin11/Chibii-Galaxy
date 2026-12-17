@@ -850,7 +850,7 @@ $('link-open').addEventListener('click', () => {
   if (!url) return;
   if (dirty()) toast('Tip: save your changes so the overlay shows them.');
   const size = { '9:16': [405, 720], '16:9': [960, 540], '1:1': [640, 640] }[live().aspect] || [405, 720];
-  window.open(url, 'sb_overlay', `popup=yes,width=${size[0]},height=${size[1]},noopener`);
+  window.open(`${url}&outline=1`, 'sb_overlay', `popup=yes,width=${size[0]},height=${size[1]},noopener`);
 });
 $('link-new').addEventListener('click', () => busy($('link-new'), async () => {
   if (!confirm('Make a new overlay link? Your old link stops working right away, so you’ll need to paste the new one into your streaming app.')) return;
