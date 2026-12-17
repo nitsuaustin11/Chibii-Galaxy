@@ -1,6 +1,6 @@
 #!/bin/bash
 # Double-click this file on a Mac to run the pips. website on your own computer.
-# It needs Node.js (free, from nodejs.org). Nothing here uses real keys, payments or TikTok.
+# It needs Node.js (free, from nodejs.org). Payments are pretend. Keys (optional) go in pips/.env; see README.
 cd "$(dirname "$0")" || exit 1
 echo "Starting pips. ..."
 if ! command -v node >/dev/null 2>&1; then

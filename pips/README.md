@@ -49,7 +49,14 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:8888. Sign in with any email (local test mode); payments and TikTok are pretend.
+Then open http://localhost:8888. Sign in with any email (local test mode); payments are pretend.
+
+**Real keys on your own computer (optional).** The keys stay in a private file, `pips/.env`, which is never
+uploaded. The Claude key you already saved for Pudding (`pet/.env`) is picked up too, so you don't need to save it twice.
+- `ANTHROPIC_API_KEY`: your pip answers chat with real Claude instead of built-in lines.
+- `EULER_API_KEY` and `EULER_ACCOUNT_ID` (from Euler Stream): real TikTok LIVE chat. Twitch chat needs no keys.
+
+The Terminal window says which keys it found when it starts.
 Add `&demo=1` to an overlay link to see pretend viewers chatting and celebrating.
 
 ```bash

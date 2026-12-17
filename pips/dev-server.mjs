@@ -1,7 +1,8 @@
-// Runs the whole site on your computer with NO keys: serves dist/ and answers /api/* with the same handlers
-// as Netlify, but with pretend services: a JSON-file database in dev-data/, sign-in with "dev:<email>",
-// a pretend checkout that turns the plan on, built-in replies (or real Claude if ANTHROPIC_API_KEY is set
-// in your terminal), and no TikTok (that needs real Euler keys).
+// Runs the whole site on your computer: serves dist/ and answers /api/* with the same handlers as Netlify,
+// but with pretend services: a JSON-file database in dev-data/, sign-in with "dev:<email>" and a pretend
+// checkout that turns the plan on. Real keys are optional and stay on this computer, in pips/.env (or the
+// Claude key already saved in pet/.env): ANTHROPIC_API_KEY gives real Claude replies, and EULER_API_KEY +
+// EULER_ACCOUNT_ID turn on real TikTok LIVE chat. Without them: built-in replies and no TikTok.
 // Start: npm run dev   then open http://localhost:8888
 import http from 'node:http';
 import fs from 'node:fs';
@@ -11,8 +12,25 @@ import { ROUTES } from './server/routes.js';
 import { memoryDb } from './server/db.js';
 import { builtinReply } from './server/builtin.js';
 import { PublicError } from './server/http.js';
+import { createEuler } from './server/euler.js';
 
 const root = path.dirname(new URL(import.meta.url).pathname);
+
+// Keys from pips/.env, then (for any still missing) from pet/.env. Only these names are read; nothing is printed.
+const KEY_NAMES = ['ANTHROPIC_API_KEY', 'EULER_API_KEY', 'EULER_ACCOUNT_ID', 'CLAUDE_MODEL'];
+export function readKeys(files, env = process.env) {
+  for (const file of files) {
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+    for (const line of text.split(/\r?\n/)) {
+      const m = /^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line);
+      if (!m || !KEY_NAMES.includes(m[1]) || env[m[1]]) continue;
+      const v = m[2].replace(/^(['"])(.*)\1$/, '$2');
+      if (v) env[m[1]] = v;
+    }
+  }
+  return env;
+}
 const dist = path.join(root, 'dist');
 const PORT = Number(process.env.PORT) || 8888;
 const HOST = process.env.HOST || '127.0.0.1'; // only this computer can reach it
@@ -54,9 +72,9 @@ export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = p
         return builtinReply(input.text, { name: input.name, buddy: input.charName });
       },
     },
-    euler: {
+    euler: env.EULER_API_KEY && env.EULER_ACCOUNT_ID ? createEuler(env) : {
       async jwt() {
-        throw new PublicError(503, 'TikTok chat needs real Euler Stream keys, so it is off on this computer. Add &demo=1 to the overlay address to see pretend chat.');
+        throw new PublicError(503, 'TikTok chat needs Euler Stream keys in pips/.env, so it is off on this computer. Add &demo=1 to the overlay address to see pretend chat.');
       },
     },
   };
@@ -180,7 +198,10 @@ export function startDevServer({ port = PORT, host = HOST, deps = devDeps(), dir
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   if (!fs.existsSync(dist)) console.warn('No dist/ folder yet: run "npm run build" first (npm run dev does both).');
+  readKeys([path.join(root, '.env'), path.join(root, '..', 'pet', '.env')]);
   await startDevServer();
-  console.log(`pips dev site: http://localhost:${PORT}  (sign in with any email; payments and TikTok are pretend)`);
-  if (process.env.ANTHROPIC_API_KEY) console.log('Replies use real Claude (ANTHROPIC_API_KEY is set in this terminal).');
+  const env = process.env;
+  console.log(`pips dev site: http://localhost:${PORT}  (sign in with any email; payments are pretend)`);
+  console.log(env.ANTHROPIC_API_KEY ? 'Claude key: found. Your pip answers chat with real Claude.' : 'Claude key: not found, so your pip uses built-in replies.');
+  console.log(env.EULER_API_KEY && env.EULER_ACCOUNT_ID ? 'TikTok keys: found. Real TikTok LIVE chat is on.' : 'TikTok keys: not found, so TikTok chat is off (Twitch chat needs no keys).');
 }
