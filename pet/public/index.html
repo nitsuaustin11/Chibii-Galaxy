@@ -23,8 +23,13 @@
         <video id="dream-video" autoplay playsinline muted hidden></video>
         <span class="dream-tag" id="dream-tag" hidden>Dream</span>
       </div>
-      <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a treat · press and hold on <b>Pudding</b> to pet</p>
+      <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a treat · press and hold on <b>Pudding</b> to pet (or brush, or bathe, with the hand you pick)</p>
       <div class="tools">
+        <div class="presets care" id="care" role="group" aria-label="What your hand holds">
+          <button type="button" data-care="hand" aria-pressed="true">Hand</button>
+          <button type="button" data-care="brush" aria-pressed="false">Brush</button>
+          <button type="button" data-care="bath" aria-pressed="false">Bath</button>
+        </div>
         <button type="button" id="throw">Throw the ball</button>
         <button type="button" id="treat">Drop a treat</button>
         <button type="button" id="refill">Fill the bowl</button>
@@ -44,10 +49,19 @@
         <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
         <label class="small" for="dream-prompt">Style</label>
         <textarea id="dream-prompt" rows="3" maxlength="400"></textarea>
-        <label class="check"><input type="checkbox" id="dream-guide" checked> Help the AI see Pudding (dim the room, keep the cat bright)</label>
+        <label class="check"><input type="checkbox" id="dream-guide" checked> Help the AI see Pudding (dim the room, keep Pudding bright)</label>
         <label class="check"><input type="checkbox" id="dream-close"> Close-up on Pudding (the dream follows the cat; use Side by side to keep playing)</label>
-        <label class="small" for="dream-image">Look like this picture (optional; best with Lucy. With Eden it can replace the whole scene)</label>
+        <label class="check"><input type="checkbox" id="dream-context" checked> Tell the AI what Pudding is doing (petting, bath, napping…)</label>
+        <label class="small" for="dream-image">Your character (a picture of it, like a design sheet)</label>
         <input id="dream-image" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="anchor" id="dream-anchor" hidden>
+          <img id="dream-anchor-img" alt="The starting picture: your character in the room">
+          <span class="muted small" id="dream-anchor-note"></span>
+        </div>
+        <div class="row gap">
+          <button type="button" id="dream-anchor-make" disabled>Make starting picture</button>
+          <button type="button" id="dream-anchor-clear" hidden>Forget it</button>
+        </div>
         <div class="row gap length" id="dream-model-row" hidden>
           <label class="small" for="dream-model">Model</label>
           <select id="dream-model"></select>

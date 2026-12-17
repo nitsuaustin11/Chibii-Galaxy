@@ -71,6 +71,16 @@ To turn it on with fal.ai:
 5. Pick a style (or type your own, or add a picture of the character you want), then click **Start dreaming**.
    **Apply style** changes it while it runs. **Split** shows the plain scene and the dream side by side.
 
+**Your own character (Eden).** Choose a picture of your character under "Your character", then click **Make starting
+picture**. Pudding sits in the middle of the room, and an image model on fal (FLUX.2 klein 4B, about 1–2¢) redraws that
+exact layout with your character in it. The picture is kept in your browser. Every Eden session then starts from it, with
+Pudding put back on the same spot, so the AI knows which shape is the character and the look stays the same. The server
+allows 10 pictures each time you start it (`DREAM_PICTURES` in `.env` changes that).
+
+**What's happening.** With "Tell the AI what Pudding is doing" on, the page sends the model a short line whenever that
+changes (sitting, napping, being petted…), at most every 1.5 seconds. Pick **Brush** or **Bath** under the room and press
+on Pudding: the room shows a simple brush, or water and bubbles, and the AI is told "being brushed" or "getting a bath".
+
 The key stays in `.env` on your computer. The page only ever gets a short-lived ticket for one session.
 Dream mode needs Chrome, Edge or another Chromium browser.
 

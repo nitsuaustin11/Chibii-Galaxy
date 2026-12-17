@@ -20,6 +20,7 @@ const NAMES = { 'vast/eden-live-5b-video': 'Eden Live 5B (cheapest, fastest)', '
 const isEden = (app) => app.startsWith('vast/eden-live');
 const EDEN_MIN = 10; // Eden Live bills at least 10 seconds a session
 const PRESETS = [
+  ['2D chibi', 'cute hand-drawn 2D chibi illustration: soft dark brown outlines, flat pastel colors, rosy blush cheeks, simple cozy room, gentle paper texture'],
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
   ['Puppy', 'photorealistic: a fluffy golden retriever puppy in a cozy living room, wooden floor, a red ball, a cardboard box, warm light'],
   ['Claymation', 'claymation stop-motion scene: a little clay cat-bunny in a handmade clay room, fingerprint texture, soft studio lighting'],
@@ -36,15 +37,18 @@ const REASONS = {
 };
 
 // Every prompt starts with this, so the model restyles what it sees instead of inventing a new scene.
-const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the cat\'s exact pose and movement; only change the look. ';
+const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
+const ANCHOR_KEY = 'pudding.dream.start'; // the starting picture, kept in this browser
 
-export function initDream({ render, makeCamera, focus }) {
+export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
   let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
+  let anchor = load(); // { img: small data URL, close, guide, size: 'WxH' } or null
+  let said = '', saidAt = 0; // the last words sent to the model mid-session
   let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- the picture sent to the model
@@ -96,13 +100,15 @@ export function initDream({ render, makeCamera, focus }) {
         pick.innerHTML = '';
         for (const app of s.apps) pick.add(new Option(NAMES[app] || `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
         pick.value = falApp;
-        pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); } });
+        pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); showAnchor(); } });
         $('dream-model-row').hidden = false;
       }
       useModel();
       if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
       $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${s.sessionsLeft} sessions left`;
+      canPicture = !!s.pictures;
+      showAnchor();
     });
 
   // ---------------------------------------------------------------- start and stop
@@ -147,6 +153,14 @@ export function initDream({ render, makeCamera, focus }) {
     meter('Connecting… (the first frames take a few seconds)');
     try {
       const sdk = await import('/vendor/decart.js');
+      const useAnchor = anchor && provider === 'fal' && isEden(falApp) && anchor.size === `${W}x${H}`;
+      if (useAnchor) {
+        // frame the room the way the starting picture was made, and put Pudding where it was
+        $('dream-close').checked = anchor.close;
+        $('dream-guide').checked = anchor.guide;
+      }
+      startPose();
+      said = '';
       feed = document.createElement('canvas');
       feed.width = W;
       feed.height = H;
@@ -166,7 +180,7 @@ export function initDream({ render, makeCamera, focus }) {
       detail = '';
       wallStart = performance.now();
       $('dream-model').disabled = true;
-      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, file) : await openDecart(sdk, file);
+      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, useAnchor ? anchor.img : null, file) : await openDecart(sdk, file);
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
@@ -179,9 +193,11 @@ export function initDream({ render, makeCamera, focus }) {
           return;
         }
         if (provider === 'fal') seconds = (now - firstFrameAt) / 1000; // fal sends no ticks: count from the first picture
+        tell(now);
         paint();
         if (seconds >= cap || (now - firstFrameAt) / 1000 > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
       }, 500);
+      showAnchor();
       $('dream-start').textContent = 'Stop now (Esc)';
       $('dream-start').classList.add('running');
       $('dream-apply').disabled = false;
@@ -216,7 +232,7 @@ export function initDream({ render, makeCamera, focus }) {
   }
 
   // fal.ai: Decart's Lucy 2.5, hosted by fal, over fal's WebRTC helper.
-  async function openFal({ fal, lucyRealtime }, file) {
+  async function openFal({ fal, lucyRealtime }, _start, file) {
     const small = document.createElement('canvas');
     small.width = 640; small.height = Math.round(640 * H / W);
     small.getContext('2d').drawImage(feed, 0, 0, small.width, small.height);
@@ -275,10 +291,12 @@ export function initDream({ render, makeCamera, focus }) {
 
   // fal.ai: VAST's Eden Live 5B, over fal's WebRTC bridge. Requests to the bridge go through our own server
   // (/api/fal/proxy), which adds the key, so the page never holds it.
-  async function openEden({ createFalClient, wma }, file) {
+  // Without a starting picture, Eden makes its own from the first frame and the words, so it differs every session;
+  // with one (made from your character art), every session starts from the same look.
+  async function openEden({ createFalClient, wma }, start) {
     const client = createFalClient({ proxyUrl: '/api/fal/proxy' });
-    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false, seed: seedFor(prompt()) };
-    if (file) configure.image_url = await asSmallDataUrl(file);
+    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false, seed: seedFor(style()) };
+    if (start) configure.image_url = start;
     state = 'connecting';
     detail = 'negotiating';
     const handle = client.realtime.open(wma(falApp), {
@@ -314,14 +332,14 @@ export function initDream({ render, makeCamera, focus }) {
     handle.send(configure); // queued until the control channel opens
     return {
       setPrompt: (text) => handle.send({ type: 'prompt', prompt: text }),
-      setImage: async (f) => handle.send({ type: 'reset', prompt: prompt(), seed: seedFor(prompt()), image_url: f ? await asSmallDataUrl(f) : null }),
+      setImage: async () => {}, // Eden keeps its starting picture for the whole session
       disconnect: () => { try { handle.send({ type: 'stop' }); } catch { /* closing anyway */ } return handle.close(); },
     };
   }
 
   // a picture small enough for Eden Live's reference slot (a data URL under about 45 KB)
   async function asSmallDataUrl(f) {
-    const bmp = await createImageBitmap(f);
+    const bmp = f instanceof Blob ? await createImageBitmap(f) : f;
     for (const [side, q] of [[640, 0.8], [512, 0.7], [384, 0.6], [256, 0.6]]) {
       const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
       const c = document.createElement('canvas');
@@ -374,6 +392,7 @@ export function initDream({ render, makeCamera, focus }) {
     show();
     $('dream-start').textContent = 'Start dreaming';
     $('dream-start').classList.remove('running');
+    showAnchor();
     $('dream-apply').disabled = true;
   }
 
@@ -382,14 +401,94 @@ export function initDream({ render, makeCamera, focus }) {
     if (!rt) return;
     const file = $('dream-image').files[0] || null;
     try {
-      if (file !== lastImage) { await rt.setImage(file); lastImage = file; }
+      if (file !== lastImage && !(provider === 'fal' && isEden(falApp))) { await rt.setImage(file); lastImage = file; }
       else await rt.setPrompt(prompt());
       paint();
     } catch (err) { meter(err?.message || 'Could not change the style.', true); }
   }
   // The same style text always gets the same seed, so a style looks the same from one session to the next.
+  // mid-session: tell the model what Pudding is doing (being brushed, bath, napping…), at most every 1.5 s
+  function tell(now) {
+    if (!rt || !$('dream-context').checked) return;
+    const text = prompt();
+    if (text === said || now - saidAt < 1500) return;
+    if (!said) { said = text; return; } // the first words went with the start
+    said = text;
+    saidAt = now;
+    Promise.resolve(rt.setPrompt(text)).catch(() => {});
+  }
   const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
-  const prompt = () => KEEP + ($('dream-prompt').value.trim() || PRESETS[0][1]);
+  const style = () => $('dream-prompt').value.trim() || PRESETS[0][1];
+  const prompt = () => {
+    const now = $('dream-context').checked ? doing() : '';
+    return KEEP + style() + (now ? `. Right now the character is ${now}.` : '');
+  };
+
+  // ---------------------------------------------------------------- the starting picture
+  // Your character art plus the room as the game draws it (Pudding sitting in the middle), redrawn once by an image
+  // model on fal (about 1¢). Kept in this browser; every Eden session then starts from it.
+  let canPicture = false, making = false;
+  function load() {
+    try { const a = JSON.parse(localStorage.getItem(ANCHOR_KEY)); return a?.img?.startsWith('data:image/') ? a : null; } catch { return null; }
+  }
+  function showAnchor() {
+    $('dream-anchor').hidden = !anchor;
+    $('dream-anchor-clear').hidden = !anchor;
+    if (anchor) {
+      $('dream-anchor-img').src = anchor.img;
+      const fits = anchor.size === `${W}x${H}`;
+      $('dream-anchor-note').textContent = fits
+        ? `Every session starts from this picture, with Pudding put back in the middle.${anchor.close ? ' (Made with the close-up on.)' : ''}`
+        : 'Made for the other Eden model: make a new one for this model.';
+    }
+    const file = $('dream-image').files[0];
+    $('dream-anchor-make').disabled = !canPicture || !file || making || !!rt;
+    $('dream-anchor-make').textContent = making ? 'Drawing… (about 10 s)' : 'Make starting picture (about 1–2¢)';
+    $('dream-anchor-make').title = file ? '' : 'Pick a picture of your character first';
+  }
+  $('dream-image').addEventListener('change', showAnchor);
+  $('dream-anchor-clear').addEventListener('click', () => { anchor = null; localStorage.removeItem(ANCHOR_KEY); showAnchor(); });
+  $('dream-anchor-make').addEventListener('click', async () => {
+    const file = $('dream-image').files[0];
+    if (!file || making || rt) return;
+    making = true;
+    showAnchor();
+    meter('Putting Pudding in the middle and drawing the starting picture…');
+    try {
+      startPose();
+      await new Promise((r) => setTimeout(r, 900)); // let it settle into its sit
+      // the room exactly as a session will send it
+      const close = $('dream-close').checked, guide = $('dream-guide').checked;
+      feed = document.createElement('canvas');
+      feed.width = W;
+      feed.height = H;
+      fctx = feed.getContext('2d');
+      zoom = close ? 2.2 : 1;
+      fcam = makeCamera(W * zoom, H * zoom);
+      pan = null;
+      drawFeed(performance.now() / 1000);
+      const scene = feed.toDataURL('image/jpeg', 0.88);
+      feed = fctx = fcam = null;
+      const r = await fetch('/api/dream-picture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scene, character: await asDataUrl(file), style: style(), width: W, height: H }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.image) throw new Error(j.error || 'The starting picture did not come back.');
+      const img = new Image();
+      img.src = j.image;
+      await img.decode();
+      anchor = { img: await asSmallDataUrl(img), close, guide, size: `${W}x${H}` };
+      try { localStorage.setItem(ANCHOR_KEY, JSON.stringify(anchor)); } catch { /* still used for this visit */ }
+      meter(`Starting picture ready (about 1–2¢). ${j.left} more allowed this run. Press Start dreaming.`);
+    } catch (err) {
+      meter(err?.message || 'Could not make the starting picture.', true);
+    } finally {
+      making = false;
+      showAnchor();
+    }
+  });
 
   // ---------------------------------------------------------------- what you see
   function show() {

@@ -35,6 +35,11 @@ const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };
 let dreamTokens = 0;
+// The starting picture: your character art and the room's layout, redrawn once by an image model (FLUX.2 klein 4B
+// on fal, $0.01 a megapixel, so about 1¢ a picture). Dream mode then holds the video to that picture.
+const PICTURE_APP = 'fal-ai/flux-2/klein/4b/edit';
+const DREAM_PICTURES = Math.min(50, Math.max(1, Number(process.env.DREAM_PICTURES) || 10));
+let picturesMade = 0;
 let decart = null;
 let vendor = null; // the SDKs bundled for the browser, built once at start
 async function bundleVendor() {
@@ -179,6 +184,55 @@ async function falProxy(req, res) {
   }
 }
 
+// a data: URL of a picture, or nothing
+const pictureData = (v) => (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
+async function makePicture(req, res) {
+  if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+  if (!process.env.FAL_KEY) return json(res, 503, { error: 'Starting pictures need FAL_KEY in pet/.env.' });
+  if (picturesMade >= DREAM_PICTURES) return json(res, 429, { error: `That's all ${DREAM_PICTURES} starting pictures for this run. Restart the server to allow more.` });
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (raw.length > 4000000) { res.writeHead(413); return res.end(); } }
+  let body = {};
+  try { body = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'Bad request.' }); }
+  const scene = pictureData(body.scene), character = pictureData(body.character);
+  const width = Number(body.width), height = Number(body.height);
+  if (!scene || !character) return json(res, 400, { error: 'Send the room picture and your character picture.' });
+  if (![width, height].every((n) => Number.isInteger(n) && n >= 256 && n <= 1536 && n % 16 === 0)) return json(res, 400, { error: 'Bad picture size.' });
+  const style = String(body.style || '').replace(/\s+/g, ' ').slice(0, 400);
+  const prompt = 'Image 1 is a rough layout of a scene from a video game. Image 2 is the character design. '
+    + 'Redraw image 1 as one finished picture. Keep its exact camera, framing and layout: every object (walls, window, floor, rug, '
+    + 'cushion, food bowl, cardboard box, ball) stays in the same place, at the same size. The brightest creature in image 1 is '
+    + 'the character from image 2: draw it in exactly that design (same colors, face, ears, body shape and line style) at the same '
+    + 'spot, size and pose, sitting and facing the viewer. If the room in image 1 looks dark, that is only a guide: draw it bright and cozy. '
+    + `Only one character, no text, no border. Art style: ${style || 'the same art style as image 2'}`;
+  picturesMade++;
+  console.log(`dream: starting picture ${picturesMade}/${DREAM_PICTURES} (about $${(0.01 * Math.ceil((width * height) / 1e6)).toFixed(2)})`);
+  try {
+    const r = await fetch(`https://fal.run/${PICTURE_APP}`, {
+      method: 'POST',
+      headers: { Authorization: `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, image_urls: [scene, character], image_size: { width, height }, seed: 7, output_format: 'jpeg', sync_mode: true }),
+      signal: AbortSignal.timeout(90000),
+    });
+    const text = await r.text();
+    if (!r.ok) {
+      console.error(`dream picture: fal said ${r.status}: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+      return json(res, 502, { error: `fal could not make the picture (${r.status}).` });
+    }
+    let url = JSON.parse(text)?.images?.[0]?.url;
+    if (typeof url === 'string' && url.startsWith('https://')) {
+      // fal sent a link instead of the picture itself: fetch it here, because the page only shows pictures from this server
+      const img = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      url = `data:${img.headers.get('content-type') || 'image/jpeg'};base64,${Buffer.from(await img.arrayBuffer()).toString('base64')}`;
+    }
+    if (!pictureData(url)) return json(res, 502, { error: 'fal sent back no picture.' });
+    return json(res, 200, { image: url, left: DREAM_PICTURES - picturesMade });
+  } catch (err) {
+    console.error('dream picture:', err?.message || err);
+    return json(res, 502, { error: `Could not reach fal (${err?.cause?.code || err?.name || err?.message || 'network error'}).` });
+  }
+}
+
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 const server = http.createServer(async (req, res) => {
@@ -189,9 +243,10 @@ const server = http.createServer(async (req, res) => {
     return res.end(vendor);
   }
   if (url.pathname === '/api/dream') {
-    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
+    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens, pictures: !!process.env.FAL_KEY, picturesLeft: DREAM_PICTURES - picturesMade });
   }
   if (url.pathname === '/api/fal/proxy') return falProxy(req, res);
+  if (url.pathname === '/api/dream-picture') return makePicture(req, res);
   if (url.pathname === '/api/dream-token') {
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
     if (!PROVIDER) return json(res, 503, { error: 'No key: add FAL_KEY (or DECART_API_KEY) to pet/.env and restart.' });

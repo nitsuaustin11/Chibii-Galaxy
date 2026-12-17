@@ -51,18 +51,100 @@ function render(c, cm, t, opts = {}) {
     c.restore();
     body.sort((a, b) => b.key - a.key);
     for (const it of body) { c.save(); it.draw(c); c.restore(); }
+    drawCare(c, cm, t);
     return;
   }
   const items = [...things, ...body];
   items.sort((a, b) => b.key - a.key);
   for (const it of items) { c.save(); it.draw(c); c.restore(); }
+  drawCare(c, cm, t);
+}
+
+// ---------------------------------------------------------------- care: what your hand holds
+// Simple shapes on purpose: they tell you (and dream mode's AI) where the brush or the water is; the words sent to
+// the AI say what is happening.
+let tool = 'hand';
+const care = { kind: null, on: false, until: 0 }; // the brush or bath going on now, and how long it lingers
+const caring = (now = performance.now()) => care.kind && (care.on || now < care.until);
+function drawCare(c, cm, t) {
+  if (!caring()) return;
+  const h = pet.headPos(), fr = pet.last.fr;
+  if (!fr) return;
+  const left = care.on ? 1 : Math.max(0, (care.until - performance.now()) / (care.kind === 'bath' ? 4000 : 600));
+  c.save();
+  c.globalAlpha = Math.min(1, left * 1.5);
+  if (care.kind === 'brush') {
+    // a brush stroking along the back, from the head to the hips and back
+    const u = (Math.sin(t * 5) + 1) / 2;
+    const a = cm.p(h.x, h.y + 0.12, h.z), b = cm.p(fr.hips.x, fr.hips.y + 0.2, fr.hips.z);
+    const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - 4, s = a.s;
+    c.translate(x, y);
+    c.rotate(-0.5);
+    c.fillStyle = '#8a5a3b';
+    c.strokeStyle = '#3d2a20';
+    c.lineWidth = 2;
+    c.beginPath(); c.roundRect(-0.03 * s, -0.24 * s, 0.06 * s, 0.2 * s, 0.02 * s); c.fill(); c.stroke();
+    c.fillStyle = '#c98b5e';
+    c.beginPath(); c.roundRect(-0.09 * s, -0.06 * s, 0.18 * s, 0.07 * s, 0.025 * s); c.fill(); c.stroke();
+    c.strokeStyle = '#f4e6d4';
+    for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * 0.024 * s, 0.01 * s); c.lineTo(i * 0.024 * s, 0.05 * s); c.stroke(); }
+  } else if (care.kind === 'bath') {
+    const top = cm.p(h.x, h.y + 0.55, h.z);
+    // water falling while you hold, then bubbles that linger and fade
+    if (care.on) {
+      c.fillStyle = 'rgba(110, 180, 255, 0.85)';
+      for (let i = 0; i < 14; i++) {
+        const k = (t * 1.6 + i / 14) % 1, x = top.x + Math.sin(i * 7.3) * 0.16 * top.s, y = top.y + k * 0.62 * top.s;
+        c.beginPath(); c.ellipse(x, y, 0.012 * top.s, 0.026 * top.s, 0, 0, Math.PI * 2); c.fill();
+      }
+    }
+    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    c.strokeStyle = 'rgba(120, 170, 220, 0.9)';
+    c.lineWidth = 1.5;
+    const spots = [h, fr.chest, fr.hips];
+    for (let i = 0; i < 18; i++) {
+      const p = spots[i % 3], q = cm.p(p.x, p.y + 0.08, p.z);
+      const x = q.x + Math.sin(i * 12.9 + t * 0.8) * 0.13 * q.s, y = q.y + Math.cos(i * 5.1 + t) * 0.07 * q.s - ((t * 0.3 + i * 0.13) % 1) * 0.06 * q.s;
+      c.beginPath(); c.arc(x, y, (0.018 + (i % 4) * 0.008) * q.s, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+  }
+  c.restore();
+}
+for (const b of document.querySelectorAll('[data-care]')) {
+  b.addEventListener('click', () => {
+    tool = b.dataset.care;
+    for (const o of document.querySelectorAll('[data-care]')) o.setAttribute('aria-pressed', String(o === b));
+  });
+}
+// what Pudding is doing, in words for dream mode's AI
+const DOING = {
+  idle: 'standing calmly', sit: 'sitting and looking at the viewer', look_at_you: 'tilting its head, listening', wander: 'walking around the room',
+  sniff_around: 'sniffing the floor', come_to_you: 'walking toward the viewer', beg: 'begging sweetly', eat: 'eating from its food bowl',
+  eatTreat: 'eating a treat', sleep: 'asleep, curled up on its cushion', play_ball: 'playing with the ball', fetch: 'carrying the ball in its mouth',
+  hop_on_box: 'sitting on top of the cardboard box', spin: 'spinning around happily', zoomies: 'running around excitedly',
+  shy_away: 'hiding shyly', petted: 'being petted by a hand, eyes closed, happy',
+};
+function doing() {
+  if (caring()) {
+    return care.kind === 'brush' ? 'being brushed with a hairbrush, fur getting fluffy, eyes closed and content'
+      : care.on ? 'getting a bath: water pouring over it, wet fur, soap bubbles all over' : 'wet and covered in soap bubbles after a bath';
+  }
+  return DOING[brain.job] || '';
+}
+// every dream session starts from the same spot, so the AI's starting picture and the game line up
+function startPose() {
+  pet.place(0, 2.45, -Math.PI / 2); // facing you
+  brain.command({ action: 'sit' });
+  Object.assign(world.ball, { x: 0.75, y: 0.13, z: 3.2, vx: 0, vy: 0, vz: 0, held: null });
+  world.treats.length = 0;
+  care.kind = null;
 }
 function draw(t) {
   render(ctx, cam, t);
   if ($('bones').checked) pet.drawDebug(ctx, cam);
   dream.frame(t);
 }
-const dream = initDream({ render, makeCamera, focus: () => pet.pos });
+const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands
@@ -83,6 +165,7 @@ canvas.addEventListener('pointerdown', (e) => {
   } else if (pet.hit(cam, x, y)) {
     drag = { kind: 'pet' };
     pet.pettedBy = 'you';
+    if (tool !== 'hand') Object.assign(care, { kind: tool, on: true });
   } else {
     const f = cam.floor(x, y);
     if (f) dropTreat(world, f.x, f.z);
@@ -118,6 +201,7 @@ function release() {
     canvas.style.cursor = '';
   }
   pet.pettedBy = null;
+  if (care.on) { care.on = false; care.until = performance.now() + (care.kind === 'bath' ? 4000 : 600); }
   drag = null;
 }
 canvas.addEventListener('pointerup', release);

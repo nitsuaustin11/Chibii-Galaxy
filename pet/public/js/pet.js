@@ -93,6 +93,15 @@ export function createPet(world) {
   // ---------------------------------------------------------------- actions the brain uses
   pet.go = (x, z, speed = 'walk', arrive = 0.08) => { pet.goal = { x, z, speed, arrive }; pet.faceYaw = null; };
   pet.stop = () => { pet.goal = null; };
+  /** Put the pet somewhere at once (dream mode starts every session from the same spot). */
+  pet.place = (x, z, yaw) => {
+    Object.assign(pet, { goal: null, faceYaw: null, air: null, speed: 0, yaw });
+    pet.pos.x = x;
+    pet.pos.z = z;
+    pet.g = Math.max(heightAt(world, x, z), 0);
+    const fr = frame();
+    pet.feet.forEach((f, i) => { f.pos = homeOf(i, fr); f.step = null; });
+  };
   pet.arrived = () => !pet.goal && !pet.air;
   pet.faceTo = (x, z) => { pet.faceYaw = Math.atan2(z - pet.pos.z, x - pet.pos.x); };
   pet.faced = () => pet.faceYaw === null || Math.abs(wrap(pet.faceYaw - pet.yaw)) < 0.12;
