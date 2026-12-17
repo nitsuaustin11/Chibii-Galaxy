@@ -44,14 +44,15 @@ never sent to the page. Each message costs a tiny fraction of a cent; the server
 ## Dream mode (an AI redraws the scene live)
 
 The pet's brain and body stay exactly the same. Dream mode streams the drawn room to a realtime video model
-(Decart's Lucy) and lays the redrawn video back over it, so the same kitten can look like a real kitten, clay,
+(Eden Live on fal.ai by default) and lays the redrawn video back over it, so the same kitten can look like a real kitten, clay,
 crochet, a storybook or anything you type. Clicks and drags still go to the real scene underneath.
 
 It works with either of two keys in `.env`:
 
 | Key | Model | Cost |
 | - | - | - |
-| `FAL_KEY` (fal.ai) | Lucy 2.6 or 2.5 (pick in the Model box), hosted by fal | about $0.02 a second: $1.20 a minute, $2.40 for a 2-minute session |
+| `FAL_KEY` (fal.ai) | **Eden Live 5B** (VAST), the default | about $0.0035 a second, at least 10 seconds a session: $0.04 for a 10-second test, $0.21 a minute |
+| `FAL_KEY` (fal.ai) | Lucy 2.6 or 2.5 (pick in the Model box; fal retires 2.5 on Dec 27, 2026) | about $0.02 a second: $1.20 a minute |
 | `DECART_API_KEY` (Decart) | Lucy Restyle 2 | about $0.01 a second (Decart's sign-ups were paused in Dec 2026) |
 
 If both are set it uses Decart, the cheaper one. Guard rails: each session stops by itself after 2 minutes, when

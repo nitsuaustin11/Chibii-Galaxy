@@ -25,7 +25,10 @@ const PUBLIC = path.join(here, 'public');
 //   - this server hands out at most DREAM_SESSIONS tickets (default 10) per start; restart to reset
 const DREAM_MINUTES = Math.min(10, Math.max(0.5, Number(process.env.DREAM_MINUTES) || 2));
 const DREAM_SESSIONS = Math.min(50, Math.max(1, Number(process.env.DREAM_SESSIONS) || 10));
-const FAL_APPS = ['decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime']; // the page picks one; nothing else gets a ticket
+const EDEN_APP = 'vast/eden-live-5b-video';
+// the page picks one; nothing else is reachable with the key. Eden Live is cheapest (about $0.0035 a second)
+const FAL_APPS = [EDEN_APP, 'decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime'];
+const RATES = { [EDEN_APP]: 0.0035 };
 const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };
@@ -137,6 +140,43 @@ const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+// Eden Live speaks fal's WebRTC bridge (wma.fal.run). fal's browser library sends those requests here with the real
+// address in a header; this adds the key and passes them on. Locked down: only the bridge's own routes, only for
+// Eden Live, and every new session counts against DREAM_SESSIONS.
+const PROXY_TARGETS = new Set(['https://wma.fal.run/ice', 'https://wma.fal.run/session', 'https://wma.fal.run/session/heartbeat', `https://fal.run/${EDEN_APP}/ice`]);
+async function falProxy(req, res) {
+  if (!process.env.FAL_KEY) return json(res, 503, { error: 'No FAL_KEY in pet/.env.' });
+  if (req.method !== 'POST' && req.method !== 'GET') { res.writeHead(405); return res.end(); }
+  const target = String(req.headers['x-fal-target-url'] || '');
+  if (!PROXY_TARGETS.has(target.split('?')[0])) return json(res, 403, { error: 'That address is not allowed here.' });
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (raw.length > 200000) { res.writeHead(413); return res.end(); } }
+  if (req.method === 'POST' && target.startsWith('https://wma.fal.run/') && !target.endsWith('/heartbeat')) {
+    let body = {};
+    try { body = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'Bad request.' }); }
+    if (body.app_id !== EDEN_APP) return json(res, 403, { error: 'That model is not allowed here.' });
+    if (target.endsWith('/session')) {
+      if (dreamTokens >= DREAM_SESSIONS) return json(res, 429, { error: `That's all ${DREAM_SESSIONS} dream sessions for this run. Restart the server to allow more.` });
+      dreamTokens++;
+      console.log(`dream: Eden Live session ${dreamTokens}/${DREAM_SESSIONS}`);
+    }
+  }
+  try {
+    const r = await fetch(target, {
+      method: req.method,
+      headers: { Authorization: `Key ${process.env.FAL_KEY}`, ...(raw ? { 'Content-Type': 'application/json' } : {}) },
+      body: req.method === 'POST' ? raw : undefined,
+    });
+    const text = await r.text();
+    if (!r.ok) console.error(`dream (${target.replace('https://', '')}): fal said ${r.status}: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+    res.writeHead(r.status, { 'Content-Type': r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(text);
+  } catch (err) {
+    console.error('dream proxy:', err?.message || err);
+    return json(res, 502, { error: `Could not reach fal (${err?.cause?.code || err?.message || 'network error'}).` });
+  }
+}
+
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 
 const server = http.createServer(async (req, res) => {
@@ -147,8 +187,9 @@ const server = http.createServer(async (req, res) => {
     return res.end(vendor);
   }
   if (url.pathname === '/api/dream') {
-    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
+    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
   }
+  if (url.pathname === '/api/fal/proxy') return falProxy(req, res);
   if (url.pathname === '/api/dream-token') {
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
     if (!PROVIDER) return json(res, 503, { error: 'No key: add FAL_KEY (or DECART_API_KEY) to pet/.env and restart.' });

@@ -1,14 +1,16 @@
 // Dream mode: an AI redraws the scene live, in any style, while the pet keeps its brain and its procedural body.
-// The scene is drawn a second time, every frame, into a hidden 1280 x 704 canvas. That canvas is streamed to a
-// realtime video model (Decart's Lucy, either hosted by fal.ai or straight from Decart, whichever key the server has),
+// The scene is drawn a second time, every frame, into a hidden canvas at the size the model wants. That canvas is
+// streamed to a realtime video model (on fal.ai: VAST's Eden Live or Decart's Lucy; or Lucy straight from Decart),
 // and the restyled video comes back and is laid over the room. Clicks and drags still go to the real scene
 // underneath, so everything keeps working.
 // Cost guard rails: each session stops by itself at the server's time limit (default 2 minutes), when the tab is
 // hidden or closed, and the server hands out a limited number of sessions per start.
 
-let RATE = 0.02; // dollars a second; the server says which (fal $0.02, Decart $0.01, Dec 2026). Check your dashboard.
-const W = 1280, FPS = 30;
-let H = 720; // Lucy 2.5 and 2.6 (fal) want 1280 x 720; Decart's Lucy Restyle 2 wants 1280 x 704
+let RATE = 0.02; // dollars a second; the server says which (Dec 2026: Eden Live $0.0035, Lucy on fal $0.02, Decart $0.01)
+const W = 1280;
+let H = 704, FPS = 24; // Eden Live and Decart's Lucy Restyle 2: 1280 x 704; Lucy 2.5/2.6 on fal: 1280 x 720 at 30 fps
+const EDEN = 'vast/eden-live-5b-video';
+const EDEN_MIN = 10; // Eden Live bills at least 10 seconds a session
 const PRESETS = [
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
   ['Puppy', 'photorealistic: a fluffy golden retriever puppy in a cozy living room, wooden floor, a red ball, a cardboard box, warm light'],
@@ -32,7 +34,7 @@ export function initDream({ render, makeCamera }) {
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
   let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
-  let provider = null, falApp = 'decart/lucy-2-6/realtime';
+  let provider = null, falApp = EDEN, baseRate = 0.02, rates = {}, billed = 0, modelSaid = '';
 
   // ---------------------------------------------------------------- presets and status
   let chosen = 0;
@@ -59,18 +61,17 @@ export function initDream({ render, makeCamera }) {
       pickLength();
       provider = s.provider;
       if (s.app) falApp = s.app;
+      if (s.rate) baseRate = s.rate;
+      rates = s.rates || {};
       if (s.provider === 'fal' && s.apps?.length) {
         const pick = $('dream-model');
         pick.innerHTML = '';
-        for (const app of s.apps) pick.add(new Option(`Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
+        for (const app of s.apps) pick.add(new Option(app === EDEN ? 'Eden Live (cheapest)' : `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
         pick.value = falApp;
-        pick.addEventListener('change', () => { falApp = pick.value; });
+        pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); } });
         $('dream-model-row').hidden = false;
       }
-      if (s.rate) RATE = s.rate;
-      H = provider === 'decart' ? 704 : 720;
-      stage.style.aspectRatio = `${W} / ${H}`; // the room on screen frames exactly like the picture sent
-      dispatchEvent(new Event('resize'));
+      useModel();
       if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
       $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${s.sessionsLeft} sessions left`;
@@ -85,6 +86,23 @@ export function initDream({ render, makeCamera }) {
     serverMax = (j.minutes || 2) * 60;
     pickLength();
     return j.apiKey;
+  }
+
+  // size, frame rate and price follow the chosen model; the room on screen frames exactly like the picture sent
+  function useModel() {
+    const eden = provider === 'fal' && falApp === EDEN;
+    H = provider === 'fal' && !eden ? 720 : 704;
+    FPS = eden ? 24 : 30;
+    RATE = provider === 'fal' && rates[falApp] ? rates[falApp] : baseRate;
+    stage.style.aspectRatio = `${W} / ${H}`;
+    dispatchEvent(new Event('resize'));
+    for (const o of $('dream-length').options) {
+      const secs = Number(o.value);
+      const billedSecs = eden ? Math.max(secs, EDEN_MIN) : secs;
+      o.textContent = `${secs < 60 ? `${secs} seconds` : `${secs / 60} minute${secs > 60 ? 's' : ''}`} (about $${(billedSecs * RATE).toFixed(2)})`;
+    }
+    const desc = document.querySelector('#dream p.muted');
+    if (desc) desc.textContent = `An AI redraws the room live, in any style, while Pudding keeps its brain and moves. Costs about ${(RATE * 100).toFixed(RATE < 0.01 ? 2 : 0)}¢ a second while on.`;
   }
 
   // how long a session may run: the "Stop after" choice, never more than the server allows
@@ -113,9 +131,12 @@ export function initDream({ render, makeCamera }) {
       lastImage = file;
       seconds = 0;
       firstFrameAt = 0;
+      billed = 0;
+      modelSaid = '';
       detail = '';
       wallStart = performance.now();
-      rt = provider === 'fal' ? await openFal(sdk, file) : await openDecart(sdk, file);
+      $('dream-model').disabled = true;
+      rt = provider === 'fal' ? await (falApp === EDEN ? openEden : openFal)(sdk, file) : await openDecart(sdk, file);
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
@@ -123,7 +144,7 @@ export function initDream({ render, makeCamera }) {
         const wall = (now - wallStart) / 1000;
         if (!firstFrameAt) {
           // still connecting: the "Stop after" clock only starts once a restyled picture is on screen
-          if (wall > CONNECT_WAIT) stop(`No restyled picture came back after ${CONNECT_WAIT} seconds (last step: ${detail || state}). fal may be busy; try again in a few minutes.`, true);
+          if (wall > CONNECT_WAIT) stop(`No restyled picture came back after ${CONNECT_WAIT} seconds (last step: ${STEPS[detail] || detail || state}). fal may be busy; try again in a few minutes.`, true);
           else paint();
           return;
         }
@@ -222,6 +243,64 @@ export function initDream({ render, makeCamera }) {
     return text;
   };
 
+  // fal.ai: VAST's Eden Live 5B, over fal's WebRTC bridge. Requests to the bridge go through our own server
+  // (/api/fal/proxy), which adds the key, so the page never holds it.
+  async function openEden({ createFalClient, wma }, file) {
+    const client = createFalClient({ proxyUrl: '/api/fal/proxy' });
+    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: true };
+    if (file) configure.image_url = await asSmallDataUrl(file);
+    state = 'connecting';
+    detail = 'negotiating';
+    const handle = client.realtime.open(wma(EDEN), {
+      receive: ['video'],
+      localStream: stream,
+      negotiationTimeoutMs: CONNECT_WAIT * 1000,
+      onMedia: (s) => { video.srcObject = s; detail = 'video arriving'; show(); video.play?.().catch(() => {}); },
+      onData: (raw) => {
+        let m;
+        try { m = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return; }
+        if (m?.type === 'error') {
+          modelSaid = describe(m.error);
+          if (m.retryable) meter(`Eden Live hiccup: ${modelSaid} (retrying)`); else stop(`Eden Live said: ${modelSaid}`, true);
+        } else if (m?.type === 'stats' && typeof m.billable_units === 'number') billed = m.billable_units;
+        else if (m?.type === 'configured') { detail = 'configured'; paint(); }
+        else if (m?.type === 'stream_exhausted') stop('Eden Live ended the stream.');
+      },
+      onDiagnostic: (d) => {
+        const step = d?.phase === 'connection-state' ? d.detail?.state : d?.kind === 'progress' ? d.phase : null;
+        if (step && !firstFrameAt) { detail = step; paint(); }
+      },
+      onState: (s) => {
+        state = { opening: 'connecting', live: 'generating', closed: 'disconnected' }[s] || s;
+        if (s === 'failed') setTimeout(() => stop(modelSaid ? `Eden Live said: ${modelSaid}` : 'The connection to fal failed. Try again in a moment.', true), 300);
+        else if (s === 'closed' && rt) stop('fal ended the session.');
+        else paint();
+      },
+      onError: (e) => stop(modelSaid ? `Eden Live said: ${modelSaid}` : e?.message || 'fal reported an error.', true),
+    });
+    handle.send(configure); // queued until the control channel opens
+    return {
+      setPrompt: (text) => handle.send({ type: 'prompt', prompt: text }),
+      setImage: async (f) => handle.send({ type: 'reset', prompt: prompt(), image_url: f ? await asSmallDataUrl(f) : null }),
+      disconnect: () => { try { handle.send({ type: 'stop' }); } catch { /* closing anyway */ } return handle.close(); },
+    };
+  }
+
+  // a picture small enough for Eden Live's reference slot (a data URL under about 45 KB)
+  async function asSmallDataUrl(f) {
+    const bmp = await createImageBitmap(f);
+    for (const [side, q] of [[640, 0.8], [512, 0.7], [384, 0.6], [256, 0.6]]) {
+      const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/jpeg', q);
+      if (url.length < 58000) return url;
+    }
+    throw new Error('That picture is too detailed to send. Try a smaller one.');
+  }
+
   // a picture, as a JPEG data URL at least 512 px on its short side (Lucy's minimum for a reference)
   async function asDataUrl(f) {
     const bmp = await createImageBitmap(f);
@@ -238,7 +317,8 @@ export function initDream({ render, makeCamera }) {
   function stop(why = 'Stopped.', bad = false) {
     if (stopping || (!rt && !stream)) return; // closing the connection can call back in here: do it once
     stopping = true;
-    const used = provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
+    let used = provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
+    if (provider === 'fal' && falApp === EDEN && (firstFrameAt || billed)) used = Math.max(used, billed, EDEN_MIN); // Eden bills 10 s minimum
     seconds = 0;
     total += used;
     try { cleanup(); } finally { stopping = false; }
@@ -250,6 +330,7 @@ export function initDream({ render, makeCamera }) {
     rt = null; // first, so anything the disconnect sets off sees the session as over
     wallStart = 0;
     firstFrameAt = 0;
+    $('dream-model').disabled = false;
     try { live?.disconnect(); } catch { /* already gone */ }
     clearInterval(guard);
     stream?.getTracks().forEach((t) => t.stop());
@@ -291,7 +372,7 @@ export function initDream({ render, makeCamera }) {
   video.addEventListener('playing', markFirst);
   video.addEventListener('resize', markFirst);
 
-  const STEPS = { negotiating: 'asking fal for a Lucy session', new: 'setting up the video link', connecting: 'connecting the video link', connected: 'linked, waiting for the first picture', 'video arriving': 'first picture on its way' };
+  const STEPS = { negotiating: 'asking fal for a session', 'ice-gathering': 'preparing the video link', configured: 'style set, waiting for the first picture', new: 'setting up the video link', connecting: 'connecting the video link', connected: 'linked, waiting for the first picture', 'video arriving': 'first picture on its way' };
   function paint() {
     if (!rt) return;
     if (!firstFrameAt) {
