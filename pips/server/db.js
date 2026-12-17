@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PATH = /^(users|tokens|customers|limits)\/[A-Za-z0-9_:.-]{1,160}$/;
+const PATH = /^(users|tokens|customers|limits|tuning)\/[A-Za-z0-9_:.-]{1,160}$/;
 
 /** Only allow the few collections we use, with plain document ids (no "/" tricks). */
 export function checkPath(p) {

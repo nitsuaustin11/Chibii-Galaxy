@@ -48,7 +48,7 @@ export function realDeps(env = process.env) {
       return {
         async verify(idToken) {
           const d = await auth.verifyIdToken(idToken);
-          return { uid: d.uid, email: d.email || '' };
+          return { uid: d.uid, email: d.email || '', emailVerified: d.email_verified === true };
         },
       };
     }),

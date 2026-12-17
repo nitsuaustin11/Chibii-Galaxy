@@ -1,7 +1,7 @@
 // A buddy that plays short see-through video clips (the ferret). Every clip starts and ends on the same idle
 // picture, so the still idle and any clip can follow each other with no jump. The "turn" clip ends on the
 // idle mirrored: after it the whole buddy is flipped, and the next turn (played flipped) brings it back.
-// The breathing, hops and little decorations come from the normal 2D buddy (sprite2d.js).
+// The hops and little decorations come from the normal 2D buddy (sprite2d.js); the startle pop waits for the clip.
 import { createSprite2d, preloadImage } from './sprite2d.js';
 
 const IDLE_CLIPS = ['glance', 'think', 'turn'];
@@ -50,7 +50,7 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
     vids[name] = v;
   }
 
-  const sprite = await createSprite2d(null, { sizePx, media, talkWobble: false, autoFlip: false, still: true });
+  const sprite = await createSprite2d(null, { sizePx, media, autoFlip: false, still: true });
 
   let facing = 1; // 1 = as drawn (looking to the viewer's right), -1 = mirrored
   let current = null; // the clip playing now
@@ -62,6 +62,9 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
   let clock = 0;
   let nextIdle = rnd(2, 5);
   let destroyed = false;
+  // the startle pop and spark wait for the moment the startle clip actually jumps (tuning: startleAt seconds in)
+  let startleAt = 0.78;
+  let sparksDue = false, sparksBy = 0;
 
   function showStill() {
     media.style.transform = facing < 0 ? 'scaleX(-1)' : '';
@@ -103,9 +106,16 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
     showStill();
   }
 
+  function setTuning(t) {
+    if (t && Number.isFinite(Number(t.startleAt))) startleAt = Number(t.startleAt);
+    sprite.setTuning({ ...t, startleAt: 0 }); // the clip's own clock times the startle, not a delay
+  }
+
   function setMood(m) {
-    sprite.setMood(m);
+    if (m !== 'surprised') sprite.setMood(m);
     if (m === 'surprised') {
+      sparksDue = true;
+      sparksBy = clock + 2.5; // if the clip can't play, go off anyway
       wantStartle = true;
       if (current && current !== 'turn' && !TALK_CLIPS.includes(current)) stopClip();
     }
@@ -128,6 +138,10 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
     if (destroyed) return;
     sprite.update(dt, t);
     clock = Number.isFinite(t) ? t : clock + (Number(dt) || 0);
+    if (sparksDue && ((current === 'startle' && vids.startle.currentTime >= startleAt) || clock > sparksBy)) {
+      sparksDue = false;
+      sprite.setMood('surprised');
+    }
     if (current) return;
     if (wantStartle) { wantStartle = false; play('startle'); return; }
     if (talking) { play(pick(TALK_CLIPS, last)); return; }
@@ -152,5 +166,5 @@ export async function createClipCharacter(dir, { sizePx = 160 } = {}) {
   }
 
   showStill();
-  return { ...sprite, setMood, talk, look, update, destroy };
+  return { ...sprite, setMood, setTuning, talk, look, update, destroy };
 }

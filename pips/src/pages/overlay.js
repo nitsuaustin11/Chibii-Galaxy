@@ -90,8 +90,8 @@ async function load() {
     stop();
     note('Your pips plan is paused', 'Renew it in your dashboard and your pip comes back here by itself.');
   } else if (status === 200 && body.config && typeof body.config === 'object') {
-    if (stage) apply(body.config);
-    else await start(body.config);
+    if (stage) { apply(body.config); applyTuning(body.tuning); }
+    else await start(body.config, body.tuning);
   } else if (!stage) {
     note('Getting your pip ready…', 'We can’t reach pips right now. Trying again in a moment.');
     refreshTimer = setTimeout(load, 10_000);
@@ -100,7 +100,7 @@ async function load() {
   if (!stopped) refreshTimer = setTimeout(load, REFRESH_MS);
 }
 
-async function start(config) {
+async function start(config, tuning) {
   if (starting) return;
   starting = true;
   try {
@@ -108,7 +108,8 @@ async function start(config) {
     cfgKey = JSON.stringify(config);
     setBackground(config.chroma);
     try {
-      stage = await createStage(container, config, { mode: 'live' });
+      tuningKey = JSON.stringify(tuning || {});
+      stage = await createStage(container, config, { mode: 'live', tuning: tuning || {} });
     } catch {
       note('Your pip couldn’t start here', 'This browser may have graphics turned off. In OBS, turn on browser source hardware acceleration, or try Chrome.');
       return;
@@ -121,6 +122,15 @@ async function start(config) {
   } finally {
     starting = false;
   }
+}
+
+/** New character tuning from the studio: applied on the next settings refresh, no reload needed. */
+let tuningKey = '';
+function applyTuning(tuning) {
+  const key = JSON.stringify(tuning || {});
+  if (key === tuningKey) return;
+  tuningKey = key;
+  stage.setTuning(tuning || {});
 }
 
 /** New settings from the dashboard: apply them without reopening the overlay. */

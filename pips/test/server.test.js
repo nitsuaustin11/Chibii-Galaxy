@@ -274,3 +274,55 @@ test('the look around the buddy: one of four styles, and old on/off saves still 
   assert.equal(sanitize({ shroud: { style: 'outline', color: 'red;}' } }).shroud.color, '#f4e9d2');
   assert.equal(publicView(sanitize({ shroud: { style: 'none' } })).shroud.style, 'none');
 });
+
+test('character tuning: anyone can read it, only the team can change it, and it reaches the overlay', async () => {
+  const { deps, h } = makeDeps();
+  deps.env.ADMIN_EMAILS = 'boss@pips.test, Other@pips.test';
+  const verify = deps.auth.verify;
+  deps.auth.verify = async (t) => ({ ...(await verify(t)), emailVerified: !t.includes('unverified') });
+  const call = (method, body, who) => h['/api/tuning'](new Request('http://x/api/tuning', {
+    method, headers: { 'Content-Type': 'application/json', ...(who ? { Authorization: `Bearer dev:${who}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+
+  let r = await call('GET');
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).tuning, {});
+
+  r = await call('PUT', { tuning: { ferret: { reach: 0.5 } } });
+  assert.equal(r.status, 401);
+  r = await call('PUT', { tuning: { ferret: { reach: 0.5 } } }, 'fan@pips.test');
+  assert.equal(r.status, 403);
+  r = await call('PUT', { tuning: { ferret: { reach: 0.5 } } }, 'unverified.boss@pips.test');
+  assert.equal(r.status, 403);
+
+  r = await call('PUT', { tuning: { ferret: { reach: 0.5, startleAt: 9, nope: 1 }, lumi: { scale: '1.2', climbHop: false }, '../x': { reach: 1 }, ghost: { reach: 1 } } }, 'boss@pips.test');
+  assert.equal(r.status, 200);
+  const saved = (await r.json()).tuning;
+  assert.deepEqual(saved, { ferret: { reach: 0.5, startleAt: 2 }, lumi: { scale: 1.2, climbHop: false } });
+
+  r = await call('GET');
+  assert.deepEqual((await r.json()).tuning, saved);
+  r = await call('PUT', { tuning: {} }, 'other@pips.test'); // case doesn't matter
+  assert.equal(r.status, 200);
+
+  // the team flag on /api/me
+  const me = async (who) => (await h['/api/me'](new Request('http://x/api/me', { headers: { Authorization: `Bearer dev:${who}` } }))).json();
+  assert.equal((await me('boss@pips.test')).admin, true);
+  assert.equal((await me('fan@pips.test')).admin, false);
+});
+
+test('tuning helpers: defaults per character, clean ranges, climb curve', async () => {
+  const { tuningFor, cleanFields, climbProgress, climbLean } = await import('../src/shared/tuning.js');
+  assert.equal(tuningFor('ferret').reach, 0.6);
+  assert.equal(tuningFor('lumi').reach, 1);
+  assert.equal(tuningFor('ferret', { ferret: { reach: 0.9 } }).reach, 0.9);
+  assert.deepEqual(cleanFields({ reach: -3, climbPulls: 2.6, climbHop: 'yes', feet: null }), { reach: 0.25, climbPulls: 3 });
+  for (const n of [1, 2, 3, 4]) {
+    assert.equal(climbProgress(0, n), 0);
+    assert.equal(climbProgress(1, n), 1);
+    let last = 0;
+    for (let u = 0; u <= 1; u += 0.01) { const v = climbProgress(u, n); assert.ok(v >= last - 1e-9); last = v; }
+    assert.ok(Math.abs(climbLean(1, n)) < 1e-9);
+  }
+});

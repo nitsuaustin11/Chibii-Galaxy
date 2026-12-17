@@ -23,6 +23,7 @@ export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = p
   const realAi = env.ANTHROPIC_API_KEY ? import('./server/ai.js').then((m) => m.createAi(env)) : null;
   return {
     env: { ...env, SITE_URL: '' },
+    devAdmin: true, // on your own computer, everyone may use the studio (/studio)
     now: () => Date.now(),
     db,
     auth: {
@@ -31,7 +32,7 @@ export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = p
         const m = /^dev:([^\s@]{1,64}@[^\s@]{1,190})$/.exec(String(token));
         if (!m) throw new Error('not a dev token');
         const email = m[1].toLowerCase();
-        return { uid: `dev_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 20)}`, email };
+        return { uid: `dev_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 20)}`, email, emailVerified: true };
       },
     },
     billing: {
@@ -69,7 +70,7 @@ const TYPES = {
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
   '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.map': 'application/json',
 };
-const PRETTY = { '/': '/index.html', '/dashboard': '/dashboard.html', '/overlay': '/overlay.html' };
+const PRETTY = { '/': '/index.html', '/dashboard': '/dashboard.html', '/overlay': '/overlay.html', '/studio': '/studio.html' };
 // Same security headers as netlify.toml, but without forcing https on localhost.
 const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com wss://ws.eulerstream.com wss://irc-ws.chat.twitch.tv; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",

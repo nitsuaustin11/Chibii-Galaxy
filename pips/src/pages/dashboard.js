@@ -2,7 +2,7 @@
 // and buy or manage the plan. Every setting follows src/shared/config.js; the server checks everything again.
 // Anything typed by a person is put on the page with textContent only.
 import { initAuth, onUser, signInGoogle, signInEmail, signUpEmail, resetPassword, signOut, authMode } from './auth.js';
-import { api } from './api.js';
+import { api, characterTuning } from './api.js';
 import { defaults, sanitize, designSize, LIMITS, cleanTrigger } from '../shared/config.js';
 import { edges, pose } from '../shared/geometry.js';
 import { CHARACTERS } from '../characters/index.js';
@@ -156,6 +156,7 @@ async function loadAccount() {
   }
   cfg = sanitize(me.config);
   savedJson = JSON.stringify(cfg);
+  $('studio-link').hidden = !me.admin;
   show('app');
   fillForm();
   renderPlan();
@@ -176,7 +177,7 @@ async function startPreview() {
   layoutBox();
   if (!stage) {
     try {
-      stage = await createStage(box, sanitize(cfg), { mode: 'edit' });
+      stage = await createStage(box, sanitize(cfg), { mode: 'edit', tuning: await characterTuning() });
       stage.showGuides(true);
     } catch {
       const n = el('p', 'notice', 'The live preview couldn’t start in this browser. Your settings still save normally.');
@@ -585,7 +586,7 @@ $('entry-add').addEventListener('click', () => {
   list.sort((a, b) => a.n - b.n || b.len - a.len);
   const edge = list[0]?.i ?? 0;
   const t = cfg.entries.some((x) => x.edge === edge && Math.abs(x.t - 0.5) < 0.1) ? 0.25 : 0.5;
-  cfg.entries.push({ edge, t, kind: 'peek', t2: t, depth: 0.5 });
+  cfg.entries.push({ edge, t, kind: 'peek', t2: t, depth: 1 });
   sel.entry = cfg.entries.length - 1;
   changed({ lists: true });
   selectCurrent();

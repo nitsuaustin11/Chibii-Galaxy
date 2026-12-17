@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Character studio · pips.</title>
+  <meta name="theme-color" content="#fbfbf9">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/brand.css">
+  <style>
+    .studio-main { padding: 26px 0 80px; }
+    .screen-center { min-height: calc(100vh - 220px); display: grid; place-items: center; padding: 30px 0; }
+    .gate { width: min(460px, 100%); }
+    .layout { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 28px; align-items: start; }
+    @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    .left { position: sticky; top: 84px; }
+    @media (max-width: 900px) { .left { position: static; } }
+    .stage-box { position: relative; width: 100%; aspect-ratio: 9 / 16; max-height: 66vh; margin: 0 auto; border: 1.5px solid var(--ink); border-radius: 16px; overflow: hidden; background: #00ff00; }
+    .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .acts .btn { min-height: 40px; }
+    .acts .btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .phase { margin: 10px 0 0; font: 500 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .group { margin-bottom: 18px; }
+    .group h2 { font-size: 1.05rem; margin: 0 0 4px; }
+    .group > .hint { margin-bottom: 10px; }
+    .knob { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+    .knob label { font-weight: 600; font-size: .95rem; }
+    .knob output { font-variant-numeric: tabular-nums; color: var(--ink); font: 500 12px/1 var(--font-mono); min-width: 5.5em; text-align: right; }
+    .knob .hint { grid-column: 1 / -1; }
+    .knob input[type='range'] { grid-column: 1 / -1; }
+    .knob.changed label::after { content: ' •'; color: var(--red); }
+    .bar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 0; background: rgba(251, 251, 249, .95); backdrop-filter: blur(6px); border-top: 1px solid var(--line); }
+    .msg { min-height: 1.4em; margin: 0; font-size: .92rem; }
+    .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+    .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .pick button { display: grid; justify-items: center; gap: 4px; width: 84px; padding: 8px 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; font: 600 13px/1.2 var(--font-body, inherit); color: var(--ink); }
+    .pick button img { width: 56px; height: 56px; object-fit: contain; }
+    .pick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; }
+    .pick button .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); visibility: hidden; }
+    .pick button.changed .dot { visibility: visible; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="pips home">
+        <img src="/assets/brand/white-rabbit-black.svg" alt="" width="34" height="34">
+        <span class="brand-text"><b>pips<i>.</i></b><span>a White Rabbit solution</span></span>
+      </a>
+      <nav class="nav" aria-label="Studio">
+        <a class="nav-link" href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="view-loading" class="wrap screen-center" aria-live="polite"><p class="muted">Opening the studio…</p></section>
+
+    <section id="view-gate" class="wrap screen-center" hidden>
+      <div class="card gate">
+        <h1 style="font-size:1.6rem">Character studio<i>.</i></h1>
+        <p class="muted" id="gate-msg">This page is for the pips team.</p>
+        <form id="dev-form" hidden novalidate>
+          <div class="field"><label for="dev-email">Email (local test mode)</label><input id="dev-email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+          <button class="btn btn-primary" type="submit">Open the studio</button>
+        </form>
+        <p style="margin:14px 0 0"><a class="btn btn-ghost btn-sm" href="/dashboard">Go to the dashboard</a></p>
+      </div>
+    </section>
+
+    <section id="view-app" class="wrap studio-main" hidden>
+      <h1 style="font-size:2rem;margin:0 0 6px">Character studio<i>.</i></h1>
+      <p class="muted" style="margin:0 0 22px;max-width:70ch">Tune how each character moves and where it sits. Changes show in the preview right away. <b>Save for everyone</b> sends them to every streamer’s overlay (open overlays pick them up within a few minutes).</p>
+      <div class="layout">
+        <div class="left">
+          <div class="stage-box" id="stage"></div>
+          <div class="row" style="margin-top:12px;justify-content:space-between">
+            <div class="seg" role="radiogroup" aria-label="What to test">
+              <label><input type="radio" name="view" value="peek" checked><span>Climb in</span></label>
+              <label><input type="radio" name="view" value="walk"><span>Walk</span></label>
+              <label><input type="radio" name="view" value="island"><span>Island</span></label>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Background">
+              <label><input type="radio" name="bg" value="#00ff00" checked><span>Green</span></label>
+              <label><input type="radio" name="bg" value="#f4ecdf"><span>Cream</span></label>
+              <label><input type="radio" name="bg" value="#23262e"><span>Dark</span></label>
+            </div>
+          </div>
+          <div class="acts">
+            <button class="btn btn-primary btn-sm" type="button" data-act="enter" id="act-enter">Climb in</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="leave" id="act-leave">Drop out</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="walk" id="act-walk" aria-pressed="false">Walk</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="startle">Startle</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="act-talk">Talk</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="hop">Hop</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="happy">Happy</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="look-left">Look left</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-act="look-right">Look right</button>
+          </div>
+          <p class="phase" id="phase" aria-live="polite"></p>
+        </div>
+
+        <div>
+          <div class="pick" id="pick" role="group" aria-label="Character"></div>
+          <div id="knobs"></div>
+          <div class="bar">
+            <button class="btn btn-primary" id="save" type="button" disabled>Save for everyone</button>
+            <button class="btn btn-ghost btn-sm" id="undo" type="button" disabled>Undo changes</button>
+            <button class="btn btn-ghost btn-sm" id="reset" type="button">Reset this character</button>
+            <p class="msg" id="msg" role="status"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/js/studio.js"></script>
+</body>
+</html>

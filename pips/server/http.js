@@ -85,7 +85,7 @@ export async function signedIn(deps, req) {
     throw new PublicError(401, 'Your sign-in has expired. Please sign in again.');
   }
   if (!who || !validUid(who.uid)) throw new PublicError(401, 'Please sign in first.');
-  return { uid: who.uid, email: typeof who.email === 'string' ? who.email.slice(0, 200) : '' };
+  return { uid: who.uid, email: typeof who.email === 'string' ? who.email.slice(0, 200) : '', emailVerified: who.emailVerified === true };
 }
 
 /** A user id we are willing to use inside a database path. */

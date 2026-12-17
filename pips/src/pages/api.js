@@ -54,6 +54,16 @@ export async function api(path, { method = 'GET', body, auth = false } = {}) {
   return data;
 }
 
+/** How every character moves (studio tuning). Never fails: no answer means the built-in defaults. */
+export async function characterTuning() {
+  try {
+    const r = await api('/api/tuning');
+    return r && typeof r.tuning === 'object' && r.tuning ? r.tuning : {};
+  } catch {
+    return {};
+  }
+}
+
 let publicCfg = null;
 /** The public site settings (sign-in setup, price label). Asked once, then remembered. */
 export function publicConfig() {

@@ -19,6 +19,10 @@
   from = "/overlay"
   to = "/overlay.html"
   status = 200
+[[redirects]]
+  from = "/studio"
+  to = "/studio.html"
+  status = 200
 
 [[headers]]
   for = "/*"

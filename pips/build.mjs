@@ -9,7 +9,7 @@ const dist = path.join(root, 'dist');
 fs.rmSync(dist, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'public'), dist, { recursive: true });
 
-const pages = ['store', 'dashboard', 'overlay'].map((p) => path.join(root, 'src/pages', `${p}.js`)).filter((f) => fs.existsSync(f));
+const pages = ['store', 'dashboard', 'overlay', 'studio'].map((p) => path.join(root, 'src/pages', `${p}.js`)).filter((f) => fs.existsSync(f));
 await esbuild.build({
   entryPoints: pages,
   outdir: path.join(dist, 'js'),

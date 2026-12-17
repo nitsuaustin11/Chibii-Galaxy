@@ -19,6 +19,7 @@ function shapeEl(kind) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '-11 -11 22 22');
   svg.setAttribute('aria-hidden', 'true');
+  svg.dataset.fx = kind;
   const p = document.createElementNS(SVG, 'path');
   p.setAttribute('d', s.d);
   p.setAttribute('fill', s.fill);
@@ -87,6 +88,9 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
   let nextFx = 0;
   const bits = []; // decorations alive right now
   let bang = null, drop = null;
+  // studio tuning (see src/shared/tuning.js): breathing, talk wiggle, hop height, when the startle goes off
+  const T = { breathe: 0.012, talkWobble: 0.015, hopHeight: 0.09, startleAt: 0 };
+  let startleDue = null; // clock time for a startle pop that waits (startleAt)
 
   // a decoration: grows in, drifts, shrinks away (never fades, so it stays solid)
   function spawn(kind, { x, y, vx = 0, vy = 0, life = 1, scale = 1, spin = 0 }) {
@@ -127,8 +131,8 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
     drop = clearBit(drop);
     if (m === 'joy') { hop(); sparkleBurst(); }
     else if (m === 'surprised') {
-      popv += 3.2; // quick stretch up
-      bang = spawn('bang', { x: 0.8, y: 0.1, life: 1.6, scale: 1.5 });
+      if (T.startleAt > 0) startleDue = clock + T.startleAt;
+      else startleNow();
     } else if (m === 'sad') {
       popv -= 1.2;
       drop = spawn('drop', { x: 0.78, y: 0.24, vy: 0.04, life: 2.4, scale: 1 });
@@ -137,6 +141,15 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
     }
     nextFx = clock + 0.9;
   }
+  function startleNow() {
+    startleDue = null;
+    popv += 3.2; // quick stretch up
+    bang = clearBit(bang);
+    bang = spawn('bang', { x: 0.8, y: 0.1, life: 1.6, scale: 1.5 });
+  }
+  function setTuning(t) {
+    for (const k of Object.keys(T)) if (t && Number.isFinite(Number(t[k]))) T[k] = Number(t[k]);
+  }
   function talk(on) { talking = !!on; }
   function look(x) {
     const n = Number(x);
@@ -144,7 +157,7 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
   }
   function hop() {
     if (hy > 0.01) return;
-    hv = Math.sqrt(2 * 5 * 0.09); // about 9% of its height
+    hv = Math.sqrt(2 * 5 * Math.max(0, T.hopHeight)); // hopHeight of its height (9% unless tuned)
     popv -= 1.5; // crouch first
   }
 
@@ -168,11 +181,12 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
     // mood poses
     const since = clock - moodAt;
     // calm on purpose: no side-to-side rocking, only a soft breath (none at all for video buddies, who move by themselves)
-    let breatheAmp = 0.012, breatheSpeed = 2.1, sway = 0, droop = 0;
-    if (mood === 'joy') { breatheAmp = 0.025; breatheSpeed = 3.6; }
-    if (mood === 'sad') { breatheAmp = 0.008; breatheSpeed = 1.3; droop = 0.04; sway = 0.04; }
-    if (mood === 'content') breatheAmp = 0.01;
-    if (still) { breatheAmp = 0; sway = 0; droop = 0; }
+    if (startleDue !== null && clock >= startleDue) startleNow();
+    let breatheAmp = T.breathe, breatheSpeed = 2.1, sway = 0, droop = 0;
+    if (mood === 'joy') { breatheAmp = T.breathe * 2; breatheSpeed = 3.6; }
+    if (mood === 'sad') { breatheAmp = T.breathe * 0.66; breatheSpeed = 1.3; droop = 0.04; sway = 0.04; }
+    if (mood === 'content') breatheAmp = T.breathe * 0.85;
+    if (still) { sway = 0; droop = 0; }
 
     // little extras now and then
     if (clock > nextFx) {
@@ -188,8 +202,8 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
     // talking: a quick wobble and bob
     let wobble = 0, bob = 0;
     if (talking && talkWobble) {
-      wobble = Math.sin(time * 15 + phase) * 0.015;
-      bob = Math.abs(Math.sin(time * 11 + phase)) * 0.02;
+      wobble = Math.sin(time * 15 + phase) * T.talkWobble;
+      bob = Math.abs(Math.sin(time * 11 + phase)) * T.talkWobble * 1.3;
     }
 
     // looking: lean toward the side, and turn round when looking far to one side
@@ -222,5 +236,5 @@ export async function createSprite2d(src, { sizePx = 160, media = null, talkWobb
   }
 
   update(0, 0);
-  return { el, setSize, setMood, talk, look, hop, update, destroy };
+  return { el, setSize, setMood, setTuning, talk, look, hop, update, destroy };
 }

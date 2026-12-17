@@ -87,6 +87,7 @@ deploy** so they take effect:
 | `PUBLIC_FIREBASE_APP_ID` | no (public) | step 2.6 |
 | `PUBLIC_PRICE_LABEL` | no | e.g. `$9.99 / month` |
 | `SITE_URL` | no | your site address, e.g. `https://pips-123.netlify.app` |
+| `ADMIN_EMAILS` | no | who may use the character studio (`/studio`), comma separated, e.g. `you@gmail.com`. Sign in with Google (or a verified email) using that address. |
 | `CLAUDE_MODEL` | no | optional; leave empty for the default |
 
 For each secret, tick **Contains secret values** so Netlify hides it.

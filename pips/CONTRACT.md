@@ -104,7 +104,7 @@ export async function createStage(container, cfg, { mode = 'live', onEvent } = {
 ```
 Rules (austin): in edge mode the character **only ever enters from an edge of the shape and never fully leaves
 the edge**: a `peek` entry climbs in over its edge (three pulls with a small hand-over-hand lean, then a hop) up to
-`depth` of its height, at most 70% so it always stays half behind the edge, tilted so the head points into the
+`depth` × the character's studio `reach` of its height (Biz about 60%, stout buddies all the way), tilted so the head points into the
 screen. No idle side-to-side rocking; a `walk` entry comes in at `t`, walks along the edge to `t2` (and may go back), staying on the
 edge. The character is **clipped to the shape** (it appears from behind the shape's edges, like climbing over a
 frame). `cfg.shroud.style` picks what goes around the character, in `shroud.color`: `none`; `cloud`, a solid

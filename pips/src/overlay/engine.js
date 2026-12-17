@@ -8,6 +8,7 @@
 // Everything drawn on the chroma color is solid (no shadows, no see-through fades) so the key cuts cleanly.
 // Viewer text is only ever put on the page with textContent.
 import { designSize, sanitize } from '../shared/config.js';
+import { cleanTuning, tuningFor, climbProgress, climbLean } from '../shared/tuning.js';
 import { pose, sizePx, centerOf, clipPathFor, islandBox, pointOnEdge } from '../shared/geometry.js';
 import { createCharacter, CHARACTERS } from '../characters/index.js';
 import { islandSvg } from '../characters/island.js';
@@ -23,21 +24,6 @@ const CONFETTI = ['#d92b2b', '#ffc93c', '#ffffff', '#ff8fb3', '#7fd3ff', '#15171
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const easeOutCubic = (u) => 1 - (1 - u) ** 3;
-// climbing in over the edge: three pulls (grab, pull, swing up) with a short hold between each
-const CLIMB_S = 1.6;
-const PULLS = [[0, 0.3, 0, 0.45], [0.4, 0.65, 0.45, 0.78], [0.75, 1, 0.78, 1]];
-function climbIn(u) {
-  let at = 0;
-  for (const [s, e, a, b] of PULLS) {
-    if (u < s) return at;
-    if (u <= e) return a + (b - a) * easeOutCubic((u - s) / (e - s));
-    at = b;
-  }
-  return 1;
-}
-// a small lean to one side, then the other, with each pull (hand over hand), gone by the top
-const climbTilt = (u) => 0.07 * Math.sin(Math.min(1, u) * Math.PI * 3) * (1 - Math.min(1, u));
 const easeIn = (u) => u * u;
 const smooth = (u) => u * u * (3 - 2 * u);
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -135,9 +121,15 @@ export function cloudSvg(color) {
   return svg;
 }
 
-export async function createStage(container, cfgIn, { mode = 'live', onEvent } = {}) {
+export async function createStage(container, cfgIn, { mode = 'live', onEvent, tuning = {} } = {}) {
   const edit = mode === 'edit';
+  const studio = mode === 'studio'; // the team's studio page: nothing happens until a button asks for it
   let cfg = sanitize(cfgIn);
+  // how this character moves and sits (studio tuning): size and reach go into a scaled copy of the settings
+  let saved = cleanTuning(tuning);
+  let tune = tuningFor(cfg.character, saved);
+  const scaled = () => ({ ...cfg, size: cfg.size * tune.scale, entries: cfg.entries.map((e) => ({ ...e, depth: e.depth * tune.reach })) });
+  let scfg = scaled();
   let [W, H] = designSize(cfg);
   let k = Math.min(W, H) / 1080; // text and lines scale with the overlay
   let destroyed = false;
@@ -186,7 +178,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     wantId = cfg.character;
     let c = null;
     try {
-      c = await createCharacter(cfg.character, { sizePx: Math.round(sizePx(cfg, W, H)) });
+      c = await createCharacter(cfg.character, { sizePx: Math.round(sizePx(scfg, W, H)) });
     } catch {
       emit({ type: 'error', message: 'The character could not be loaded.' });
     }
@@ -194,6 +186,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     if (char) { char.el.remove(); try { char.destroy(); } catch { /* already gone */ } } // frees its WebGL
     char = c;
     if (!c) return;
+    try { c.setTuning?.(tune); } catch { /* an old character without tuning */ }
     Object.assign(c.el.style, { position: 'absolute', left: '0px', top: '0px', transformOrigin: '50% 100%' });
     c.el.style.visibility = 'hidden';
     clipLayer.append(c.el);
@@ -245,7 +238,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     phase: 'away', // away | entering | in | leaving
     entryIdx: 0, inAmt: 0, u: 0, walkDir: 1, walkPause: 0,
     anim: null, visitStart: 0, leaveAt: 0, nextVisit: 0, nextLook: 0,
-    island: 0, hop: null, nextHop: 0, climbAt: 0,
+    island: 0, hop: null, nextHop: 0, climbAt: 0, walking: false,
   };
   let previewIdx = null, guidesOn = edit;
   let clock = performance.now() / 1000;
@@ -268,10 +261,11 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     char?.setMood('content');
     char?.look(0);
     st.climbAt = t;
-    tween('inAmt', 1, CLIMB_S, climbIn, () => {
+    const pulls = tune.climbPulls;
+    tween('inAmt', 1, tune.climbTime, (u) => climbProgress(u, pulls), () => {
       st.phase = 'in';
       char?.setMood('happy');
-      char?.hop();
+      if (tune.climbHop) char?.hop();
       boing({ volume: cfg.sound.voice ? cfg.sound.volume : 0 });
     });
     emit({ type: 'enter', entry: i });
@@ -281,7 +275,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     st.phase = 'leaving';
     char?.talk(false);
     char?.look(0);
-    tween('inAmt', 0, 0.45, easeIn, () => {
+    tween('inAmt', 0, tune.leaveTime, easeIn, () => {
       st.phase = 'away';
       st.nextVisit = clock + rnd(...AWAY);
       emit({ type: 'leave' });
@@ -385,7 +379,7 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       const len = pointOnEdge(cfg.shape, entry.edge, 0, W, H).len * Math.abs(entry.t2 - entry.t);
       if (st.walkPause > 0) st.walkPause -= dt;
       else if (len > 1) {
-        st.u += (st.walkDir * dt * sizePx(cfg, W, H) * 0.7) / len;
+        st.u += (st.walkDir * dt * sizePx(scfg, W, H) * tune.walkSpeed) / len;
         if (st.u >= 1 || st.u <= 0) { st.u = clamp(st.u, 0, 1); st.walkDir *= -1; st.walkPause = rnd(1, 2.5); char?.look(0); }
       }
     } else if (t > st.nextLook) {
@@ -393,6 +387,22 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       char?.look([-0.6, 0, 0.6, 0][Math.floor(Math.random() * 4)]);
       if (Math.random() < 0.25) char?.hop();
       st.nextLook = t + rnd(0.9, 2.2);
+    }
+  }
+
+  /** Studio: no visits, looks or hops of its own; it only talks, walks and settles on islands. */
+  function behaveStudio(t, dt) {
+    if (cfg.mode === 'island') { if (st.phase !== 'in') settle(); }
+    if (st.phase !== 'in') return;
+    if (!talk.on && queue.length) { speak(queue.shift(), t); return; }
+    const entry = cfg.entries[st.entryIdx];
+    if (cfg.mode === 'edge' && entry?.kind === 'walk' && !talk.on && st.walking) {
+      const len = pointOnEdge(cfg.shape, entry.edge, 0, W, H).len * Math.abs(entry.t2 - entry.t);
+      if (st.walkPause > 0) st.walkPause -= dt;
+      else if (len > 1) {
+        st.u += (st.walkDir * dt * sizePx(scfg, W, H) * tune.walkSpeed) / len;
+        if (st.u >= 1 || st.u <= 0) { st.u = clamp(st.u, 0, 1); st.walkDir *= -1; st.walkPause = 0.8; char?.look(0); }
+      }
     }
   }
 
@@ -415,12 +425,12 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
 
   /** Where the buddy is this frame: feet (x, y), turn, inward direction, head and size. */
   function currentPose(t) {
-    const size = sizePx(cfg, W, H);
+    const size = sizePx(scfg, W, H);
     if (cfg.mode === 'edge') {
       const entry = cfg.entries[Math.min(st.entryIdx, cfg.entries.length - 1)];
-      const p = pose(entry, st.inAmt, st.u, cfg, W, H);
-      if (!edit && st.phase === 'entering') p.rot += climbTilt((t - st.climbAt) / CLIMB_S);
-      return p;
+      const p = pose(entry, st.inAmt, st.u, scfg, W, H);
+      if (!edit && st.phase === 'entering') p.rot += climbLean((t - st.climbAt) / tune.climbTime, tune.climbPulls);
+      return feet(p);
     }
     if (!islands.length) return null;
     const spot = (i) => {
@@ -435,7 +445,14 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       y = ay + (by - ay) * e - (size * 0.8 + Math.abs(by - ay) * 0.3) * 4 * u * (1 - u);
       if (u >= 1) { st.island = st.hop.to; st.hop = null; }
     }
-    return { x, y, rot: 0, nx: 0, ny: -1, hx: x, hy: y - size * 0.55, size };
+    return feet({ x, y, rot: 0, nx: 0, ny: -1, hx: x, hy: y - size * 0.55, size });
+  }
+
+  /** Move the buddy out (or in) along its edge by its "feet" tuning, so its feet land where they should. */
+  function feet(p) {
+    const d = tune.feet * p.size;
+    if (!d) return p;
+    return { ...p, x: p.x - p.nx * d, y: p.y - p.ny * d, hx: p.hx - p.nx * d, hy: p.hy - p.ny * d };
   }
 
   function draw(t, dt) {
@@ -511,16 +528,16 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     if (!edit) return;
     const g = svgEl('g');
     guides.append(g);
-    const size = sizePx(cfg, W, H);
+    const size = sizePx(scfg, W, H);
     if (cfg.mode === 'edge') {
       if (guidesOn) {
         const pts = cfg.shape.map(([x, y]) => `${x * W},${y * H}`).join(' ');
         g.append(svgEl('polygon', { points: pts, fill: 'none', stroke: '#fff', 'stroke-width': 9 * gk, 'stroke-linejoin': 'round' }));
         g.append(svgEl('polygon', { points: pts, fill: 'none', stroke: INK, 'stroke-width': 4 * gk, 'stroke-dasharray': `${18 * gk} ${12 * gk}`, 'stroke-linejoin': 'round' }));
         cfg.entries.forEach((e, i) => {
-          const a = pose(e, 1, 0, cfg, W, H);
+          const a = pose(e, 1, 0, scfg, W, H);
           if (e.kind === 'walk') {
-            const b = pose(e, 1, 1, cfg, W, H);
+            const b = pose(e, 1, 1, scfg, W, H);
             g.append(svgEl('circle', { cx: b.ex, cy: b.ey, r: 10 * gk, fill: '#fff', stroke: i === previewIdx ? GOLD : PINK, 'stroke-width': 5 * gk }));
           }
           if (i === previewIdx) return; // the frozen buddy and its gold arrow mark this one
@@ -530,10 +547,10 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       }
       if (previewIdx !== null) {
         const e = cfg.entries[previewIdx];
-        const a = pose(e, 1, 0, cfg, W, H);
+        const a = pose(e, 1, 0, scfg, W, H);
         if (e.kind === 'walk') {
           // A -> B along the edge, drawn just inside it
-          const b = pose(e, 1, 1, cfg, W, H), inset = 26 * gk;
+          const b = pose(e, 1, 1, scfg, W, H), inset = 26 * gk;
           arrow(g, a.ex + a.nx * inset, a.ey + a.ny * inset, b.ex + b.nx * inset, b.ey + b.ny * inset, GOLD);
           dot(g, a.ex + a.nx * inset, a.ey + a.ny * inset, 'A', INK, 16 * gk);
           dot(g, b.ex + b.nx * inset, b.ey + b.ny * inset, 'B', INK, 16 * gk);
@@ -569,7 +586,8 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
     if (st.anim) st.anim(t);
     if (edit) {
       if (!talk.on && queue.length && st.phase === 'in') speak(queue.shift(), t);
-    } else if (cfg.mode === 'edge') behaveEdge(t, dt);
+    } else if (studio) behaveStudio(t, dt);
+    else if (cfg.mode === 'edge') behaveEdge(t, dt);
     else behaveIsland(t);
     draw(t, dt);
   }
@@ -595,13 +613,18 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
   const stage = {
     setConfig(next) {
       if (destroyed) return;
-      const prev = cfg;
+      const prev = cfg, prevSize = sizePx(scfg, W, H);
       cfg = sanitize(next);
+      tune = tuningFor(cfg.character, saved);
+      scfg = scaled();
       [W, H] = designSize(cfg);
       k = Math.min(W, H) / 1080;
       applyLook();
       if (cfg.character !== wantId) loadCharacter();
-      else if (char && (cfg.size !== prev.size || cfg.aspect !== prev.aspect)) char.setSize(Math.round(sizePx(cfg, W, H)));
+      else {
+        if (char && Math.round(sizePx(scfg, W, H)) !== Math.round(prevSize)) char.setSize(Math.round(sizePx(scfg, W, H)));
+        try { char?.setTuning?.(tune); } catch { /* an old character without tuning */ }
+      }
       buildIslands();
       if (cfg.mode !== prev.mode) resetForMode();
       if (st.entryIdx >= cfg.entries.length) { st.entryIdx = 0; if (!edit && cfg.mode === 'edge') { st.phase = 'away'; st.anim = null; st.inAmt = 0; } }
@@ -635,6 +658,42 @@ export async function createStage(container, cfgIn, { mode = 'live', onEvent } =
       }
       drawGuides();
     },
+
+    /** New tuning for every character (from the studio, or the overlay's next settings refresh). */
+    setTuning(all) {
+      if (destroyed) return;
+      const prevSize = sizePx(scfg, W, H);
+      saved = cleanTuning(all);
+      tune = tuningFor(cfg.character, saved);
+      scfg = scaled();
+      if (char && Math.round(sizePx(scfg, W, H)) !== Math.round(prevSize)) char.setSize(Math.round(sizePx(scfg, W, H)));
+      try { char?.setTuning?.(tune); } catch { /* an old character without tuning */ }
+      drawGuides();
+    },
+
+    /** Studio buttons: 'enter' | 'leave' | 'walk' | 'startle' | 'hop' | 'happy' | 'look-left' | 'look-right'. */
+    act(name) {
+      if (!studio || destroyed) return;
+      if (name === 'enter' && cfg.mode === 'edge') {
+        st.anim = null;
+        st.phase = 'away';
+        st.walking = false;
+        enter(clock);
+      } else if (name === 'leave' && cfg.mode === 'edge' && st.phase === 'in') {
+        st.walking = false;
+        leave();
+      } else if (name === 'walk') {
+        st.walking = !st.walking;
+        st.walkPause = 0;
+      } else if (name === 'startle') char?.setMood('surprised');
+      else if (name === 'hop') char?.hop();
+      else if (name === 'happy') char?.setMood('joy');
+      else if (name === 'look-left') char?.look(-1);
+      else if (name === 'look-right') char?.look(1);
+    },
+
+    /** What the studio shows next to its buttons. */
+    get phase() { return st.phase; },
 
     showGuides(on) {
       guidesOn = !!on;

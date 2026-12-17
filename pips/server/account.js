@@ -68,3 +68,14 @@ export async function byToken(deps, t) {
 export function needPlan(user) {
   if (!planActive(user.plan)) throw new PublicError(402, 'This needs an active pips plan.');
 }
+
+/**
+ * Is this signed-in person on the pips team? Only emails listed in ADMIN_EMAILS (comma separated) that their
+ * sign-in provider has verified. The local test site (dev-server) treats everyone as the team.
+ */
+export function isAdmin(deps, who) {
+  if (deps.devAdmin === true) return true;
+  const list = String(deps.env?.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const email = String(who?.email || '').toLowerCase();
+  return !!email && who?.emailVerified === true && list.includes(email);
+}

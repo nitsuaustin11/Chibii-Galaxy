@@ -56,6 +56,15 @@ Add `&demo=1` to an overlay link to see pretend viewers chatting and celebrating
 npm test
 ```
 
+## Character studio (team only)
+
+`/studio` tunes how each character moves and sits: how far it comes in at an edge, where its feet land, size,
+climb-in timing, walk speed, hop height, when its startle pop and sparks go off, and its idle breathing and talk
+wiggle. It has a live preview with test buttons. **Save for everyone** stores the tuning on the server
+(`tuning/characters`) and every overlay picks it up on its next settings refresh, with no new release.
+On the live site only emails in `ADMIN_EMAILS` can open it; on your own computer anyone can. The rules and
+starting values are in `src/shared/tuning.js`.
+
 ## What the AI costs (Claude Haiku)
 
 One reply is roughly 800 tokens in and 150 out, about **$0.0002**. A reply every 5 seconds for a 3-hour stream is
