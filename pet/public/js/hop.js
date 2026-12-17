@@ -177,7 +177,7 @@ function startPose() { Object.assign(bunny, { x: 0.6, dir: -1, mode: 'sit', t: 0
 const dream = initDream({
   render,
   makeCamera,
-  focus: () => ({ x: bunny.x, z: 0 }),
+  focus: () => ({ x: bunny.x, y: 0.18, z: 0 }), // the middle of the bunny (it's about 30% of the picture tall)
   doing,
   startPose,
   frameAnchor: true,

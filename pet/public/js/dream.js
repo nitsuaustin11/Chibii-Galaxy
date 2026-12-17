@@ -57,7 +57,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (zoom > 1 && focus) {
       // a close-up that follows the cat, eased so the camera doesn't jitter with every step
-      const p = focus(), q = fcam.p(p.x, 0.35, p.z);
+      const p = focus(), q = fcam.p(p.x, p.y ?? 0.35, p.z); // aim at the middle of the character
       const want = { x: W / 2 - q.x, y: H * 0.55 - q.y };
       want.x = Math.min(0, Math.max(W - W * zoom, want.x));
       want.y = Math.min(0, Math.max(H - H * zoom, want.y));
