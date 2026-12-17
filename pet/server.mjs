@@ -45,19 +45,34 @@ async function dreamToken(scope) {
     const { apiKey } = await decart.tokens.create({ expiresIn: 120 });
     return apiKey;
   }
-  // fal: a short-lived token that only opens the Lucy realtime app
-  const r = await fetch('https://rest.fal.ai/tokens/realtime', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Key ${process.env.FAL_KEY}` },
-    body: JSON.stringify({ allowed_apps: [scope], duration: 120 }),
-  });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`fal said ${r.status}: ${text.slice(0, 200)}`);
-  let data = text;
-  try { data = JSON.parse(text); } catch { /* a bare token */ }
-  const token = typeof data === 'string' ? data : data.token || data.detail;
-  if (!token) throw new Error('fal sent no token');
-  return token;
+  // fal: a short-lived token that only opens the Lucy realtime app. First the route fal's own JS and Python clients
+  // use (allowed_apps holds the app's short name, "lucy-2-5"); then the newer realtime route as a backup.
+  const alias = scope.split('/')[1] || scope;
+  const tries = [
+    ['https://rest.fal.ai/tokens/', { allowed_apps: [alias], token_expiration: 120 }],
+    ['https://rest.fal.ai/tokens/realtime', { app: scope, allowed_apps: [scope], duration: 120 }],
+  ];
+  let last = '';
+  for (const [url, body] of tries) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Key ${process.env.FAL_KEY}` },
+      body: JSON.stringify(body),
+    });
+    const text = await r.text();
+    if (r.ok) {
+      let data = text;
+      try { data = JSON.parse(text); } catch { /* a bare token */ }
+      const token = typeof data === 'string' ? data : data.token || data.detail;
+      if (token) return token;
+    }
+    last = `fal said ${r.status}: ${text.replace(/\s+/g, ' ').slice(0, 160)}`;
+    console.error(`dream token (${url}): ${last}`);
+    if (r.status === 401 || r.status === 403) break; // the key itself was refused: no point trying the other route
+  }
+  const err = new Error(last || 'fal sent no token');
+  err.falReason = last;
+  throw err;
 }
 
 const ACTIONS = ['come_to_you', 'sit', 'beg', 'play_ball', 'fetch', 'eat', 'sleep', 'hop_on_box', 'spin', 'zoomies', 'look_at_you', 'sniff_around', 'shy_away', 'idle'];
@@ -147,7 +162,9 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { apiKey, minutes: DREAM_MINUTES });
     } catch (err) {
       console.error('dream token:', err?.message || err);
-      return json(res, 502, { error: PROVIDER === 'fal' ? 'fal refused the key. Check FAL_KEY in pet/.env (and that your fal account has credit).' : 'Decart refused the key. Check DECART_API_KEY.' });
+      const fal = err?.falReason ? `fal refused the ticket (${err.falReason}). Check FAL_KEY in pet/.env.`
+        : `Could not reach fal (${err?.cause?.code || err?.message || 'network error'}). Check your internet connection.`;
+      return json(res, 502, { error: PROVIDER === 'fal' ? fal : 'Decart refused the key. Check DECART_API_KEY.' });
     }
   }
   if (url.pathname === '/api/brain') {
