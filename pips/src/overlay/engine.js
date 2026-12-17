@@ -92,7 +92,7 @@ function lighter(hex, f) {
 }
 
 /** The aura: stepped solid rings and a ring of little dots that turns. Solid colors only, so the key stays clean. */
-function auraSvg(color) {
+export function auraSvg(color) {
   const svg = svgEl('svg', { viewBox: '-115 -115 230 230' });
   for (const [r, fill] of [[100, lighter(color, 0.55)], [84, lighter(color, 0.3)], [68, color]]) {
     svg.append(svgEl('circle', { cx: 0, cy: 0, r, fill }));
@@ -105,10 +105,10 @@ function auraSvg(color) {
 }
 
 /** A solid outline around the buddy's own shape: four hard-edged shadows, no blur. */
-const outlineFilter = (w, c) => `drop-shadow(${w}px 0 0 ${c}) drop-shadow(-${w}px 0 0 ${c}) drop-shadow(0 ${w}px 0 ${c}) drop-shadow(0 -${w}px 0 ${c})`;
+export const outlineFilter = (w, c) => `drop-shadow(${w}px 0 0 ${c}) drop-shadow(-${w}px 0 0 ${c}) drop-shadow(0 ${w}px 0 ${c}) drop-shadow(0 -${w}px 0 ${c})`;
 
 /** The puffy cloud behind the buddy (drawn "pointing up", turned with the buddy). Solid colors only. */
-function cloudSvg(color) {
+export function cloudSvg(color) {
   const svg = svgEl('svg', { viewBox: '-115 -115 230 230' });
   const bumps = [[0, 0, 70]];
   for (let i = 0; i < 9; i++) {
