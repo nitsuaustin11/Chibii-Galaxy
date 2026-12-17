@@ -1,0 +1,6 @@
+node_modules/
+.env
+.env.*
+# the repo root ignores *.json; these two are the project itself
+!package.json
+!package-lock.json

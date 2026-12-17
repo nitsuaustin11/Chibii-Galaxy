@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pudding · procedural pet</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Pudding<i>.</i></h1>
+      <p class="sub">A procedural pet prototype. Nothing you see is a pre-made animation: its body, legs, ears, tail and face are worked out live, every frame.</p>
+    </div>
+    <span class="badge" id="badge">Brain: checking…</span>
+  </header>
+
+  <main class="layout">
+    <section class="stage-col">
+      <div class="stage" id="stage">
+        <canvas id="view" aria-label="Pudding's room. Drag the ball to throw it, click the floor to drop a treat, press and hold on Pudding to pet it."></canvas>
+      </div>
+      <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a treat · press and hold on <b>Pudding</b> to pet</p>
+      <div class="tools">
+        <button type="button" id="throw">Throw the ball</button>
+        <button type="button" id="treat">Drop a treat</button>
+        <button type="button" id="refill">Fill the bowl</button>
+        <label class="check"><input type="checkbox" id="bones"> Show the bones</label>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="row"><span class="label">Feeling</span><b id="mood">happy</b></div>
+        <div class="row"><span class="label">Doing</span><b id="doing">idle</b></div>
+        <div class="meters" id="meters"></div>
+      </div>
+      <div class="card chat">
+        <div class="log" id="log" aria-live="polite"><p class="muted">Say something to Pudding. It can’t talk, but it understands you.</p></div>
+        <form id="say" autocomplete="off">
+          <input id="text" maxlength="200" placeholder="Want to play? · Dinner time! · Good girl…" aria-label="Say something to Pudding">
+          <button type="submit" id="send">Say</button>
+        </form>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

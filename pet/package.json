@@ -1,0 +1,14 @@
+{
+  "name": "procedural-pet",
+  "private": true,
+  "type": "module",
+  "description": "A 2D pet that lives in a 2.5D room, animated procedurally and steered by Claude Haiku.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  }
+}
