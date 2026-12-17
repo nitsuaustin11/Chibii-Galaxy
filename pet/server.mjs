@@ -26,9 +26,11 @@ const PUBLIC = path.join(here, 'public');
 const DREAM_MINUTES = Math.min(10, Math.max(0.5, Number(process.env.DREAM_MINUTES) || 2));
 const DREAM_SESSIONS = Math.min(50, Math.max(1, Number(process.env.DREAM_SESSIONS) || 10));
 const EDEN_APP = 'vast/eden-live-5b-video';
+const EDEN_14B = 'vast/eden-live-14b-video'; // sharper, slower, $0.01 a second
+const EDEN_APPS = [EDEN_APP, EDEN_14B];
 // the page picks one; nothing else is reachable with the key. Eden Live is cheapest (about $0.0035 a second)
-const FAL_APPS = [EDEN_APP, 'decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime'];
-const RATES = { [EDEN_APP]: 0.0035 };
+const FAL_APPS = [EDEN_APP, EDEN_14B, 'decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime'];
+const RATES = { [EDEN_APP]: 0.0035, [EDEN_14B]: 0.01 };
 const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };
@@ -143,7 +145,7 @@ const SECURITY = {
 // Eden Live speaks fal's WebRTC bridge (wma.fal.run). fal's browser library sends those requests here with the real
 // address in a header; this adds the key and passes them on. Locked down: only the bridge's own routes, only for
 // Eden Live, and every new session counts against DREAM_SESSIONS.
-const PROXY_TARGETS = new Set(['https://wma.fal.run/ice', 'https://wma.fal.run/session', 'https://wma.fal.run/session/heartbeat', `https://fal.run/${EDEN_APP}/ice`]);
+const PROXY_TARGETS = new Set(['https://wma.fal.run/ice', 'https://wma.fal.run/session', 'https://wma.fal.run/session/heartbeat', ...EDEN_APPS.map((a) => `https://fal.run/${a}/ice`)]);
 async function falProxy(req, res) {
   if (!process.env.FAL_KEY) return json(res, 503, { error: 'No FAL_KEY in pet/.env.' });
   if (req.method !== 'POST' && req.method !== 'GET') { res.writeHead(405); return res.end(); }
@@ -154,11 +156,11 @@ async function falProxy(req, res) {
   if (req.method === 'POST' && target.startsWith('https://wma.fal.run/') && !target.endsWith('/heartbeat')) {
     let body = {};
     try { body = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'Bad request.' }); }
-    if (body.app_id !== EDEN_APP) return json(res, 403, { error: 'That model is not allowed here.' });
+    if (!EDEN_APPS.includes(body.app_id)) return json(res, 403, { error: 'That model is not allowed here.' });
     if (target.endsWith('/session')) {
       if (dreamTokens >= DREAM_SESSIONS) return json(res, 429, { error: `That's all ${DREAM_SESSIONS} dream sessions for this run. Restart the server to allow more.` });
       dreamTokens++;
-      console.log(`dream: Eden Live session ${dreamTokens}/${DREAM_SESSIONS}`);
+      console.log(`dream: ${body.app_id} session ${dreamTokens}/${DREAM_SESSIONS}`);
     }
   }
   try {

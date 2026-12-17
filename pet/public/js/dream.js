@@ -7,9 +7,17 @@
 // hidden or closed, and the server hands out a limited number of sessions per start.
 
 let RATE = 0.02; // dollars a second; the server says which (Dec 2026: Eden Live $0.0035, Lucy on fal $0.02, Decart $0.01)
-const W = 1280;
-let H = 704, FPS = 24; // Eden Live and Decart's Lucy Restyle 2: 1280 x 704; Lucy 2.5/2.6 on fal: 1280 x 720 at 30 fps
-const EDEN = 'vast/eden-live-5b-video';
+let W = 1280, H = 704, FPS = 24; // the picture each model wants, set by useModel()
+// what each model takes (from fal's model pages, Dec 2026)
+const SIZES = {
+  'vast/eden-live-5b-video': [1280, 704, 24],
+  'vast/eden-live-14b-video': [832, 480, 16],
+  'decart/lucy-2-6/realtime': [1280, 720, 30],
+  'decart/lucy-2-5/realtime': [1280, 720, 30],
+  decart: [1280, 704, 30], // Lucy Restyle 2 straight from Decart
+};
+const NAMES = { 'vast/eden-live-5b-video': 'Eden Live 5B (cheapest, fastest)', 'vast/eden-live-14b-video': 'Eden Live 14B (sharper, slower)' };
+const isEden = (app) => app.startsWith('vast/eden-live');
 const EDEN_MIN = 10; // Eden Live bills at least 10 seconds a session
 const PRESETS = [
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
@@ -34,7 +42,7 @@ export function initDream({ render, makeCamera }) {
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
   let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
-  let provider = null, falApp = EDEN, baseRate = 0.02, rates = {}, billed = 0, modelSaid = '';
+  let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- presets and status
   let chosen = 0;
@@ -66,7 +74,7 @@ export function initDream({ render, makeCamera }) {
       if (s.provider === 'fal' && s.apps?.length) {
         const pick = $('dream-model');
         pick.innerHTML = '';
-        for (const app of s.apps) pick.add(new Option(app === EDEN ? 'Eden Live (cheapest)' : `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
+        for (const app of s.apps) pick.add(new Option(NAMES[app] || `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
         pick.value = falApp;
         pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); } });
         $('dream-model-row').hidden = false;
@@ -90,9 +98,8 @@ export function initDream({ render, makeCamera }) {
 
   // size, frame rate and price follow the chosen model; the room on screen frames exactly like the picture sent
   function useModel() {
-    const eden = provider === 'fal' && falApp === EDEN;
-    H = provider === 'fal' && !eden ? 720 : 704;
-    FPS = eden ? 24 : 30;
+    const eden = provider === 'fal' && isEden(falApp);
+    [W, H, FPS] = SIZES[provider === 'fal' ? falApp : 'decart'] || [1280, 704, 30];
     RATE = provider === 'fal' && rates[falApp] ? rates[falApp] : baseRate;
     stage.style.aspectRatio = `${W} / ${H}`;
     dispatchEvent(new Event('resize'));
@@ -132,11 +139,12 @@ export function initDream({ render, makeCamera }) {
       seconds = 0;
       firstFrameAt = 0;
       billed = 0;
+      perf = null;
       modelSaid = '';
       detail = '';
       wallStart = performance.now();
       $('dream-model').disabled = true;
-      rt = provider === 'fal' ? await (falApp === EDEN ? openEden : openFal)(sdk, file) : await openDecart(sdk, file);
+      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, file) : await openDecart(sdk, file);
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
@@ -251,7 +259,7 @@ export function initDream({ render, makeCamera }) {
     if (file) configure.image_url = await asSmallDataUrl(file);
     state = 'connecting';
     detail = 'negotiating';
-    const handle = client.realtime.open(wma(EDEN), {
+    const handle = client.realtime.open(wma(falApp), {
       receive: ['video'],
       localStream: stream,
       negotiationTimeoutMs: CONNECT_WAIT * 1000,
@@ -262,7 +270,10 @@ export function initDream({ render, makeCamera }) {
         if (m?.type === 'error') {
           modelSaid = describe(m.error);
           if (m.retryable) meter(`Eden Live hiccup: ${modelSaid} (retrying)`); else stop(`Eden Live said: ${modelSaid}`, true);
-        } else if (m?.type === 'stats' && typeof m.billable_units === 'number') billed = m.billable_units;
+        } else if (m?.type === 'stats') {
+          if (typeof m.billable_units === 'number') billed = m.billable_units;
+          perf = { lag: m.latency_ms, fps: m.generation_fps, keep: m.realtime_factor };
+        }
         else if (m?.type === 'configured') { detail = 'configured'; paint(); }
         else if (m?.type === 'stream_exhausted') stop('Eden Live ended the stream.');
       },
@@ -318,11 +329,11 @@ export function initDream({ render, makeCamera }) {
     if (stopping || (!rt && !stream)) return; // closing the connection can call back in here: do it once
     stopping = true;
     let used = provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
-    if (provider === 'fal' && falApp === EDEN && (firstFrameAt || billed)) used = Math.max(used, billed, EDEN_MIN); // Eden bills 10 s minimum
+    if (provider === 'fal' && isEden(falApp) && (firstFrameAt || billed)) used = Math.max(used, billed, EDEN_MIN); // Eden bills 10 s minimum
     seconds = 0;
     total += used;
     try { cleanup(); } finally { stopping = false; }
-    meter(`${why} This session: ${Math.round(used)} s, about $${(used * RATE).toFixed(2)}. This visit: about $${(total * RATE).toFixed(2)}.`, bad);
+    meter(`${why} This session: ${Math.round(used)} s, about $${(used * RATE).toFixed(2)}${speed().replace(' · ', ' (').replace(/$/, perf ? ')' : '')}. This visit: about $${(total * RATE).toFixed(2)}.`, bad);
   }
 
   function cleanup() {
@@ -372,6 +383,15 @@ export function initDream({ render, makeCamera }) {
   video.addEventListener('playing', markFirst);
   video.addEventListener('resize', markFirst);
 
+  // Eden's own numbers: how far behind the picture is, and whether it keeps up with real time
+  const speed = () => {
+    if (!perf) return '';
+    const bits = [];
+    if (typeof perf.lag === 'number') bits.push(`${(perf.lag / 1000).toFixed(1)} s behind`);
+    if (typeof perf.fps === 'number') bits.push(`${Math.round(perf.fps)} fps`);
+    if (typeof perf.keep === 'number' && perf.keep < 0.95) bits.push(`keeping up ${Math.round(perf.keep * 100)}%`);
+    return bits.length ? ` · ${bits.join(', ')}` : '';
+  };
   const STEPS = { negotiating: 'asking fal for a session', 'ice-gathering': 'preparing the video link', configured: 'style set, waiting for the first picture', new: 'setting up the video link', connecting: 'connecting the video link', connected: 'linked, waiting for the first picture', 'video arriving': 'first picture on its way' };
   function paint() {
     if (!rt) return;
@@ -381,7 +401,7 @@ export function initDream({ render, makeCamera }) {
       return;
     }
     const words = { reconnecting: 'Reconnecting…', disconnected: 'Disconnected' }[state] || 'Dreaming';
-    meter(`${words} · ${fmt(seconds)} of ${fmt(cap)} · about $${(seconds * RATE).toFixed(2)}`);
+    meter(`${words} · ${fmt(seconds)} of ${fmt(cap)} · about $${(seconds * RATE).toFixed(2)}${speed()}`);
   }
   function meter(text, bad = false) {
     $('dream-meter').textContent = text;

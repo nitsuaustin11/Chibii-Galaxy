@@ -52,6 +52,7 @@ It works with either of two keys in `.env`:
 | Key | Model | Cost |
 | - | - | - |
 | `FAL_KEY` (fal.ai) | **Eden Live 5B** (VAST), the default | about $0.0035 a second, at least 10 seconds a session: $0.04 for a 10-second test, $0.21 a minute |
+| `FAL_KEY` (fal.ai) | Eden Live 14B (pick in the Model box): sharper, slower, 832 x 480 | about $0.01 a second, at least 10 seconds a session |
 | `FAL_KEY` (fal.ai) | Lucy 2.6 or 2.5 (pick in the Model box; fal retires 2.5 on Dec 27, 2026) | about $0.02 a second: $1.20 a minute |
 | `DECART_API_KEY` (Decart) | Lucy Restyle 2 | about $0.01 a second (Decart's sign-ups were paused in Dec 2026) |
 
