@@ -194,7 +194,11 @@ export function initDream({ render, makeCamera }) {
     };
   }
 
-  const describe = (x) => (typeof x === 'string' ? x : JSON.stringify(x) || String(x)).slice(0, 300);
+  const describe = (x) => {
+    const text = (typeof x === 'string' ? x : JSON.stringify(x) || String(x)).slice(0, 300);
+    if (/concurrent session/i.test(text)) return `${text} (an earlier session is still open: close other Pudding tabs and any fal.ai playground tab, wait a couple of minutes, then try once more)`;
+    return text;
+  };
 
   // a picture, as a JPEG data URL at least 512 px on its short side (Lucy's minimum for a reference)
   async function asDataUrl(f) {
