@@ -51,7 +51,7 @@ It works with either of two keys in `.env`:
 
 | Key | Model | Cost |
 | - | - | - |
-| `FAL_KEY` (fal.ai) | Lucy 2.5, hosted by fal | about $0.02 a second: $1.20 a minute, $2.40 for a 2-minute session |
+| `FAL_KEY` (fal.ai) | Lucy 2.6 or 2.5 (pick in the Model box), hosted by fal | about $0.02 a second: $1.20 a minute, $2.40 for a 2-minute session |
 | `DECART_API_KEY` (Decart) | Lucy Restyle 2 | about $0.01 a second (Decart's sign-ups were paused in Dec 2026) |
 
 If both are set it uses Decart, the cheaper one. Guard rails: each session stops by itself after 2 minutes, when

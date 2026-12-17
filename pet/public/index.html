@@ -46,6 +46,10 @@
         <textarea id="dream-prompt" rows="3" maxlength="400"></textarea>
         <label class="small" for="dream-image">Look like this picture (optional)</label>
         <input id="dream-image" type="file" accept="image/png,image/jpeg,image/webp">
+        <div class="row gap length" id="dream-model-row" hidden>
+          <label class="small" for="dream-model">Model</label>
+          <select id="dream-model"></select>
+        </div>
         <div class="row gap length">
           <label class="small" for="dream-length">Stop after</label>
           <select id="dream-length">

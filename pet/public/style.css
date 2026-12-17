@@ -52,6 +52,7 @@ textarea { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 12p
 .seg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .meter-line { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 1.2em; }
 .meter-line.bad { color: var(--red); }
-#dream-length { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); }
+#dream-length, #dream-model { font: inherit; font-size: 13px; padding: 4px 6px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); }
 #dream-start.running { background: var(--red); border-color: var(--red); color: #fff; }
 .row.length { justify-content: flex-start; align-items: center; }
+.row.length[hidden] { display: none; }

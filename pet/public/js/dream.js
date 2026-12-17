@@ -8,7 +8,7 @@
 
 let RATE = 0.02; // dollars a second; the server says which (fal $0.02, Decart $0.01, Dec 2026). Check your dashboard.
 const W = 1280, FPS = 30;
-let H = 720; // Lucy 2.5 (fal) wants 1280 x 720; Decart's Lucy Restyle 2 wants 1280 x 704
+let H = 720; // Lucy 2.5 and 2.6 (fal) want 1280 x 720; Decart's Lucy Restyle 2 wants 1280 x 704
 const PRESETS = [
   ['Real kitten', 'photorealistic: a fluffy white kitten with pink ears in a cozy sunlit living room, wooden floor, a red ball, a cardboard box, natural light'],
   ['Puppy', 'photorealistic: a fluffy golden retriever puppy in a cozy living room, wooden floor, a red ball, a cardboard box, warm light'],
@@ -30,7 +30,7 @@ export function initDream({ render, makeCamera }) {
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
-  let provider = null, falApp = 'decart/lucy-2-5/realtime';
+  let provider = null, falApp = 'decart/lucy-2-6/realtime';
 
   // ---------------------------------------------------------------- presets and status
   let chosen = 0;
@@ -57,6 +57,14 @@ export function initDream({ render, makeCamera }) {
       pickLength();
       provider = s.provider;
       if (s.app) falApp = s.app;
+      if (s.provider === 'fal' && s.apps?.length) {
+        const pick = $('dream-model');
+        pick.innerHTML = '';
+        for (const app of s.apps) pick.add(new Option(`Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
+        pick.value = falApp;
+        pick.addEventListener('change', () => { falApp = pick.value; });
+        $('dream-model-row').hidden = false;
+      }
       if (s.rate) RATE = s.rate;
       H = provider === 'decart' ? 704 : 720;
       stage.style.aspectRatio = `${W} / ${H}`; // the room on screen frames exactly like the picture sent
@@ -196,7 +204,7 @@ export function initDream({ render, makeCamera }) {
 
   const describe = (x) => {
     const text = (typeof x === 'string' ? x : JSON.stringify(x) || String(x)).slice(0, 300);
-    if (/concurrent session/i.test(text)) return `${text} (an earlier session is still open: close other Pudding tabs and any fal.ai playground tab, wait a couple of minutes, then try once more)`;
+    if (/concurrent session/i.test(text)) return `${text} (fal has no free Lucy session right now, or an earlier one is still open. Try the other model in the Model box, or wait a few minutes. Nothing was charged.)`;
     return text;
   };
 

@@ -17,7 +17,7 @@ const PUBLIC = path.join(here, 'public');
 
 // ---------------------------------------------------------------- dream mode (live AI restyle of the scene)
 // The page streams its own drawing to a realtime video model, which sends back a restyled video. Two providers:
-//   - fal.ai (FAL_KEY): Decart's Lucy 2.5 hosted by fal, about $0.02 a second
+//   - fal.ai (FAL_KEY): Decart's Lucy 2.6 or 2.5 hosted by fal, about $0.02 a second
 //   - Decart directly (DECART_API_KEY): Lucy Restyle 2, about $0.01 a second
 // If both keys are set, Decart is used (cheaper). The key stays here: the page gets a short-lived ticket per session.
 // Guard rails, so a forgotten tab can't run up a bill:
@@ -25,7 +25,8 @@ const PUBLIC = path.join(here, 'public');
 //   - this server hands out at most DREAM_SESSIONS tickets (default 10) per start; restart to reset
 const DREAM_MINUTES = Math.min(10, Math.max(0.5, Number(process.env.DREAM_MINUTES) || 2));
 const DREAM_SESSIONS = Math.min(50, Math.max(1, Number(process.env.DREAM_SESSIONS) || 10));
-const FAL_APP = 'decart/lucy-2-5/realtime';
+const FAL_APPS = ['decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime']; // the page picks one; nothing else gets a ticket
+const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };
 let dreamTokens = 0;
@@ -46,7 +47,7 @@ async function dreamToken(scope) {
     return apiKey;
   }
   // fal: a short-lived token that only opens the Lucy realtime app. First the route fal's own JS and Python clients
-  // use (allowed_apps holds the app's short name, "lucy-2-5"); then the newer realtime route as a backup.
+  // use (allowed_apps holds the app's short name, like "lucy-2-6"); then the newer realtime route as a backup.
   const alias = scope.split('/')[1] || scope;
   const tries = [
     ['https://rest.fal.ai/tokens/', { allowed_apps: [alias], token_expiration: 120 }],
@@ -146,14 +147,14 @@ const server = http.createServer(async (req, res) => {
     return res.end(vendor);
   }
   if (url.pathname === '/api/dream') {
-    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
+    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens });
   }
   if (url.pathname === '/api/dream-token') {
     if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
     if (!PROVIDER) return json(res, 503, { error: 'No key: add FAL_KEY (or DECART_API_KEY) to pet/.env and restart.' });
     // fal tokens are scoped to one app: only ever the Lucy realtime one
     const scope = url.searchParams.get('app') || FAL_APP;
-    if (PROVIDER === 'fal' && !scope.startsWith(FAL_APP)) return json(res, 400, { error: 'That model is not allowed here.' });
+    if (PROVIDER === 'fal' && !FAL_APPS.includes(scope)) return json(res, 400, { error: 'That model is not allowed here.' });
     if (dreamTokens >= DREAM_SESSIONS) return json(res, 429, { error: `That's all ${DREAM_SESSIONS} dream sessions for this run. Restart the server to allow more.` });
     try {
       const apiKey = await dreamToken(scope);
