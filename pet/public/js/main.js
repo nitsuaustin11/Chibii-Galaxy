@@ -36,9 +36,24 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 /** Draw the whole scene into any canvas with any camera (the view, or dream mode's feed). */
-function render(c, cm, t) {
+function render(c, cm, t, opts = {}) {
   drawRoom(c, cm, t);
-  const items = [...worldItems(world, cm, t), ...pet.items(cm)];
+  const things = worldItems(world, cm, t), body = pet.items(cm);
+  if (opts.guide) {
+    // for the AI only: the room and its things dimmed, Pudding drawn last at full brightness, so the model can
+    // tell at a glance which shape is the character
+    things.sort((a, b) => b.key - a.key);
+    for (const it of things) { c.save(); it.draw(c); c.restore(); }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = 'rgba(28, 22, 36, 0.62)';
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+    c.restore();
+    body.sort((a, b) => b.key - a.key);
+    for (const it of body) { c.save(); it.draw(c); c.restore(); }
+    return;
+  }
+  const items = [...things, ...body];
   items.sort((a, b) => b.key - a.key);
   for (const it of items) { c.save(); it.draw(c); c.restore(); }
 }
@@ -47,7 +62,7 @@ function draw(t) {
   if ($('bones').checked) pet.drawDebug(ctx, cam);
   dream.frame(t);
 }
-const dream = initDream({ render, makeCamera });
+const dream = initDream({ render, makeCamera, focus: () => pet.pos });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands

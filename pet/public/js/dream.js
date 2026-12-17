@@ -35,7 +35,10 @@ const REASONS = {
   session_limit: 'Decart says another session is still running. Wait a moment and try again.',
 };
 
-export function initDream({ render, makeCamera }) {
+// Every prompt starts with this, so the model restyles what it sees instead of inventing a new scene.
+const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the cat\'s exact pose and movement; only change the look. ';
+
+export function initDream({ render, makeCamera, focus }) {
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
@@ -43,6 +46,23 @@ export function initDream({ render, makeCamera }) {
   let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
   let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
+
+  // ---------------------------------------------------------------- the picture sent to the model
+  let zoom = 1, pan = null;
+  function drawFeed(t) {
+    const guide = $('dream-guide').checked;
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (zoom > 1 && focus) {
+      // a close-up that follows the cat, eased so the camera doesn't jitter with every step
+      const p = focus(), q = fcam.p(p.x, 0.35, p.z);
+      const want = { x: W / 2 - q.x, y: H * 0.55 - q.y };
+      want.x = Math.min(0, Math.max(W - W * zoom, want.x));
+      want.y = Math.min(0, Math.max(H - H * zoom, want.y));
+      pan = pan ? { x: pan.x + (want.x - pan.x) * 0.08, y: pan.y + (want.y - pan.y) * 0.08 } : want;
+      fctx.setTransform(1, 0, 0, 1, pan.x, pan.y);
+    }
+    render(fctx, fcam, t, { guide });
+  }
 
   // ---------------------------------------------------------------- presets and status
   let chosen = 0;
@@ -131,8 +151,10 @@ export function initDream({ render, makeCamera }) {
       feed.width = W;
       feed.height = H;
       fctx = feed.getContext('2d');
-      fcam = makeCamera(W, H);
-      render(fctx, fcam, performance.now() / 1000);
+      zoom = $('dream-close').checked ? 2.2 : 1;
+      fcam = makeCamera(W * zoom, H * zoom);
+      pan = null;
+      drawFeed(performance.now() / 1000);
       stream = feed.captureStream(FPS);
       const file = $('dream-image').files[0] || null;
       lastImage = file;
@@ -255,7 +277,7 @@ export function initDream({ render, makeCamera }) {
   // (/api/fal/proxy), which adds the key, so the page never holds it.
   async function openEden({ createFalClient, wma }, file) {
     const client = createFalClient({ proxyUrl: '/api/fal/proxy' });
-    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: true };
+    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false };
     if (file) configure.image_url = await asSmallDataUrl(file);
     state = 'connecting';
     detail = 'negotiating';
@@ -365,7 +387,7 @@ export function initDream({ render, makeCamera }) {
       paint();
     } catch (err) { meter(err?.message || 'Could not change the style.', true); }
   }
-  const prompt = () => $('dream-prompt').value.trim() || PRESETS[0][1];
+  const prompt = () => KEEP + ($('dream-prompt').value.trim() || PRESETS[0][1]);
 
   // ---------------------------------------------------------------- what you see
   function show() {
@@ -417,7 +439,7 @@ export function initDream({ render, makeCamera }) {
 
   return {
     /** Called every frame: draw the scene into the stream too. */
-    frame(t) { if (rt && fctx) render(fctx, fcam, t); },
+    frame(t) { if (rt && fctx) drawFeed(t); },
     get active() { return !!rt; },
   };
 }
