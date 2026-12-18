@@ -136,6 +136,9 @@ Higgsfield's file host.
   (speed), dynamic_prompt (narrate the action; adds a little latency). Switching game / Restart round uses `reset`
   inside the same session (no new 10 s minimum). Ping every 3 s; stats show input latency and network time.
 - Not yet tried live. Cost: 5B ~$0.0035/s, 14B ~$0.01/s, 10 s minimum.
+- **Shelved (austin, same day):** they can't run our own game, only VAST's built-in ones, so they're taken out of the
+  Model list (code stays; add them back to `FAL_APPS` in server.mjs to try). He'd want a way to inject our own game
+  (maybe a real game engine such as Unity) someday.
 
 ## Old: waiting on austin (art), for the dropped 2D sprite approach
 
