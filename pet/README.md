@@ -134,6 +134,6 @@ mode. The page streams its canvas through Xmax's browser kit (`/vendor/xmax/`, f
 the real key stays in `.env`: for each session the server asks Xmax for a temporary key good for one session, a few
 minutes, and only as many points as the chosen length needs (X2.2 1 point a second, Flash half), then switches it off
 when the session ends. Xmax bills from the moment it connects. In character-only mode the reference picture is
-`public/pip-ref.png` (Pip alone on white) with "replace the character in the video with the character in the reference
+`public/pip-ref.png` (Pip alone on white, sent by its public GitHub address: Xmax storage refuses uploads from a page on localhost) with "replace the character in the video with the character in the reference
 image"; otherwise the starting picture is sent as a style reference. `XMAX_REGION=china` for a key made on the China
 site (the server also tries the other region by itself), `XMAX_RATE` = dollars per point for the cost meter.

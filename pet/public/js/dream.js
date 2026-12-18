@@ -403,10 +403,17 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     state = 'connecting';
     detail = 'uploading the reference picture';
     paint();
-    const refBlob = await (charOnly() && charLayer?.reference
-      ? fetch(charLayer.reference).then((x) => x.blob())
-      : first ? fetch(first).then((x) => x.blob()) : null);
-    const ref = refBlob ? (await client.createStorageService().uploadImage({ data: refBlob, fileName: charOnly() ? 'character.png' : 'scene.jpg' })).url : undefined;
+    // The reference picture goes by web address. Xmax's own upload is refused from a page on your Mac (their storage
+    // only accepts uploads from approved sites), so the page's pictures are used from the public GitHub copy, and the
+    // upload is only tried for a picture that has no web address (one you picked yourself).
+    const RAW = 'https://raw.githubusercontent.com/nitsuaustin11/Chibii-Galaxy/claude/intelligent-heisenberg-pogd49/pet/public/';
+    let ref;
+    if (charOnly() && charLayer?.reference) ref = RAW + charLayer.reference;
+    else if (anchor?.builtIn && defaultAnchor) ref = RAW + defaultAnchor;
+    else if (first) {
+      try { ref = (await client.createStorageService().uploadImage({ data: await fetch(first).then((x) => x.blob()), fileName: 'scene.jpg' })).url; }
+      catch { ref = defaultAnchor ? RAW + defaultAnchor : undefined; note('Note', 'Xmax would not take your own picture from this page, so the built-in one is used.'); }
+    }
     const realtime = client.createRealtimeManager(new X.RealtimeConfiguration({ model }));
     let local, hiddenView = null;
     const words = () => (charOnly() ? XMAX_CHAR : ref ? XMAX_STYLE : '') + prompt();
