@@ -72,6 +72,11 @@ default later). On Pip's page "Help the AI see Pip" (dimming) is off by default 
 (my call). The 4 earlier hop-page fixes are moot now that the hop test is dropped (the shared starting-picture key
 bug is fixed: each page has its own key).
 
+**Starting picture (2026-12-17):** austin made one in Midjourney from the start frame (`pet/art/pip-start-frame.png` +
+`bunny-reference.png`, `--ar 20:11`). It's built in as Pip's default (`public/pip-start.jpg`, original at
+`pet/art/pip-start-midjourney.png`) through `initDream({ defaultAnchor })`; a picture he uploads, or a saved one, takes
+its place. Next: a live Eden session to see if the dream holds the look.
+
 Higgsfield: on hold (austin, 2026-12-17).
 
 ## Old: waiting on austin (art), for the dropped 2D sprite approach
