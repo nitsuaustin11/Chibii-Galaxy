@@ -1,6 +1,7 @@
-// Caring for Pip with your hand, a brush or a soapy sponge.
+// Caring for Pip: petting, brushing, soap. Nothing is drawn for your hand or the tools: Pip just reacts, and the
+// effects show (hearts, fluff, foam, bubbles).
 //
-// The tool sits under your pointer. Pressing on Pip finds exactly which part you're on (room3d.js pick):
+// Pressing on Pip finds exactly which part you're on (room3d.js pick):
 //   head  → Pip sits, bows its head into your hand, ears fold back;
 //   back  → Pip flattens into a long loaf and pushes its back up into the strokes;
 //   belly → Pip rolls over onto its back, paws in the air.
@@ -182,66 +183,14 @@ export function createCare({ stage, pet, getCam }) {
       c.restore();
     }
     c.restore();
-    drawTool(c, cm, now);
   };
-
-  // the tool under your pointer (shown while you're over Pip or pressing)
-  let toolAng = 0;
-  function drawTool(c, cm, now) {
-    const p = care.pointer;
-    if (!p) return;
-    if (!care.down && !stage.pick(cm, p.x, p.y)) return;
-    const at = care.hit?.at || pet.headPos();
-    const s = cm.p(at.x, at.y, at.z).s * K * (care.tool === 'hand' ? 2 : 1.6);
-    const moving = care.down && pet.touch ? Math.hypot(pet.touch.push.x, pet.touch.push.y) : 0;
-    const want = pet.touch && moving > 0.15 ? Math.atan2(-pet.touch.push.y, pet.touch.push.x) : toolAng;
-    toolAng += Math.atan2(Math.sin(want - toolAng), Math.cos(want - toolAng)) * 0.15;
-    c.save();
-    c.translate(p.x, p.y);
-    c.lineJoin = 'round';
-    c.lineCap = 'round';
-    c.strokeStyle = '#5a3b28';
-    c.lineWidth = Math.max(1.5, s * 0.006);
-    if (care.tool === 'brush') {
-      // a wooden paddle brush, bristles down into the fur, the handle trailing behind the stroke
-      c.rotate(toolAng + Math.PI);
-      const press = care.down ? 0.85 : 1;
-      c.fillStyle = '#b07848';
-      c.beginPath(); c.roundRect(0.05 * s, -0.012 * s, 0.11 * s, 0.024 * s, 0.012 * s); c.fill(); c.stroke();
-      c.fillStyle = '#c98b5e';
-      c.beginPath(); c.ellipse(0, 0, 0.06 * s, 0.038 * s * press, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#f2e3cf';
-      for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) { c.beginPath(); c.arc(i * 0.014 * s, j * 0.016 * s * press, 0.0045 * s, 0, Math.PI * 2); c.fill(); }
-    } else if (care.tool === 'soap') {
-      // a squishy yellow sponge with foam on top
-      const sq = care.down ? 1 + Math.sin(now / 70) * 0.06 : 1;
-      c.rotate(-0.25 + (care.down ? Math.sin(now / 110) * 0.15 : 0));
-      c.fillStyle = '#f7d35c';
-      c.beginPath(); c.roundRect(-0.05 * s * sq, -0.032 * s / sq, 0.1 * s * sq, 0.064 * s / sq, 0.02 * s); c.fill(); c.stroke();
-      c.fillStyle = '#e8b93a';
-      for (const [x, y] of [[-0.025, -0.01], [0.012, 0.012], [0.028, -0.014], [-0.008, 0.016]]) { c.beginPath(); c.arc(x * s, y * s, 0.005 * s, 0, Math.PI * 2); c.fill(); }
-      c.fillStyle = '#fff';
-      for (const [x, y, r] of [[-0.03, -0.034, 0.014], [-0.008, -0.04, 0.017], [0.018, -0.036, 0.013], [0.036, -0.03, 0.01]]) { c.beginPath(); c.arc(x * s, y * s, r * s, 0, Math.PI * 2); c.fill(); c.stroke(); }
-    } else {
-      // an open hand, seen from above, fingers forward; it rocks gently while it strokes
-      c.rotate(-0.35 + (care.down ? Math.sin(now / 160) * 0.18 : 0));
-      const curl = care.down ? 0.85 : 1;
-      c.fillStyle = '#f6c9a8';
-      for (const [x, len, w] of [[-0.03, 0.05, 0.013], [-0.01, 0.058, 0.014], [0.01, 0.056, 0.014], [0.029, 0.046, 0.012]]) {
-        c.beginPath(); c.roundRect(x * s - w * s / 2, -0.035 * s - len * s * curl, w * s, len * s * curl + 0.02 * s, w * s / 2); c.fill(); c.stroke();
-      }
-      c.beginPath(); c.ellipse(-0.045 * s, 0.0, 0.012 * s, 0.032 * s, -0.9, 0, Math.PI * 2); c.fill(); c.stroke(); // thumb
-      c.beginPath(); c.roundRect(-0.04 * s, -0.04 * s, 0.08 * s, 0.075 * s, 0.025 * s); c.fill(); c.stroke(); // palm
-      c.beginPath(); c.roundRect(-0.03 * s, 0.03 * s, 0.06 * s, 0.05 * s, 0.01 * s); c.fill(); c.stroke(); // wrist
-    }
-    c.restore();
-  }
 
   // ---------------------------------------------------------------- words for the AI
   // alone: words for character-only dream mode, where the AI sees only Pip: what Pip's body does, no hand or tools
-  care.describe = (now = performance.now(), alone = false) => {
+  // No hand, brush or sponge is drawn (Pip just reacts), so the words never mention one in either mode.
+  care.describe = (now = performance.now()) => describeAlone(pet.touchZone, pet.touch, now);
+  care.describeWithTools = (now = performance.now()) => {
     const zone = pet.touchZone, t = pet.touch;
-    if (alone) return describeAlone(zone, t, now);
     if (pet.shake > 0) return 'shaking its whole body hard to fling the soap foam off, soap bubbles flying everywhere around it';
     if (zone && (t || care.down)) {
       const tool = t?.tool || care.tool;

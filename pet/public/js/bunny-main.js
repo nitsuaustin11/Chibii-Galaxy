@@ -154,7 +154,7 @@ const DOING_ALONE = {
 };
 const alone = () => !!$('dream-char')?.checked;
 function doing() {
-  return care.describe(performance.now(), alone()) || (alone() ? DOING_ALONE : DOING)[brain.job] || '';
+  return care.describe(performance.now()) || (alone() ? DOING_ALONE : DOING)[brain.job] || '';
 }
 // every dream session starts from the same spot, so the AI's starting picture and the game line up
 function startPose() {
@@ -277,7 +277,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const [x, y] = local(e);
   care.move(x, y);
-  canvas.style.cursor = drag?.kind === 'ball' ? 'grabbing' : drag?.kind === 'pet' || (!drag && stage.pick(cam, x, y)) ? 'none' : '';
+  canvas.style.cursor = drag?.kind === 'ball' ? 'grabbing' : drag?.kind === 'pet' || (!drag && stage.pick(cam, x, y)) ? 'pointer' : '';
   if (!drag) return;
   if (drag.kind === 'ball') {
     const f = cam.floor(x, y, 0.35) || { x: world.ball.x, z: 3.9 };
