@@ -114,6 +114,12 @@ parts (the workspace can't download them): orientation of each part may need a t
 **Verdict (austin, 2026-12-18): Pip v2 looked "absolutely terrifying"; dropped.** Instead the simple-shapes Pip got fur
 (`public/js/fur.js`): 16 shell layers per furry part (body, head with a bare face patch, haunches, feet, tail; ears
 stay smooth), soft tapered hairs (alpha-to-coverage), slight droop and sway, ink outline hidden under the fur.
+**Fur removed again and the follow camera added (austin, 2026-12-18):** austin found the AI does much better when the
+character doesn't move around the screen. So Pip (simple shapes, no fur) always stays in the same spot at the same
+size: `followFor(rig, cm)` in bunny-main.js zooms and moves every picture (page, AI feed, cut-out mask, painted room,
+overlays) so Pip's feet sit at 90% down, centred, and Pip from feet to ear tips (`PIP_TALL` 1.15 m) fills 80% of the
+height; the room slides by. Clicks are mapped back through it (`viewFollow`). The close-up option is gone (always on).
+`pip-start.jpg` and `pip-char.jpg` were re-cut from "Pip's home" to this framing. Fur code deleted.
 
 Higgsfield: on hold (austin, 2026-12-17); later that night he OK'd a test under 10 credits: two image-to-3D models
 of his bunny (Rodin 2.5 Fast and IDOL Max Turbo, 3 credits each). Not downloaded: the workspace can't reach

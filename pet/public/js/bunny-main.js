@@ -66,13 +66,46 @@ function paint(c, cm, opts) {
   if (!painters.has(c.canvas)) painters.set(c.canvas, makePainter(stage));
   painters.get(c.canvas)(c, cm, opts);
 }
+// ---------------------------------------------------------------- the follow camera
+// Pip never moves on screen and never changes size: every picture (the page, the AI's feed, its cut-out) is moved
+// and zoomed so Pip's feet sit at the same spot, low in the middle, and Pip from feet to ear tips is the same height.
+// When Pip walks, hops or runs, the room slides by behind. (The AI does much better with a character that stays put.)
+const PIP_TALL = 1.15; // metres from the floor to the tips of the ears when sitting up
+const FILL = 0.8; // of the picture's height
+const FEET = 0.9; // the feet, this far down the picture
+function followFor(rig, cm) {
+  const g = cm.p(rig.shadow.x, rig.shadow.y, rig.shadow.z);
+  const z = (cm.H * FILL) / (PIP_TALL * g.s);
+  return { z, x: cm.W / 2 - z * g.x, y: cm.H * FEET - z * g.y };
+}
+function follow(c, f, draw) {
+  c.save();
+  c.transform(f.z, 0, 0, f.z, f.x, f.y);
+  draw();
+  c.restore();
+}
+// beyond the edges of the painted room (Pip right up at the front, say), plain warm wall colour
+function backing(c) {
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = '#eadcc6';
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.restore();
+}
+let viewFollow = { z: 1, x: 0, y: 0 }; // the page's, for turning clicks back into room positions
+
 function render(c, cm, t, opts = {}) {
-  if (opts.charOnly) { paint(c, cm, { only: 'bunny' }); return; } // dream mode's character layer: Pip alone on green
-  if (roomReady && !opts.guide) {
-    // austin's painted room is the room; the game draws the ball, treats and Pip over it
-    painted(c, cm, pet.rig, () => paint(c, cm, { only: 'bunny', clear: true }));
-  } else paint(c, cm, opts); // the 3D room (if the picture is missing, or for the dimmed guide view)
-  overlays(c, cm);
+  const f = followFor(pet.rig, cm);
+  if (c === ctx) viewFollow = f;
+  if (opts.charOnly) { follow(c, f, () => paint(c, cm, { only: 'bunny' })); return; } // dream mode's character layer: Pip alone on green
+  backing(c);
+  follow(c, f, () => {
+    if (roomReady && !opts.guide) {
+      // austin's painted room is the room; the game draws the ball, treats and Pip over it
+      painted(c, cm, pet.rig, () => paint(c, cm, { only: 'bunny', clear: true }));
+    } else paint(c, cm, opts); // the 3D room (if the picture is missing, or for the dimmed guide view)
+    overlays(c, cm);
+  });
 }
 // the painted room, the ball and treats behind Pip, Pip's shadow, Pip (drawn by drawPip), then what's in front of Pip
 function painted(c, cm, rig, drawPip) {
@@ -178,6 +211,8 @@ function drawLayered(video, now) {
   if (!keyer.measured && dream.lag != null) keyer.delay = dream.lag;
   keyer.probe(video, now);
   const then = rigAt(now - keyer.delay);
+  const f = followFor(then, cam), base = c.getTransform();
+  viewFollow = f;
   const drawPip = () => {
     // Pip's outline as the game had it then, blurred a touch so the cut-out is a little bigger and soft
     const m = keyer.mask, mc = keyer.mctx;
@@ -185,15 +220,19 @@ function drawLayered(video, now) {
     mc.setTransform(1, 0, 0, 1, 0, 0);
     mc.clearRect(0, 0, m.width, m.height);
     mc.filter = 'blur(3px)';
-    paint(mc, maskCam, { only: 'bunny', clear: true, rig: then });
+    follow(mc, followFor(then, maskCam), () => paint(mc, maskCam, { only: 'bunny', clear: true, rig: then }));
     mc.filter = 'none';
     const keyed = keyer.draw(video);
-    if (keyed) c.drawImage(keyed, 0, 0, cam.W, cam.H);
+    // the AI's picture is already framed by the follow camera: lay it over the whole view as it is
+    if (keyed) { c.save(); c.setTransform(base); c.drawImage(keyed, 0, 0, cam.W, cam.H); c.restore(); }
   };
-  if (roomReady) painted(c, cam, then, drawPip);
-  else { paint(c, cam, { noBunny: true }); drawPip(); }
-  stage.poseAt(then); // foam sits where the AI's Pip is
-  overlays(c, cam);
+  backing(c);
+  follow(c, f, () => {
+    if (roomReady) painted(c, cam, then, drawPip);
+    else { paint(c, cam, { noBunny: true }); drawPip(); }
+    stage.poseAt(then); // foam sits where the AI's Pip is
+    overlays(c, cam);
+  });
 }
 function draw(t, now = performance.now()) {
   rigs.push({ at: now, rig: pet.rig });
@@ -210,7 +249,11 @@ requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands
 let drag = null; // { kind: 'ball' | 'pet', samples }
-const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+// a point on the page, turned back through the follow camera into the room's own screen position
+const local = (e) => {
+  const r = canvas.getBoundingClientRect(), f = viewFollow;
+  return [(e.clientX - r.left - f.x) / f.z, (e.clientY - r.top - f.y) / f.z];
+};
 function ballHit(x, y) {
   const b = world.ball, q = cam.p(b.x, b.y, b.z);
   return Math.hypot(x - q.x, y - q.y) < b.r * q.s + 10;

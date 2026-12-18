@@ -9,7 +9,6 @@ import * as THREE from '/vendor/three/three.module.js';
 import { toon, inked, outline, blobShadow, INK } from './toon.js';
 import { ROOM, CAMERA_POS } from './world.js';
 import { HEAD_R, EAR_LEN, K } from './bunny.js';
-import { addFur, FUR_TIME } from './fur.js';
 
 const M = (x, y, z) => new THREE.Vector3(-x, y, z);
 /** The flat green behind the bunny in dream mode's character layer (keyed out again afterwards). */
@@ -341,14 +340,6 @@ export function makeStage(world, bunny) {
   const face = new THREE.Mesh(faceGeo, toon(0xffffff, { decal: faceTex, rim: 0 }));
   head.add(face);
   let faceNow = '';
-  // fluffy fur on every soft part (not the ears, which stay smooth with their pink insides showing). The face is
-  // kept bare so the eyes and expressions read.
-  const COAT = { color: FUR, shade: FUR_SHADE };
-  addFur(body, { ...COAT, len: 0.16, density: 36, droop: 0.05 });
-  addFur(head, { ...COAT, len: 0.11, density: 34, droop: 0.02, face: true });
-  for (const h of haunches) addFur(h, { ...COAT, len: 0.16, density: 22, droop: 0.05 });
-  feet.forEach((f, i) => addFur(f, { ...COAT, len: i % 2 === 0 ? 0.14 : 0.18, density: 14, droop: 0.03 }));
-  addFur(tail, { color: 0xffffff, shade: 0xeee2d2, layers: 18, len: 0.5, density: 16, droop: 0.06 });
   const shadow = blobShadow(0.3 * K);
   bunnyG.add(shadow);
 
@@ -367,7 +358,6 @@ export function makeStage(world, bunny) {
 
   // ---------------------------------------------------------------- every frame: move things to where the game has them
   function sync(r = bunny.rig) {
-    FUR_TIME.value = performance.now() / 1000;
     ballMesh.position.copy(M(ball.x, ball.y, ball.z));
     ballMesh.rotation.z = -ball.spin;
     ballShadow.position.copy(M(ball.x, 0.005 + (Math.abs(ball.x - box.x) < box.w / 2 && Math.abs(ball.z - box.z) < box.d / 2 ? box.h : 0), ball.z));

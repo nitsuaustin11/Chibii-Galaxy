@@ -198,7 +198,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       const useAnchor = anchor && ((provider === 'fal' && isEden(falApp)) || isXmax(falApp)) && anchor.size === `${W}x${H}`;
       if (useAnchor) {
         // frame the room the way the starting picture was made, and put Pudding where it was
-        $('dream-close').checked = anchor.close;
+        if ($('dream-close')) $('dream-close').checked = anchor.close;
         $('dream-guide').checked = anchor.guide;
       }
       hold = true;
@@ -208,7 +208,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       feed.width = W;
       feed.height = H;
       fctx = feed.getContext('2d');
-      zoom = $('dream-close').checked && !charOnly() ? 2.2 : 1;
+      zoom = !!$('dream-close')?.checked && !charOnly() ? 2.2 : 1;
       fcam = makeCamera(W * zoom, H * zoom);
       pan = null;
       drawFeed(performance.now() / 1000);
@@ -619,7 +619,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       startPose();
       await new Promise((r) => setTimeout(r, 150));
       // the room exactly as a session will send it
-      const close = $('dream-close').checked, guide = $('dream-guide').checked;
+      const close = !!$('dream-close')?.checked, guide = $('dream-guide').checked;
       feed = document.createElement('canvas');
       feed.width = W;
       feed.height = H;
@@ -663,7 +663,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     c.width = W;
     c.height = H;
     const keep = { feed, fctx, fcam, zoom, pan };
-    zoom = $('dream-close').checked && !charOnly() ? 2.2 : 1;
+    zoom = !!$('dream-close')?.checked && !charOnly() ? 2.2 : 1;
     fcam = makeCamera(W * zoom, H * zoom);
     pan = null;
     drawFeed(performance.now() / 1000, c.getContext('2d'));
@@ -690,7 +690,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       const file = $('dream-own').files[0];
       if (!file) return;
       try {
-        anchor = { img: await asSmallDataUrl(file), close: $('dream-close').checked, guide: $('dream-guide').checked, size: `${W}x${H}`, own: true };
+        anchor = { img: await asSmallDataUrl(file), close: !!$('dream-close')?.checked, guide: $('dream-guide').checked, size: `${W}x${H}`, own: true };
         try { localStorage.setItem(key(), JSON.stringify(anchor)); } catch { /* still used for this visit */ }
         meter('Your picture is the starting picture now (free). Press Start dreaming.');
       } catch (err) {
