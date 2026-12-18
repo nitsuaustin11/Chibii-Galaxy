@@ -38,14 +38,18 @@ const REASONS = {
 
 // Every prompt starts with this, so the model restyles what it sees instead of inventing a new scene.
 const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
-const ANCHOR_KEY = 'pudding.dream.start'; // the starting picture, kept in this browser
+// The starting picture is kept in this browser, one per page (each page passes its own key).
 
-export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false }) {
+export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false, anchorKey = 'pudding.dream.start', name = 'Pudding', presets = PRESETS }) {
+  const ANCHOR_KEY = anchorKey, STYLES = presets;
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
   let state = 'off', seconds = 0, total = 0, cap = 10, serverMax = 120, wallStart = 0, guard = 0, lastImage = null;
   let firstFrameAt = 0, detail = ''; // when the first restyled picture arrived; the connection's current step
+  // While a session connects, the game holds perfectly still in its start pose, so every frame the model sees
+  // matches the starting picture. It lets go the moment the first restyled picture is on screen.
+  let hold = false;
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
   let anchor = load(); // { img: small data URL, close, guide, size: 'WxH' } or null
   let said = '', saidAt = 0; // the last words sent to the model mid-session
@@ -71,16 +75,16 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   let chosen = 0;
   function renderPresets() {
     $('dream-presets').innerHTML = '';
-    PRESETS.forEach(([name], i) => {
+    STYLES.forEach(([name], i) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = name;
       b.setAttribute('aria-pressed', String(i === chosen));
-      b.addEventListener('click', () => { chosen = i; $('dream-prompt').value = PRESETS[i][1]; renderPresets(); if (rt) apply(); });
+      b.addEventListener('click', () => { chosen = i; $('dream-prompt').value = STYLES[i][1]; renderPresets(); if (rt) apply(); });
       $('dream-presets').append(b);
     });
   }
-  $('dream-prompt').value = PRESETS[0][1];
+  $('dream-prompt').value = STYLES[0][1];
   renderPresets();
 
   fetch('/api/dream')
@@ -158,6 +162,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
         $('dream-close').checked = anchor.close;
         $('dream-guide').checked = anchor.guide;
       }
+      hold = true;
       startPose();
       said = '';
       feed = document.createElement('canvas');
@@ -217,6 +222,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       paint();
     } catch (err) {
       cleanup();
+      hold = false;
       meter(err?.message || 'Could not start dream mode.', true);
     } finally {
       $('dream-start').disabled = false;
@@ -393,6 +399,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   function cleanup() {
     const live = rt;
     rt = null; // first, so anything the disconnect sets off sees the session as over
+    hold = false;
     wallStart = 0;
     firstFrameAt = 0;
     $('dream-model').disabled = false;
@@ -433,7 +440,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     Promise.resolve(rt.setPrompt(text)).catch(() => {});
   }
   const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
-  const style = () => $('dream-prompt').value.trim() || PRESETS[0][1];
+  const style = () => $('dream-prompt').value.trim() || STYLES[0][1];
   const prompt = () => {
     const now = $('dream-context').checked ? doing() : '';
     return KEEP + style() + (now ? `. Right now the character is ${now}.` : '');
@@ -453,7 +460,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       $('dream-anchor-img').src = anchor.img;
       const fits = anchor.size === `${W}x${H}`;
       $('dream-anchor-note').textContent = fits
-        ? `Every session starts from this picture, with Pudding put back in the middle.${anchor.close ? ' (Made with the close-up on.)' : ''}`
+        ? `${anchor.own ? 'Your own picture. ' : ''}Every session starts from this picture, with ${name} put back in its start spot.${anchor.close ? ' (Made with the close-up on.)' : ''}`
         : 'Made for the other Eden model: make a new one for this model.';
     }
     const file = $('dream-image').files[0];
@@ -470,8 +477,9 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     showAnchor();
     meter('Putting Pudding in the middle and drawing the starting picture…');
     try {
+      hold = true;
       startPose();
-      await new Promise((r) => setTimeout(r, 900)); // let it settle into its sit
+      await new Promise((r) => setTimeout(r, 150));
       // the room exactly as a session will send it
       const close = $('dream-close').checked, guide = $('dream-guide').checked;
       feed = document.createElement('canvas');
@@ -484,6 +492,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       drawFeed(performance.now() / 1000);
       const scene = feed.toDataURL('image/jpeg', 0.88);
       feed = fctx = fcam = null;
+      hold = false;
       const r = await fetch('/api/dream-picture', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -501,9 +510,59 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       meter(err?.message || 'Could not make the starting picture.', true);
     } finally {
       making = false;
+      if (!rt) hold = false;
       showAnchor();
     }
   });
+
+  // ---------------------------------------------------------------- your own starting picture (free)
+  // 1. "Save the start frame" downloads exactly what the model will be sent on the first frame (same size, same
+  //    dimming and close-up settings), with the character in its start pose.
+  // 2. Paint or edit that picture into exactly what the AI should make of it.
+  // 3. "Use my own starting picture" makes it the starting picture for every session from then on.
+  function stillFrame() {
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const keep = { feed, fctx, fcam, zoom, pan };
+    zoom = $('dream-close').checked ? 2.2 : 1;
+    fcam = makeCamera(W * zoom, H * zoom);
+    pan = null;
+    drawFeed(performance.now() / 1000, c.getContext('2d'));
+    ({ feed, fctx, fcam, zoom, pan } = keep);
+    return c;
+  }
+  if ($('dream-save-frame')) {
+    $('dream-save-frame').addEventListener('click', async () => {
+      if (rt) return;
+      hold = true;
+      startPose();
+      await new Promise((r) => setTimeout(r, 150));
+      const c = stillFrame();
+      hold = false;
+      const a = document.createElement('a');
+      a.download = `${name.toLowerCase()}-start-frame-${W}x${H}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      meter(`Saved the start frame (${W} x ${H}). Make your picture from it, then pick it under "Use my own starting picture".`);
+    });
+  }
+  if ($('dream-own')) {
+    $('dream-own').addEventListener('change', async () => {
+      const file = $('dream-own').files[0];
+      if (!file) return;
+      try {
+        anchor = { img: await asSmallDataUrl(file), close: $('dream-close').checked, guide: $('dream-guide').checked, size: `${W}x${H}`, own: true };
+        try { localStorage.setItem(ANCHOR_KEY, JSON.stringify(anchor)); } catch { /* still used for this visit */ }
+        meter('Your picture is the starting picture now (free). Press Start dreaming.');
+      } catch (err) {
+        meter(err?.message || 'Could not use that picture.', true);
+      } finally {
+        $('dream-own').value = '';
+        showAnchor();
+      }
+    });
+  }
 
   // ---------------------------------------------------------------- what the model is given (shown if the page has room for it)
   function clearLog() { if ($('dream-said')) $('dream-said').innerHTML = ''; }
@@ -539,7 +598,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   }
   for (const r of document.querySelectorAll('input[name="dream-view"]')) r.addEventListener('change', show);
   // the moment the first restyled picture actually shows up
-  const markFirst = () => { if (rt && video.srcObject && !firstFrameAt && video.videoWidth > 0) { firstFrameAt = performance.now(); paint(); } };
+  const markFirst = () => { if (rt && video.srcObject && !firstFrameAt && video.videoWidth > 0) { firstFrameAt = performance.now(); hold = false; paint(); } };
   video.addEventListener('loadeddata', markFirst);
   video.addEventListener('playing', markFirst);
   video.addEventListener('resize', markFirst);
@@ -558,7 +617,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     if (!rt) return;
     if (!firstFrameAt) {
       const wall = Math.round((performance.now() - wallStart) / 1000);
-      meter(`Connecting… ${wall} s (${STEPS[detail] || detail || 'starting'}). The ${fmt(cap)} timer starts when the first picture shows.`);
+      meter(`Connecting… ${wall} s (${STEPS[detail] || detail || 'starting'}). ${name} holds still until the first picture shows; the ${fmt(cap)} timer starts then.`);
       return;
     }
     const words = { reconnecting: 'Reconnecting…', disconnected: 'Disconnected' }[state] || 'Dreaming';
@@ -580,5 +639,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     /** Called every frame: draw the scene into the stream too. */
     frame(t) { if (rt && fctx) { drawFeed(t); preview(); } },
     get active() { return !!rt; },
+    /** True while the game should stand still (a session connecting, or a start frame being taken). */
+    get holding() { return hold; },
   };
 }

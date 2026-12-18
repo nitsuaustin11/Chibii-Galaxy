@@ -25,14 +25,17 @@ new ResizeObserver(resize).observe(canvas);
 resize();
 
 // ---------------------------------------------------------------- the loop
-let lastT = performance.now();
+let lastT = performance.now(), clock = 0; // the game's own clock stops while dream mode holds it still
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
-  stepWorld(world, dt);
-  brain.update(dt);
-  pet.update(dt);
-  draw(now / 1000);
+  if (!dream.holding) {
+    clock += dt;
+    stepWorld(world, dt);
+    brain.update(dt);
+    pet.update(dt);
+  }
+  draw(clock);
   requestAnimationFrame(frame);
 }
 /** Draw the whole scene into any canvas with any camera (the view, or dream mode's feed). */
@@ -138,6 +141,9 @@ function startPose() {
   Object.assign(world.ball, { x: 0.75, y: 0.13, z: 3.2, vx: 0, vy: 0, vz: 0, held: null });
   world.treats.length = 0;
   care.kind = null;
+  // settle into the sit at once (a second of the game, worked out instantly), so the still start frame is a real sit
+  for (let i = 0; i < 60; i++) { brain.update(1 / 60); pet.update(1 / 60); }
+  pet.lookAt = 'camera';
 }
 function draw(t) {
   render(ctx, cam, t);
@@ -155,6 +161,7 @@ function ballHit(x, y) {
   return Math.hypot(x - q.x, y - q.y) < b.r * q.s + 10;
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if (dream.holding) return; // holding still for dream mode
   const [x, y] = local(e);
   canvas.setPointerCapture(e.pointerId);
   if (ballHit(x, y)) {

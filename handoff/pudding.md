@@ -53,28 +53,28 @@ optional `DECART_API_KEY`. Tests: `npm test`.
 austin's verdict so far: crochet looked "5 times better"; general AI restyling is splotchy and drifts, which is why he moved
 to 2D sprite frames that the AI only smooths.
 
-## Open issues (found, not fixed; austin hadn't answered yet)
+## Direction change (2026-12-17): 3D bunny, not 2D sprites
 
-austin asked why the Pudding dream looks better than the bunny's. Differences found (my analysis, unconfirmed by tests):
+austin's call: the 2D sprite approach is dropped. The realtime video models handle a 3D space better than flat
+illustration; the left/right hop test was only a test of the model. Pudding's procedural movement worked well, so the
+same idea now drives **Pip, a 3D bunny** (`/bunny.html`): his cream bunny built from 3D shapes (Chibi Galaxy's toon look,
+`public/js/toon.js` copied from `app/`), simple bunny hop movement, generic 3D room, ball, bowl, box and bed.
+Files: `public/js/bunny.js` (the rig and hops, same interface as `pet.js` so `brain.js` drives it unchanged),
+`public/js/room3d.js` (three.js drawing; same pinhole camera as `world.js`, x flipped), `public/js/bunny-main.js`
+(the page). three.js comes from `node_modules` (`/vendor/three/`), so austin needs `npm install` once (the start
+script does it).
 
-1. The bunny **jumps between drawings** about every 0.1 s; realtime video models expect smooth motion and smear on
-   jumps. Calmer timing (the animation lab) helps; a short **cross-fade between frames** would help more.
-2. **Close-up is on by default** on the hop page (2.2× zoom blurs a flat sprite); off on Pudding.
-3. The hop page's **starting picture is undimmed** while the live feed is dimmed (mismatch). Pudding's matches.
-4. **Bug:** both pages save the starting picture under the same browser key (`pudding.dream.start`), so a Pudding
-   starting picture can silently become the bunny's first frame. Give the hop page its own key.
+Dream mode (both pages) now **holds the game perfectly still** from Start until the first restyled picture arrives
+(`dream.holding`), in the start pose, so the frames match the starting picture. New free buttons: **Save the start
+frame** (downloads exactly what the model gets) and **Use my own starting picture**. austin will send a picture of
+exactly what the AI should make from the start frame; it goes in through that button (or can be baked in as the
+default later). On Pip's page "Help the AI see Pip" (dimming) is off by default so the frames match a clean picture
+(my call). The 4 earlier hop-page fixes are moot now that the hop test is dropped (the shared starting-picture key
+bug is fixed: each page has its own key).
 
-Offered fixes: all four. Waiting on austin's OK.
+Higgsfield: on hold (austin, 2026-12-17).
 
-## Hop timing (waiting on austin's tuning)
-
-austin said the current hop has "way too many bounces" (it hops nonstop). The animation lab artifact holds calmer
-starting animations: Hop (sheet 2/1) = 2 hops then a 1.2 s rest, Small hop, and **Walk (no jump)**. When he says which
-one he likes, read it from the artifact's database (`db_list` collection `anims`) and put it into `public/js/hop.js`:
-`move` = % of a body length (≈280 sprite px) travelled during the frame, `lift` = % of body height (270 px) by the
-end of the frame, `ms` = frame time, plus `hops` (repeats), `rest` (ms) and `restFrame`. Then add the walk to the game.
-
-## Waiting on austin (art)
+## Old: waiting on austin (art), for the dropped 2D sprite approach
 
 - **10 Midjourney sheets** (5 poses per action) and **2 room pictures** (16:9 edits) from the prompts he was given.
   When they arrive: cut them out like the hop frames (green key, despill, eye pin; the earlier scripts did

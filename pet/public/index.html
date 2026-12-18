@@ -11,7 +11,7 @@
   <header class="top">
     <div>
       <h1>Pudding<i>.</i></h1>
-      <p class="sub">A procedural pet prototype. Nothing you see is a pre-made animation: its body, legs, ears, tail and face are worked out live, every frame. <a href="hop.html">Try the hop test</a></p>
+      <p class="sub">A procedural pet prototype. Nothing you see is a pre-made animation: its body, legs, ears, tail and face are worked out live, every frame. <a href="bunny.html">Try Pip, the 3D bunny</a></p>
     </div>
     <span class="badge" id="badge">Brain: checking…</span>
   </header>
@@ -57,6 +57,10 @@
         <div class="anchor" id="dream-anchor" hidden>
           <img id="dream-anchor-img" alt="The starting picture: your character in the room">
           <span class="muted small" id="dream-anchor-note"></span>
+        </div>
+        <div class="row gap">
+          <button type="button" id="dream-save-frame">Save the start frame</button>
+          <label class="filebtn">Use my own starting picture<input id="dream-own" type="file" accept="image/png,image/jpeg,image/webp"></label>
         </div>
         <div class="row gap">
           <button type="button" id="dream-anchor-make" disabled>Make starting picture</button>

@@ -242,6 +242,14 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY });
     return res.end(vendor);
   }
+  // three.js for the 3D bunny page, straight from node_modules
+  const three = url.pathname.match(/^\/vendor\/three\/(three\.(?:module|core)\.js)$/);
+  if (three) {
+    const file = path.join(here, 'node_modules', 'three', 'build', three[1]);
+    if (!fs.existsSync(file)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('three.js missing: run npm install in the pet folder'); }
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=3600', ...SECURITY });
+    return fs.createReadStream(file).pipe(res);
+  }
   if (url.pathname === '/api/dream') {
     return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens, pictures: !!process.env.FAL_KEY, picturesLeft: DREAM_PICTURES - picturesMade });
   }

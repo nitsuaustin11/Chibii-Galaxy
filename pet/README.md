@@ -109,3 +109,20 @@ every line of words it's given, live.
 - Swap the drawn shapes for your own art: each body part as its own picture, pinned to the skeleton.
 - More things in the room that advertise what they're for (a scratching post, a window sill, a toy mouse).
 - Remember the owner between visits, and let its personality drift with how it's treated.
+
+## Pip, the 3D bunny (`/bunny.html`)
+
+The same room, brain, care tools and Dream mode as Pudding, but drawn in real 3D (three.js, the same toon look as
+Chibi Galaxy: flat pastel colours, warm shade, brown outlines) with austin's cream bunny instead of the cat. Nothing is
+a pre-made animation: `public/js/bunny.js` works out the body every frame. It moves in hops (it turns on the ground,
+crouches, then flies a short arc and lands with a squash, so its feet never slide), the ears are springs, the head
+looks at things, and the body blends between stand, crouch, sit, beg and lie. `public/js/room3d.js` draws the room and
+the bunny. The 3D camera is the same camera as the 2D room's, so every click lines up.
+
+## Dream mode holds still while it connects
+
+On both pages, from the moment you press Start dreaming until the first restyled picture shows, the game stands
+perfectly still in its start pose (sitting in the middle, facing you), so every frame the model sees matches the
+starting picture. Then it carries on. To use your own starting picture (free): press **Save the start frame** (it
+downloads exactly what the model gets, 1280 x 704), make your picture from it, then pick it under **Use my own
+starting picture**. Every session then starts from it.
