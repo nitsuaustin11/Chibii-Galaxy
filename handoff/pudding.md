@@ -103,6 +103,15 @@ get the same seed). Next: a live Eden session to see if the dream holds the look
 `/api/xmax-end`. Pricing (their docs): billed per second from connection, X2.2 1 point/s (about ¥0.0056/s), Flash
 0.5 point/s. Not yet tested against the real service (the workspace can't reach it): austin's first run is the test.
 
+**Pip v2 (2026-12-18, `pip2.html`):** Pip built from 3D parts made from austin's art. Parts sheet: 12 parts, 7 generated
+(left/right are one model): head (blank: the animated face sticker stays on top), ear, body, haunch, back foot, front
+paw, tail; the face is not generated. Each: one Seedream picture (1 credit, from `bunny-reference.png`) then Rodin 2.5
+Fast image-to-3D (3 credits): **28 credits total** (austin's cap: 5 per part, 75 total). GLB addresses in
+`public/models/pip-v2/parts.json`; the server downloads each on first use (`*.glb` gitignored). `stage.wear(kit)` in
+room3d.js recolours each part in the toon look, outlines it, turns image-front (+z) to part-front (+x) and stretches it
+into the box the simple shape filled, so the rig and all animation drive it unchanged. Not yet seen with the real
+parts (the workspace can't download them): orientation of each part may need a tweak after austin looks.
+
 Higgsfield: on hold (austin, 2026-12-17); later that night he OK'd a test under 10 credits: two image-to-3D models
 of his bunny (Rodin 2.5 Fast and IDOL Max Turbo, 3 credits each). Not downloaded: the workspace can't reach
 Higgsfield's file host.

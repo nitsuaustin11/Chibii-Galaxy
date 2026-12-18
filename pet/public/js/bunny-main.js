@@ -17,6 +17,21 @@ const pet = createBunny(world);
 const brain = createBrain(pet, world, { name: 'Pip' });
 const stage = makeStage(world, pet);
 const painters = new Map(); // one 3D renderer per canvas we draw into (the page, dream mode's feed)
+
+// ---------------------------------------------------------------- Pip v2 (pip2.html): the same Pip, wearing 3D parts
+// made from austin's bunny art (head, ear, body, haunch, back foot, front paw, tail). Each is downloaded once by the
+// server; any part that doesn't load keeps its simple shape.
+const V2 = document.body.dataset.pip === '2';
+if (V2) {
+  import('/vendor/three/addons/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
+    const loader = new GLTFLoader(), names = { head: 'head', ear: 'ear', body: 'body', haunch: 'haunch', backFoot: 'back-foot', frontPaw: 'front-paw', tail: 'tail' };
+    const kit = {}, missing = [];
+    await Promise.all(Object.entries(names).map(([k, file]) => loader.loadAsync(`/models/pip-v2/${file}.glb`).then((g) => { kit[k] = g.scene; }).catch(() => missing.push(file))));
+    stage.wear(kit);
+    const note = document.getElementById('parts-note');
+    if (note) note.textContent = missing.length ? `Parts missing (simple shapes used): ${missing.join(', ')}. Check the Terminal window for why.` : 'Wearing all 7 parts made from your art.';
+  }).catch((err) => console.error('Pip v2 parts:', err));
+}
 let cam = makeCamera(960, 540);
 
 // ---------------------------------------------------------------- size
@@ -190,7 +205,7 @@ function draw(t, now = performance.now()) {
   else render(ctx, cam, t);
   dream.frame(t);
 }
-const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: 'pip3d.dream.start', name: 'Pip', presets: PRESETS, defaultAnchor: 'pip-start.jpg', charLayer: { defaultAnchor: 'pip-char.jpg', reference: 'pip-ref.png' } });
+const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: V2 ? 'pip2.dream.start' : 'pip3d.dream.start', name: 'Pip', presets: PRESETS, defaultAnchor: 'pip-start.jpg', charLayer: { defaultAnchor: 'pip-char.jpg', reference: 'pip-ref.png' } });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands

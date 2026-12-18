@@ -6,7 +6,7 @@
 // mode's close-up all line up with the 3D picture with no changes. world.js has x running left to right as you look
 // into the room; three.js's camera, looking the same way, has x running right to left, so every x is flipped (M).
 import * as THREE from '/vendor/three/three.module.js';
-import { toon, inked, blobShadow, INK } from './toon.js';
+import { toon, inked, outline, blobShadow, INK } from './toon.js';
 import { ROOM, CAMERA_POS } from './world.js';
 import { HEAD_R, EAR_LEN, K } from './bunny.js';
 
@@ -444,7 +444,56 @@ export function makeStage(world, bunny) {
   function poseAt(r) { sync(r); bunnyG.updateMatrixWorld(true); }
 
   ballShadow.userData.back = true;
-  return { scene, roomG, thingsG, bunnyG, movingG, ballMesh, bunnyShadow: shadow, sync, pick, locate, poseAt };
+  // ---------------------------------------------------------------- Pip v2: wear 3D parts made from austin's art
+  // kit: { head, ear, body, haunch, backFoot, frontPaw, tail }, each a loaded GLB scene (any can be missing: that part
+  // keeps its simple shape). Each part is recoloured in the same toon look (its own texture kept), outlined, turned
+  // so its front faces the part's front, and stretched to fill exactly the space the simple shape filled, so the rig
+  // and every animation drive it unchanged. The face stays the animated sticker on top of the head.
+  function fit(src, turn, box) {
+    const model = src.clone(true);
+    const meshes = [];
+    model.traverse((m) => { if (m.isMesh) meshes.push(m); }); // list first: adding outlines while walking never ends
+    for (const m of meshes) {
+      const map = m.material?.map || null;
+      if (map) map.colorSpace = THREE.SRGBColorSpace;
+      m.material = toon(0xffffff, { map, shade: 0xe9d6bd, vertexColors: !map && !!m.geometry.attributes.color });
+      m.add(new THREE.Mesh(m.geometry, outline(0.02)));
+    }
+    model.rotation.y = turn;
+    const holder = new THREE.Group();
+    holder.add(model);
+    holder.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+    model.position.sub(c);
+    const [x0, x1, y0, y1, z0, z1] = box;
+    holder.scale.set((x1 - x0) / (size.x || 1), (y1 - y0) / (size.y || 1), (z1 - z0) / (size.z || 1));
+    holder.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    return holder;
+  }
+  const hideShape = (m, keep = []) => {
+    if (m.material) m.material.visible = false;
+    for (const ch of m.children) if (!keep.includes(ch)) ch.visible = false;
+  };
+  const UNIT = [-1, 1, -1, 1, -1, 1];
+  function wear(kit) {
+    const q = Math.PI / 2; // image fronts face +z; the parts' fronts face +x
+    if (kit.head) { hideShape(head, [face]); head.add(fit(kit.head, q, [-0.97, 0.97, -0.97, 0.97, -0.97, 0.97])); }
+    if (kit.body) { hideShape(body); body.add(fit(kit.body, q, [-1.04, 1.04, -1.04, 1.04, -1.04, 1.04])); }
+    if (kit.tail) { hideShape(tail); tail.add(fit(kit.tail, 0, [-1.1, 1.1, -1.1, 1.1, -1.1, 1.1])); }
+    for (const h of haunches) if (kit.haunch) { hideShape(h); h.add(fit(kit.haunch, 0, UNIT)); }
+    feet.forEach((f, i) => {
+      const back = i % 2 === 0, src = back ? kit.backFoot : kit.frontPaw;
+      if (src) { hideShape(f); f.add(fit(src, back ? 0 : q, UNIT)); }
+    });
+    if (kit.ear) {
+      for (const g of ears) {
+        for (const ch of g.children) ch.visible = false;
+        g.add(fit(kit.ear, q, [-0.026 * K, 0.026 * K, 0, EAR_LEN * 1.02, -0.056 * K, 0.056 * K]));
+      }
+    }
+  }
+
+  return { scene, roomG, thingsG, bunnyG, movingG, ballMesh, bunnyShadow: shadow, sync, pick, locate, poseAt, wear };
 }
 
 // ---------------------------------------------------------------- drawing into a 2D canvas

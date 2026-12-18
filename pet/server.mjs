@@ -278,6 +278,38 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY });
     return res.end(vendor);
   }
+  // three.js add-ons (the GLB loader for Pip v2), with their bare 'three' import pointed at our copy
+  const addon = url.pathname.match(/^\/vendor\/three\/addons\/((?:[a-z]+\/)?[A-Za-z0-9_]+\.js)$/);
+  if (addon) {
+    const file = path.join(here, 'node_modules', 'three', 'examples', 'jsm', addon[1]);
+    if (!fs.existsSync(file)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('missing'); }
+    const src = fs.readFileSync(file, 'utf8').replace(/from 'three'/g, "from '/vendor/three/three.module.js'");
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=3600', ...SECURITY });
+    return res.end(src);
+  }
+  // Pip v2's 3D parts: the first time a part is asked for, it is downloaded from Higgsfield (the address is in
+  // public/models/pip-v2/parts.json) and kept in that folder, so it's only downloaded once
+  const part = url.pathname.match(/^\/models\/pip-v2\/([a-z-]+)\.glb$/);
+  if (part) {
+    const dir = path.join(here, 'public', 'models', 'pip-v2'), file = path.join(dir, `${part[1]}.glb`);
+    try {
+      if (!fs.existsSync(file)) {
+        const list = JSON.parse(fs.readFileSync(path.join(dir, 'parts.json'), 'utf8'));
+        const src = list[part[1]];
+        if (!src || !/^https:\/\/[a-z0-9.-]+\.cloudfront\.net\//.test(src)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('no such part'); }
+        const r = await fetch(src, { signal: AbortSignal.timeout(60000) });
+        if (!r.ok) throw new Error(`download said ${r.status}`);
+        fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+        console.log(`Pip v2: downloaded the ${part[1]} part`);
+      }
+      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-cache', ...SECURITY });
+      return fs.createReadStream(file).pipe(res);
+    } catch (err) {
+      console.error(`Pip v2 part ${part[1]}:`, err?.message || err);
+      res.writeHead(502, { 'Content-Type': 'text/plain' });
+      return res.end('could not get that part');
+    }
+  }
   // three.js for the 3D bunny page, straight from node_modules
   const three = url.pathname.match(/^\/vendor\/three\/(three\.(?:module|core)\.js)$/);
   if (three) {
