@@ -149,7 +149,7 @@ function draw(t) {
   render(ctx, cam, t);
   dream.frame(t);
 }
-const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: 'pip3d.dream.start', name: 'Pip', presets: PRESETS });
+const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: 'pip3d.dream.start', name: 'Pip', presets: PRESETS, defaultAnchor: 'pip-start.jpg' });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands

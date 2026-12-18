@@ -140,7 +140,7 @@ async function think(body) {
   return { mood: r.mood, action: r.action, emote: r.emote, thought: String(r.thought || '').slice(0, 120) };
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const SECURITY = {
   // connect-src is wide for dream mode: Decart picks the streaming server for each session
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",

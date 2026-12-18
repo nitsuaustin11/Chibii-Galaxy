@@ -40,7 +40,7 @@ const REASONS = {
 const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
 // The starting picture is kept in this browser, one per page (each page passes its own key).
 
-export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false, anchorKey = 'pudding.dream.start', name = 'Pudding', presets = PRESETS }) {
+export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false, anchorKey = 'pudding.dream.start', name = 'Pudding', presets = PRESETS, defaultAnchor = null }) {
   const ANCHOR_KEY = anchorKey, STYLES = presets;
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
@@ -52,6 +52,14 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   let hold = false;
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
   let anchor = load(); // { img: small data URL, close, guide, size: 'WxH' } or null
+  // a page can ship its own starting picture (made for Eden Live 5B's 1280 x 704, room as-is: no dimming, no close-up)
+  if (!anchor && defaultAnchor) {
+    const img = new Image();
+    img.src = defaultAnchor;
+    img.decode()
+      .then(async () => { if (!anchor) { anchor = { img: await asSmallDataUrl(img), close: false, guide: false, size: '1280x704', own: true, builtIn: true }; showAnchor(); } })
+      .catch(() => {});
+  }
   let said = '', saidAt = 0; // the last words sent to the model mid-session
   let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
@@ -460,7 +468,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       $('dream-anchor-img').src = anchor.img;
       const fits = anchor.size === `${W}x${H}`;
       $('dream-anchor-note').textContent = fits
-        ? `${anchor.own ? 'Your own picture. ' : ''}Every session starts from this picture, with ${name} put back in its start spot.${anchor.close ? ' (Made with the close-up on.)' : ''}`
+        ? `${anchor.builtIn ? 'Built-in picture (yours from Midjourney). ' : anchor.own ? 'Your own picture. ' : ''}Every session starts from this picture, with ${name} put back in its start spot.${anchor.close ? ' (Made with the close-up on.)' : ''}`
         : 'Made for the other Eden model: make a new one for this model.';
     }
     const file = $('dream-image').files[0];
