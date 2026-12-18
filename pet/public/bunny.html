@@ -90,6 +90,15 @@
         </div>
         <p class="meter-line" id="dream-meter" aria-live="polite"></p>
       </div>
+      <div class="card sees">
+        <b>What the AI gets</b>
+        <span class="small">The video it's sent (live while dreaming)</span>
+        <canvas id="dream-sees" width="320" height="176"></canvas>
+        <span class="small">The starting picture</span>
+        <img id="dream-start-img" alt="The starting picture sent with the session" hidden>
+        <span class="small">The words and steps, newest first</span>
+        <ol id="dream-said" class="said"><li><span class="muted">Press Start dreaming to see them.</span></li></ol>
+      </div>
       <div class="card chat">
         <div class="log" id="log" aria-live="polite"><p class="muted">Say something to Pip. It can’t talk, but it understands you.</p></div>
         <form id="say" autocomplete="off">

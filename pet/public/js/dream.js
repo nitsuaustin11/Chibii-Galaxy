@@ -86,7 +86,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     if (STYLES.some((st) => st[1] === now || st[2] === now)) $('dream-prompt').value = styleFor(chosen);
   });
   let said = '', saidAt = 0; // the last words sent to the model mid-session
-  let xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
+  let genAt = 0, xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- the picture sent to the model
   let zoom = 1, pan = null;
@@ -245,6 +245,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
         const wall = (now - wallStart) / 1000;
         if (!firstFrameAt) {
           // still connecting: the "Stop after" clock only starts once a restyled picture is on screen
+          if (isXmax(falApp) && genAt && now - genAt > 15000) { stop('Xmax was generating, but no picture reached the page in 15 seconds, so it was stopped to save credits. Send Claude the log under "What the AI gets".', true); return; }
           if (wall > CONNECT_WAIT) stop(`No restyled picture came back after ${CONNECT_WAIT} seconds (last step: ${STEPS[detail] || detail || state}). fal may be busy; try again in a few minutes.`, true);
           else paint();
           return;
@@ -424,6 +425,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     }
     const realtime = client.createRealtimeManager(new X.RealtimeConfiguration({ model }));
     let local, hiddenView = null;
+    genAt = 0;
     const words = () => (charOnly() ? XMAX_CHAR : ref ? XMAX_STYLE : '') + prompt();
     try {
       local = await realtime.createExternalVideoStream({ videoTrack: stream.getVideoTracks()[0], videoFormat: new X.RealtimeVideoFormat({ width: W, height: H, fps: FPS }) });
@@ -431,21 +433,36 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       paint();
       // the AI's picture: take the raw video track when the kit offers one; otherwise let the kit play it in a hidden
       // view of its own and borrow that view's video
-      const useTrack = (t) => { if (t && video.srcObject?.getVideoTracks?.()[0] !== t) { video.srcObject = new MediaStream([t]); show(); video.play?.().catch(() => {}); } };
-      realtime.setRemoteMediaTracksListener?.((t) => useTrack(t?.videoTrack));
+      const useTrack = (t, how) => {
+        if (!t || video.srcObject?.getVideoTracks?.()[0] === t) return;
+        video.srcObject = new MediaStream([t]);
+        note('Xmax', `video track received (${how})`);
+        show();
+        video.play?.().catch(() => {});
+      };
+      realtime.setRemoteMediaTracksListener?.((t) => useTrack(t?.videoTrack, 'listener'));
+      note('Xmax', `connecting (reference picture: ${ref ? ref.split('/').pop() : 'none'})`);
       const remote = await realtime.startGeneration({ localStream: local, context: new X.RealtimeContext({ prompt: words(), referencePath: ref }) });
-      if (remote.videoTrack?.mediaStreamTrack) useTrack(remote.videoTrack.mediaStreamTrack);
+      note('Xmax', 'generation started');
+      genAt = performance.now();
+      for (let i = 0; i < 30 && !video.srcObject; i++) {
+        if (remote.videoTrack?.mediaStreamTrack) useTrack(remote.videoTrack.mediaStreamTrack, 'track');
+        else await new Promise((r) => setTimeout(r, 100));
+      }
       if (!video.srcObject && remote.videoTrack) {
+        // last resort: the kit plays the result in its own view; put that view in the stage (nearly invisible, so
+        // Chrome keeps it playing) and borrow its video
         const box = document.createElement('div');
-        box.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:352px;';
-        document.body.append(box);
+        box.style.cssText = 'position:absolute;inset:0;opacity:0.01;pointer-events:none;';
+        stage.append(box);
+        note('Xmax', 'using the kit\'s own player');
         const view = new X.XmaxRealtimeVideoView();
         view.attach(box);
         view.track = remote.videoTrack;
         for (let i = 0; i < 50 && !video.srcObject; i++) {
           await new Promise((r) => setTimeout(r, 100));
           const v = box.querySelector('video');
-          if (v?.srcObject) { video.srcObject = v.srcObject; show(); video.play?.().catch(() => {}); }
+          if (v?.srcObject) { video.srcObject = v.srcObject; note('Xmax', 'video borrowed from the kit\'s player'); show(); video.play?.().catch(() => {}); }
         }
         hiddenView = { box, view };
       }
@@ -688,6 +705,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   // ---------------------------------------------------------------- what the model is given (shown if the page has room for it)
   function clearLog() { if ($('dream-said')) $('dream-said').innerHTML = ''; }
   function note(kind, text, extra = '') {
+    console.log(`[dream] ${kind}${extra ? ` (${extra})` : ''}: ${text}`);
     const list = $('dream-said');
     if (!list) return;
     const li = document.createElement('li');
@@ -712,7 +730,10 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   function show() {
     const view = document.querySelector('input[name="dream-view"]:checked')?.value || 'dream';
     const live = !!video.srcObject && view !== 'plain';
-    video.hidden = !live || (charOnly() && view === 'dream'); // the page lays the character over its own room
+    // character only: the page lays the character over its own room, so the video plays on but can't be seen.
+    // (Never hide it outright: Chrome stops showing frames of a video that isn't on the page, and then nothing comes.)
+    video.hidden = !live;
+    video.classList.toggle('backstage', live && charOnly() && view === 'dream');
     $('dream-char')?.toggleAttribute('disabled', !!rt);
     tag.hidden = !live;
     stage.classList.toggle('split', live && view === 'split');
