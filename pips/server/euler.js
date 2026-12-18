@@ -29,10 +29,12 @@ export function createEuler(env = process.env, fetchImpl = globalThis.fetch, now
         res = await fetchImpl(`https://tiktok.eulerstream.com/accounts/${encodeURIComponent(account)}/jwt/create`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-api-key': env.EULER_API_KEY },
+          // The shape of Euler's JWTConfiguration (from its official API client, tiktok-api-sdk):
+          // no REST API use, and one WebSocket, for this one TikTok username only.
           body: JSON.stringify({
-            expireAfter: 3600, // GUESS: Euler's docs give this in seconds (1 hour)
-            name: `sb-${String(uid).slice(0, 8)}`,
-            websockets: { allowedCreators: [username], maxWebSockets: 1 },
+            metadata: { version: 'v2', name: `sb-${String(uid).slice(0, 8)}`, expireAfter: 3600 },
+            api: { enabled: false },
+            websockets: { enabled: true, config: { allowedCreators: [username], maxWebSockets: 1 } },
           }),
           signal: AbortSignal.timeout(8000),
         });
@@ -42,7 +44,9 @@ export function createEuler(env = process.env, fetchImpl = globalThis.fetch, now
       let body = null;
       try { body = await res.json(); } catch {}
       if (!res.ok || !body || typeof body.token !== 'string' || !body.token) {
-        console.warn('[euler] JWT request failed with status', res.status);
+        // Euler's own message says what it didn't like (it never contains the key)
+        const why = body && typeof body.message === 'string' ? body.message.replace(/[\u0000-\u001f]/g, ' ').slice(0, 300) : '';
+        console.warn('[euler] JWT request failed with status', res.status, why);
         throw new PublicError(502, 'TikTok chat is not available right now. Please try again soon.');
       }
       return { jwt: body.token, expiresAt: expiryMs(body.config?.expiresAt, now() + 3600_000) };
