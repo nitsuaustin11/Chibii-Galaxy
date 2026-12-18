@@ -38,7 +38,9 @@ const HOST = process.env.HOST || '127.0.0.1'; // only this computer can reach it
 // ---------------------------------------------------------------- pretend services (dev only)
 export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = process.env } = {}) {
   const db = memoryDb({ file });
-  const realAi = env.ANTHROPIC_API_KEY ? import('./server/ai.js').then((m) => m.createAi(env)) : null;
+  // made when first needed, and again if the key changes (the Keys page can save a new one while running)
+  let realAi = null, aiKey = '';
+  const realEuler = createEuler(env);
   return {
     env: { ...env, SITE_URL: '' },
     devAdmin: true, // on your own computer, everyone may use the studio (/studio)
@@ -68,16 +70,86 @@ export function devDeps({ file = path.join(root, 'dev-data', 'db.json'), env = p
     },
     ai: {
       async reply(input) {
-        if (realAi) return (await realAi).reply(input);
+        if (env.ANTHROPIC_API_KEY) {
+          if (!realAi || aiKey !== env.ANTHROPIC_API_KEY) { aiKey = env.ANTHROPIC_API_KEY; realAi = import('./server/ai.js').then((m) => m.createAi(env)); }
+          return (await realAi).reply(input);
+        }
         return builtinReply(input.text, { name: input.name, buddy: input.charName });
       },
     },
-    euler: env.EULER_API_KEY && env.EULER_ACCOUNT_ID ? createEuler(env) : {
-      async jwt() {
-        throw new PublicError(503, 'TikTok chat needs Euler Stream keys in pips/.env, so it is off on this computer. Add &demo=1 to the overlay address to see pretend chat.');
+    euler: {
+      async jwt(args) {
+        if (env.EULER_API_KEY && env.EULER_ACCOUNT_ID) return realEuler.jwt(args);
+        throw new PublicError(503, 'TikTok chat needs your Euler Stream keys: add them at http://localhost:8888/keys. Add &demo=1 to the overlay address to see pretend chat.');
       },
     },
   };
+}
+
+// ---------------------------------------------------------------- the Keys page (this computer only)
+// http://localhost:8888/keys: paste keys into boxes; they're saved to pips/.env on this computer and used at once.
+// The page never shows a saved key back, only whether one is saved and whether it looks right.
+const KEYS_FILE = path.join(root, '.env');
+const KEY_FIELDS = [
+  { name: 'ANTHROPIC_API_KEY', label: 'Claude API key', hint: 'Starts with sk-ant-api03-. From console.anthropic.com, API Keys.', ok: (v) => /^sk-ant-api\d\d-[A-Za-z0-9_-]{20,300}$/.test(v) },
+  { name: 'EULER_API_KEY', label: 'Euler Stream API key', hint: 'From your Euler Stream dashboard, API keys.', ok: (v) => /^[A-Za-z0-9_.-]{8,300}$/.test(v) },
+  { name: 'EULER_ACCOUNT_ID', label: 'Euler Stream account ID', hint: 'Just a number, from your Euler Stream dashboard.', ok: (v) => /^\d{1,20}$/.test(v) },
+];
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function saveKeys(values) {
+  let lines = [];
+  try { lines = fs.readFileSync(KEYS_FILE, 'utf8').split(/\r?\n/); } catch { /* no file yet */ }
+  for (const [k, v] of Object.entries(values)) {
+    lines = lines.filter((l) => !new RegExp(`^\\s*(?:export\\s+)?${k}\\s*=`).test(l));
+    lines.push(`${k}=${v}`);
+    process.env[k] = v; // used right away, no restart needed
+  }
+  fs.writeFileSync(KEYS_FILE, `${lines.filter((l, i) => l.trim() || i < lines.length - 1).join('\n').trim()}\n`, { mode: 0o600 });
+}
+
+async function keysPage(req, res, port) {
+  const head = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...SECURITY };
+  let note = '';
+  if (req.method === 'POST') {
+    // only this page may save (a form on another website can't, even though it could reach localhost)
+    const origin = String(req.headers.origin || '');
+    if (![`http://localhost:${port}`, `http://127.0.0.1:${port}`].includes(origin)) {
+      res.writeHead(403, head);
+      return res.end('Keys can only be saved from this page.');
+    }
+    let body = '';
+    for await (const c of req) { body += c; if (body.length > 8000) break; }
+    const form = new URLSearchParams(body);
+    const save = {}, bad = [];
+    for (const f of KEY_FIELDS) {
+      const v = String(form.get(f.name) || '').replace(/\s+/g, '');
+      if (!v) continue;
+      if (f.ok(v)) save[f.name] = v; else bad.push(f.label);
+    }
+    if (Object.keys(save).length) saveKeys(save);
+    note = bad.length
+      ? `<p class="bad">Not saved, doesn't look right: ${esc(bad.join(', '))}. Check you copied the whole thing.</p>`
+      : Object.keys(save).length ? '<p class="good">Saved. They work right away; no restart needed.</p>' : '<p>Nothing new to save.</p>';
+    if (Object.keys(save).length) console.log(`Keys page: saved ${Object.keys(save).map((k) => KEY_FIELDS.find((f) => f.name === k).label).join(', ')}.`);
+  } else if (req.method !== 'GET') {
+    res.writeHead(405, head);
+    return res.end('Method not allowed');
+  }
+  const rows = KEY_FIELDS.map((f) => {
+    const cur = String(process.env[f.name] || '').trim();
+    const state = !cur ? '<span class="bad">not saved</span>' : f.ok(cur) ? '<span class="good">saved ✓</span>' : '<span class="bad">saved, but doesn\'t look right: paste it again</span>';
+    return `<label><b>${esc(f.label)}</b> ${state}<input type="password" name="${f.name}" autocomplete="off" spellcheck="false" placeholder="Paste here (leave empty to keep the saved one)"><small>${esc(f.hint)}</small></label>`;
+  }).join('');
+  res.writeHead(200, head);
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>pips keys</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#fbfbf9;color:#17141f;max-width:560px;margin:40px auto;padding:0 20px}h1{font-size:28px;margin:0 0 4px}
+label{display:block;margin:18px 0}input{display:block;width:100%;box-sizing:border-box;margin:6px 0 2px;padding:12px;font:inherit;border:1.5px solid #17141f;border-radius:12px}
+small{color:#6b6577}button{font:inherit;font-weight:700;padding:12px 22px;border-radius:999px;border:0;background:#17141f;color:#fff;cursor:pointer}
+.good{color:#1d7a3a;font-weight:700}.bad{color:#c0392b;font-weight:700}p.good,p.bad{padding:10px 14px;border-radius:12px;background:#fff;border:1.5px solid currentColor}</style></head>
+<body><h1>Your keys</h1><p>They're saved only on this computer (in pips/.env) and never shown again here.</p>${note}
+<form method="post" action="/keys">${rows}<button type="submit">Save</button></form>
+<p><a href="/dashboard">Back to the dashboard</a></p></body></html>`);
 }
 
 // ---------------------------------------------------------------- static files
@@ -192,6 +264,7 @@ export function startDevServer({ port = PORT, host = HOST, deps = devDeps(), dir
   const server = http.createServer(async (req, res) => {
     try {
       const urlPath = (req.url || '/').split('?')[0].split('#')[0];
+      if (urlPath === '/keys') return keysPage(req, res, port);
       if (urlPath.startsWith('/api/')) {
         const h = api[urlPath];
         if (!h) {
@@ -222,6 +295,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   await startDevServer();
   const env = process.env;
   console.log(`pips dev site: http://localhost:${PORT}  (sign in with any email; payments are pretend)`);
+  console.log(`Add or fix keys at http://localhost:${PORT}/keys`);
   console.log(env.ANTHROPIC_API_KEY ? 'Claude key: found. Your pip answers chat with real Claude.' : 'Claude key: not found, so your pip uses built-in replies.');
   console.log(env.EULER_API_KEY && env.EULER_ACCOUNT_ID ? 'TikTok keys: found. Real TikTok LIVE chat is on.' : 'TikTok keys: not found, so TikTok chat is off (Twitch chat needs no keys).');
   if (env.EULER_ACCOUNT_ID && !/^\d+$/.test(String(env.EULER_ACCOUNT_ID).trim())) {
