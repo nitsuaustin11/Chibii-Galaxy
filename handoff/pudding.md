@@ -80,7 +80,22 @@ calls it the perfect final image; the goal is bringing exactly this to life. "Pi
 style in Pip's style list, a full written description of that scene so every session aims for it (the same words always
 get the same seed). Next: a live Eden session to see if the dream holds the look.
 
-Higgsfield: on hold (austin, 2026-12-17).
+**Character-only dream layer + touch care (2026-12-17, late):**
+- Dream mode on Pip's page has **Character only** (on by default): the AI gets just Pip on flat green (`render(..., {charOnly})`),
+  its own starting picture (`public/pip-char.jpg`, austin's bunny cut out of "Pip's home" onto green) and a prompt that
+  keeps the background green. The page keys the result (`public/js/keyer.js`: WebGL green key x the game's blurred
+  outline of Pip) and lays it over the room: `public/pip-room.jpg` (austin's empty-room picture, **not in yet**) or
+  the 3D room until then. The AI runs late, so the outline, shadow and foam use Pip's pose from that long ago
+  (`rigs` history; delay from Eden's `latency_ms`, then measured by matching the game's and the AI's bunny paths).
+- Care (`public/js/care.js`): hand / brush / soap under the pointer; `stage.pick` finds head / back / belly.
+  Head → sits and bows into the hand; back (top and sides of the body) → long loaf, back arched up; belly (middle
+  of the chest, underside) → turns side-on and rolls onto its back. Strokes drag the body on a spring. Brush throws
+  fluff; soap sticks foam to the fur where you scrub (moves with Pip), bubbles rise; after ~5.5 s Pip shakes it off.
+- Words for the AI come from `care.describe()` and go **first** in the prompt; updates are sent within 0.7 s.
+
+Higgsfield: on hold (austin, 2026-12-17); later that night he OK'd a test under 10 credits: two image-to-3D models
+of his bunny (Rodin 2.5 Fast and IDOL Max Turbo, 3 credits each). Not downloaded: the workspace can't reach
+Higgsfield's file host.
 
 ## Old: waiting on austin (art), for the dropped 2D sprite approach
 

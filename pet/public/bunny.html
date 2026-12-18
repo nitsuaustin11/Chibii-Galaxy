@@ -23,12 +23,12 @@
         <video id="dream-video" autoplay playsinline muted hidden></video>
         <span class="dream-tag" id="dream-tag" hidden>Dream</span>
       </div>
-      <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a carrot · press and hold on <b>Pip</b> to pet (or brush, or bathe, with the hand you pick)</p>
+      <p class="hint">Drag the <b>ball</b> to throw it · click the <b>floor</b> to drop a carrot · press on <b>Pip</b> and rub: head, back or tummy, with your hand, the brush or the soap</p>
       <div class="tools">
         <div class="presets care" id="care" role="group" aria-label="What your hand holds">
           <button type="button" data-care="hand" aria-pressed="true">Hand</button>
           <button type="button" data-care="brush" aria-pressed="false">Brush</button>
-          <button type="button" data-care="bath" aria-pressed="false">Bath</button>
+          <button type="button" data-care="bath" aria-pressed="false">Soap</button>
         </div>
         <button type="button" id="throw">Throw the ball</button>
         <button type="button" id="treat">Drop a treat</button>
@@ -48,6 +48,7 @@
         <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
         <label class="small" for="dream-prompt">Style</label>
         <textarea id="dream-prompt" rows="5" maxlength="1500"></textarea>
+        <label class="check"><input type="checkbox" id="dream-char" checked> Character only (the AI draws just Pip; the room stays put)</label>
         <label class="check"><input type="checkbox" id="dream-guide"> Help the AI see Pip (dim the room, keep Pip bright)</label>
         <label class="check"><input type="checkbox" id="dream-close"> Close-up on Pip (the dream follows the bunny)</label>
         <label class="check"><input type="checkbox" id="dream-context" checked> Tell the AI what Pip is doing (petting, bath, napping…)</label>

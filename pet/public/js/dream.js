@@ -37,11 +37,16 @@ const REASONS = {
 };
 
 // Every prompt starts with this, so the model restyles what it sees instead of inventing a new scene.
+const KEEP_CHAR = 'Restyle this exact video of a single character on a plain flat green background. Keep the background solid flat green with nothing else in it, and keep the character\'s exact position, size, pose and movement; only change how the character looks. ';
 const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
 // The starting picture is kept in this browser, one per page (each page passes its own key).
 
-export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false, anchorKey = 'pudding.dream.start', name = 'Pudding', presets = PRESETS, defaultAnchor = null }) {
-  const ANCHOR_KEY = anchorKey, STYLES = presets;
+export function initDream({ render, makeCamera, focus, doing = () => '', startPose = () => {}, frameAnchor = false, anchorKey = 'pudding.dream.start', name = 'Pudding', presets = PRESETS, defaultAnchor = null, charLayer = null }) {
+  const STYLES = presets;
+  // Character only (charLayer given and its box ticked): the AI is sent just the character on flat green, and the
+  // page lays what comes back over its own room. Each mode keeps its own starting picture.
+  const charOnly = () => !!(charLayer && $('dream-char')?.checked);
+  const key = () => anchorKey + (charOnly() ? '.char' : '');
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
   let rt = null, feed = null, fctx = null, fcam = null, stream = null;
@@ -51,21 +56,30 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   // matches the starting picture. It lets go the moment the first restyled picture is on screen.
   let hold = false;
   const CONNECT_WAIT = 45; // seconds to wait for the first picture before giving up
-  let anchor = load(); // { img: small data URL, close, guide, size: 'WxH' } or null
+  let anchor = null; // { img: small data URL, close, guide, size: 'WxH' } or null
   // a page can ship its own starting picture (made for Eden Live 5B's 1280 x 704, room as-is: no dimming, no close-up)
-  if (!anchor && defaultAnchor) {
-    const img = new Image();
-    img.src = defaultAnchor;
+  function loadAnchor() {
+    anchor = load();
+    const url = charOnly() ? charLayer.defaultAnchor : defaultAnchor;
+    if (anchor || !url) return;
+    const img = new Image(), forMode = charOnly();
+    img.src = url;
     img.decode()
-      .then(async () => { if (!anchor) { anchor = { img: await asSmallDataUrl(img), close: false, guide: false, size: '1280x704', own: true, builtIn: true }; showAnchor(); } })
+      .then(async () => { if (!anchor && charOnly() === forMode) { anchor = { img: await asSmallDataUrl(img), close: false, guide: false, size: '1280x704', own: true, builtIn: true }; showAnchor(); } })
       .catch(() => {});
   }
+  loadAnchor();
+  function syncCharUI() {
+    for (const id of ['dream-guide', 'dream-close']) if ($(id)) $(id).disabled = charOnly();
+  }
+  syncCharUI();
+  $('dream-char')?.addEventListener('change', () => { loadAnchor(); showAnchor(); syncCharUI(); });
   let said = '', saidAt = 0; // the last words sent to the model mid-session
   let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- the picture sent to the model
   let zoom = 1, pan = null;
-  function drawFeed(t, c = fctx, guide = $('dream-guide').checked) {
+  function drawFeed(t, c = fctx, guide = $('dream-guide').checked && !charOnly()) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     if (zoom > 1 && focus) {
       // a close-up that follows the cat, eased so the camera doesn't jitter with every step
@@ -76,7 +90,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       pan = pan ? { x: pan.x + (want.x - pan.x) * 0.08, y: pan.y + (want.y - pan.y) * 0.08 } : want;
       c.setTransform(1, 0, 0, 1, pan.x, pan.y);
     }
-    render(c, fcam, t, { guide });
+    render(c, fcam, t, { guide, charOnly: charOnly() });
   }
 
   // ---------------------------------------------------------------- presets and status
@@ -177,7 +191,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       feed.width = W;
       feed.height = H;
       fctx = feed.getContext('2d');
-      zoom = $('dream-close').checked ? 2.2 : 1;
+      zoom = $('dream-close').checked && !charOnly() ? 2.2 : 1;
       fcam = makeCamera(W * zoom, H * zoom);
       pan = null;
       drawFeed(performance.now() / 1000);
@@ -440,7 +454,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   function tell(now) {
     if (!rt || !$('dream-context').checked) return;
     const text = prompt();
-    if (text === said || now - saidAt < 1500) return;
+    if (text === said || now - saidAt < 700) return;
     if (!said) { said = text; return; } // the first words went with the start
     said = text;
     saidAt = now;
@@ -449,9 +463,12 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   }
   const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
   const style = () => $('dream-prompt').value.trim() || STYLES[0][1];
+  // what's happening goes first, so the model weighs it most; then the look
   const prompt = () => {
     const now = $('dream-context').checked ? doing() : '';
-    return KEEP + style() + (now ? `. Right now the character is ${now}.` : '');
+    const act = now ? `Right now the character is ${now}. ` : '';
+    if (charOnly()) return KEEP_CHAR + act + (STYLES[chosen]?.[2] && style() === STYLES[chosen][1] ? STYLES[chosen][2] : style()) + '. Only the character is drawn; everything around it stays plain flat green.';
+    return KEEP + act + style();
   };
 
   // ---------------------------------------------------------------- the starting picture
@@ -459,7 +476,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   // model on fal (about 1¢). Kept in this browser; every Eden session then starts from it.
   let canPicture = false, making = false;
   function load() {
-    try { const a = JSON.parse(localStorage.getItem(ANCHOR_KEY)); return a?.img?.startsWith('data:image/') ? a : null; } catch { return null; }
+    try { const a = JSON.parse(localStorage.getItem(key())); return a?.img?.startsWith('data:image/') ? a : null; } catch { return null; }
   }
   function showAnchor() {
     $('dream-anchor').hidden = !anchor;
@@ -477,8 +494,9 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     $('dream-anchor-make').title = file ? '' : 'Pick a picture of your character first';
   }
   $('dream-image').addEventListener('change', showAnchor);
-  $('dream-anchor-clear').addEventListener('click', () => { anchor = null; localStorage.removeItem(ANCHOR_KEY); showAnchor(); });
+  $('dream-anchor-clear').addEventListener('click', () => { anchor = null; localStorage.removeItem(key()); showAnchor(); });
   $('dream-anchor-make').addEventListener('click', async () => {
+    if (charOnly()) { meter('Character only: the starting picture is the character alone on plain green. Use "Use my own starting picture" for a new one.'); return; }
     const file = $('dream-image').files[0];
     if (!file || making || rt) return;
     making = true;
@@ -512,7 +530,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       img.src = j.image;
       await img.decode();
       anchor = { img: await asSmallDataUrl(img), close, guide, size: `${W}x${H}` };
-      try { localStorage.setItem(ANCHOR_KEY, JSON.stringify(anchor)); } catch { /* still used for this visit */ }
+      try { localStorage.setItem(key(), JSON.stringify(anchor)); } catch { /* still used for this visit */ }
       meter(`Starting picture ready (about 1–2¢). ${j.left} more allowed this run. Press Start dreaming.`);
     } catch (err) {
       meter(err?.message || 'Could not make the starting picture.', true);
@@ -533,7 +551,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     c.width = W;
     c.height = H;
     const keep = { feed, fctx, fcam, zoom, pan };
-    zoom = $('dream-close').checked ? 2.2 : 1;
+    zoom = $('dream-close').checked && !charOnly() ? 2.2 : 1;
     fcam = makeCamera(W * zoom, H * zoom);
     pan = null;
     drawFeed(performance.now() / 1000, c.getContext('2d'));
@@ -561,7 +579,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       if (!file) return;
       try {
         anchor = { img: await asSmallDataUrl(file), close: $('dream-close').checked, guide: $('dream-guide').checked, size: `${W}x${H}`, own: true };
-        try { localStorage.setItem(ANCHOR_KEY, JSON.stringify(anchor)); } catch { /* still used for this visit */ }
+        try { localStorage.setItem(key(), JSON.stringify(anchor)); } catch { /* still used for this visit */ }
         meter('Your picture is the starting picture now (free). Press Start dreaming.');
       } catch (err) {
         meter(err?.message || 'Could not use that picture.', true);
@@ -599,7 +617,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   function show() {
     const view = document.querySelector('input[name="dream-view"]:checked')?.value || 'dream';
     const live = !!video.srcObject && view !== 'plain';
-    video.hidden = !live;
+    video.hidden = !live || (charOnly() && view === 'dream'); // the page lays the character over its own room
+    $('dream-char')?.toggleAttribute('disabled', !!rt);
     tag.hidden = !live;
     stage.classList.toggle('split', live && view === 'split');
     window.dispatchEvent(new Event('resize'));
@@ -649,5 +668,12 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     get active() { return !!rt; },
     /** True while the game should stand still (a session connecting, or a start frame being taken). */
     get holding() { return hold; },
+    /** Character only, live: the page should lay this video's character over its room. */
+    get layer() {
+      const view = document.querySelector('input[name="dream-view"]:checked')?.value || 'dream';
+      return charOnly() && rt && firstFrameAt && view === 'dream' && video.videoWidth > 0 ? video : null;
+    },
+    /** How far behind the model says its picture is, in ms (when it says). */
+    get lag() { return typeof perf?.lag === 'number' ? perf.lag : null; },
   };
 }

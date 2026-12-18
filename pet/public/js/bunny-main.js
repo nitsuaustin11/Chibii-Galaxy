@@ -6,6 +6,8 @@ import { createBunny } from './bunny.js';
 import { createBrain, askBrain } from './brain.js';
 import { initDream } from './dream.js';
 import { makeStage, makePainter } from './room3d.js';
+import { createCare } from './care.js';
+import { makeKeyer } from './keyer.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -38,73 +40,33 @@ function frame(now) {
     clock += dt;
     stepWorld(world, dt);
     brain.update(dt);
+    care.update(dt, now);
     pet.update(dt);
   }
-  draw(clock);
+  draw(clock, now);
   requestAnimationFrame(frame);
 }
 /** Draw the whole scene into any canvas with any camera (the view, or dream mode's feed). */
-function render(c, cm, t, opts = {}) {
+function paint(c, cm, opts) {
   if (!painters.has(c.canvas)) painters.set(c.canvas, makePainter(stage));
-  painters.get(c.canvas)(c, cm, opts); // with guide: the room dimmed, the bunny at full brightness, for the AI
-  // hearts, notes and zzz float up as flat 2D stickers
+  painters.get(c.canvas)(c, cm, opts);
+}
+function render(c, cm, t, opts = {}) {
+  if (opts.charOnly) { paint(c, cm, { only: 'bunny' }); return; } // dream mode's character layer: Pip alone on green
+  paint(c, cm, opts); // with guide: the room dimmed, the bunny at full brightness, for the AI
+  overlays(c, cm);
+}
+// hearts, notes and zzz float up as flat 2D stickers; then foam, bubbles, fluff and the tool in your hand
+function overlays(c, cm) {
   for (const h of world.hearts) drawEmote(c, cm.p(h.x, h.y, h.z), h.kind, 1 - h.t / 1.4);
-  drawCare(c, cm, t);
+  care.draw(c, cm, performance.now());
 }
 
-// ---------------------------------------------------------------- care: what your hand holds
-// Simple shapes on purpose: they tell you (and dream mode's AI) where the brush or the water is; the words sent to
-// the AI say what is happening.
-let tool = 'hand';
-const care = { kind: null, on: false, until: 0 }; // the brush or bath going on now, and how long it lingers
-const caring = (now = performance.now()) => care.kind && (care.on || now < care.until);
-function drawCare(c, cm, t) {
-  if (!caring()) return;
-  const h = pet.headPos(), fr = pet.last.fr;
-  if (!fr) return;
-  const left = care.on ? 1 : Math.max(0, (care.until - performance.now()) / (care.kind === 'bath' ? 4000 : 600));
-  c.save();
-  c.globalAlpha = Math.min(1, left * 1.5);
-  if (care.kind === 'brush') {
-    // a brush stroking along the back, from the head to the hips and back
-    const u = (Math.sin(t * 5) + 1) / 2;
-    const a = cm.p(h.x, h.y + 0.12, h.z), b = cm.p(fr.hips.x, fr.hips.y + 0.2, fr.hips.z);
-    const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - 4, s = a.s;
-    c.translate(x, y);
-    c.rotate(-0.5);
-    c.fillStyle = '#8a5a3b';
-    c.strokeStyle = '#3d2a20';
-    c.lineWidth = 2;
-    c.beginPath(); c.roundRect(-0.03 * s, -0.24 * s, 0.06 * s, 0.2 * s, 0.02 * s); c.fill(); c.stroke();
-    c.fillStyle = '#c98b5e';
-    c.beginPath(); c.roundRect(-0.09 * s, -0.06 * s, 0.18 * s, 0.07 * s, 0.025 * s); c.fill(); c.stroke();
-    c.strokeStyle = '#f4e6d4';
-    for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * 0.024 * s, 0.01 * s); c.lineTo(i * 0.024 * s, 0.05 * s); c.stroke(); }
-  } else if (care.kind === 'bath') {
-    const top = cm.p(h.x, h.y + 0.55, h.z);
-    // water falling while you hold, then bubbles that linger and fade
-    if (care.on) {
-      c.fillStyle = 'rgba(110, 180, 255, 0.85)';
-      for (let i = 0; i < 14; i++) {
-        const k = (t * 1.6 + i / 14) % 1, x = top.x + Math.sin(i * 7.3) * 0.16 * top.s, y = top.y + k * 0.62 * top.s;
-        c.beginPath(); c.ellipse(x, y, 0.012 * top.s, 0.026 * top.s, 0, 0, Math.PI * 2); c.fill();
-      }
-    }
-    c.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    c.strokeStyle = 'rgba(120, 170, 220, 0.9)';
-    c.lineWidth = 1.5;
-    const spots = [h, fr.chest, fr.hips];
-    for (let i = 0; i < 18; i++) {
-      const p = spots[i % 3], q = cm.p(p.x, p.y + 0.08, p.z);
-      const x = q.x + Math.sin(i * 12.9 + t * 0.8) * 0.13 * q.s, y = q.y + Math.cos(i * 5.1 + t) * 0.07 * q.s - ((t * 0.3 + i * 0.13) % 1) * 0.06 * q.s;
-      c.beginPath(); c.arc(x, y, (0.018 + (i % 4) * 0.008) * q.s, 0, Math.PI * 2); c.fill(); c.stroke();
-    }
-  }
-  c.restore();
-}
+// ---------------------------------------------------------------- care: hand, brush, sponge (care.js)
+const care = createCare({ stage, pet, getCam: () => cam });
 for (const b of document.querySelectorAll('[data-care]')) {
   b.addEventListener('click', () => {
-    tool = b.dataset.care;
+    care.tool = b.dataset.care === 'bath' ? 'soap' : b.dataset.care;
     for (const o of document.querySelectorAll('[data-care]')) o.setAttribute('aria-pressed', String(o === b));
   });
 }
@@ -117,11 +79,7 @@ const DOING = {
   shy_away: 'hiding shyly', petted: 'being petted by a hand, eyes closed, happy',
 };
 function doing() {
-  if (caring()) {
-    return care.kind === 'brush' ? 'being brushed with a hairbrush, fur getting fluffy, eyes closed and content'
-      : care.on ? 'getting a bath: water pouring over it, wet fur, soap bubbles all over' : 'wet and covered in soap bubbles after a bath';
-  }
-  return DOING[brain.job] || '';
+  return care.describe() || DOING[brain.job] || '';
 }
 // every dream session starts from the same spot, so the AI's starting picture and the game line up
 function startPose() {
@@ -129,7 +87,7 @@ function startPose() {
   brain.command({ action: 'sit' });
   Object.assign(world.ball, { x: 0.75, y: 0.13, z: 1.75, vx: 0, vy: 0, vz: 0, held: null });
   world.treats.length = 0;
-  care.kind = null;
+  care.clear();
   // settle into the sit at once (a second of the game, worked out instantly), so the still start frame is a real sit
   for (let i = 0; i < 60; i++) { brain.update(1 / 60); pet.update(1 / 60); }
   pet.lookAt = 'camera';
@@ -147,11 +105,60 @@ const PRESETS = [
   ['Storybook', 'storybook watercolor illustration: a fluffy cream bunny in a cozy room, soft paper texture, gentle colors'],
   ['Anime', 'anime cel-shaded scene: a cute white bunny in a bright cozy room, clean line art'],
 ];
-function draw(t) {
-  render(ctx, cam, t);
+// ---------------------------------------------------------------- dream mode, character only: the layers
+// back: the room (your empty-room picture, pip-room.jpg, when it's there; the 3D room until then)
+// middle: the AI's Pip, keyed off its green, cut to Pip's real outline, with a soft shadow under it
+// front: foam, bubbles, hearts and the tool in your hand, stuck to Pip as the AI shows it (a moment ago)
+const keyer = makeKeyer();
+const roomPic = new Image();
+let roomReady = false;
+roomPic.onload = () => { roomReady = true; };
+roomPic.src = 'pip-room.jpg';
+const rigs = []; // the bunny's recent poses, to match the AI's delay
+let maskCam = null;
+function rigAt(t) {
+  let r = rigs[rigs.length - 1];
+  for (let i = rigs.length - 1; i >= 0; i--) { r = rigs[i]; if (rigs[i].at <= t) break; }
+  return r?.rig || pet.rig;
+}
+function drawLayered(video, now) {
+  const c = ctx;
+  if (roomReady) c.drawImage(roomPic, 0, 0, cam.W, cam.H);
+  else paint(c, cam, { noBunny: true });
+  if (!keyer.measured && dream.lag != null) keyer.delay = dream.lag;
+  keyer.probe(video, now);
+  const then = rigAt(now - keyer.delay);
+  // soft shadow on the floor under Pip
+  const sh = cam.p(then.shadow.x, then.shadow.y, then.shadow.z), r = then.shadow.r * sh.s;
+  const g = c.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r);
+  g.addColorStop(0, 'rgba(110, 72, 40, 0.32)');
+  g.addColorStop(1, 'rgba(110, 72, 40, 0)');
+  c.fillStyle = g;
+  c.beginPath(); c.ellipse(sh.x, sh.y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
+  // Pip's outline as the game had it then, blurred a touch so the cut-out is a little bigger and soft
+  const m = keyer.mask, mc = keyer.mctx;
+  if (!maskCam || maskCam.W !== m.width) maskCam = makeCamera(m.width, m.height);
+  mc.setTransform(1, 0, 0, 1, 0, 0);
+  mc.clearRect(0, 0, m.width, m.height);
+  mc.filter = 'blur(3px)';
+  paint(mc, maskCam, { only: 'bunny', clear: true, rig: then });
+  mc.filter = 'none';
+  const keyed = keyer.draw(video);
+  if (keyed) c.drawImage(keyed, 0, 0, cam.W, cam.H);
+  stage.poseAt(then); // foam sits where the AI's Pip is
+  overlays(c, cam);
+}
+function draw(t, now = performance.now()) {
+  rigs.push({ at: now, rig: pet.rig });
+  while (rigs.length && now - rigs[0].at > 3000) rigs.shift();
+  const b = pet.rig.body.c, q = cam.p(b.x, b.y, b.z);
+  keyer?.record(now, q.x / cam.W, q.y / cam.H);
+  const video = keyer && dream.layer;
+  if (video) drawLayered(video, now);
+  else render(ctx, cam, t);
   dream.frame(t);
 }
-const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: 'pip3d.dream.start', name: 'Pip', presets: PRESETS, defaultAnchor: 'pip-start.jpg' });
+const dream = initDream({ render, makeCamera, focus: () => pet.pos, doing, startPose, anchorKey: 'pip3d.dream.start', name: 'Pip', presets: PRESETS, defaultAnchor: 'pip-start.jpg', charLayer: { defaultAnchor: 'pip-char.jpg' } });
 requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- your hands
@@ -170,18 +177,18 @@ canvas.addEventListener('pointerdown', (e) => {
     world.ball.held = 'you';
     drag = { kind: 'ball', samples: [] };
     canvas.style.cursor = 'grabbing';
-  } else if (pet.hit(cam, x, y)) {
+  } else if (care.press(x, y)) {
     drag = { kind: 'pet' };
-    pet.pettedBy = 'you';
-    if (tool !== 'hand') Object.assign(care, { kind: tool, on: true });
   } else {
     const f = cam.floor(x, y);
     if (f) dropTreat(world, f.x, f.z);
   }
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return;
   const [x, y] = local(e);
+  care.move(x, y);
+  canvas.style.cursor = drag?.kind === 'ball' ? 'grabbing' : drag?.kind === 'pet' || (!drag && stage.pick(cam, x, y)) ? 'none' : '';
+  if (!drag) return;
   if (drag.kind === 'ball') {
     const f = cam.floor(x, y, 0.35) || { x: world.ball.x, z: 3.9 };
     const b = world.ball;
@@ -190,10 +197,9 @@ canvas.addEventListener('pointermove', (e) => {
     b.y = Math.max(0.35, heightAt(world, b.x, b.z) + b.r);
     drag.samples.push({ x: b.x, z: b.z, t: performance.now() });
     if (drag.samples.length > 6) drag.samples.shift();
-  } else {
-    pet.pettedBy = pet.hit(cam, x, y) ? 'you' : null;
   }
 });
+canvas.addEventListener('pointerleave', () => { if (!drag) care.leave(); });
 function release() {
   if (!drag) return;
   if (drag.kind === 'ball') {
@@ -208,8 +214,7 @@ function release() {
     }
     canvas.style.cursor = '';
   }
-  pet.pettedBy = null;
-  if (care.on) { care.on = false; care.until = performance.now() + (care.kind === 'bath' ? 4000 : 600); }
+  if (drag.kind === 'pet') care.release();
   drag = null;
 }
 canvas.addEventListener('pointerup', release);
@@ -274,4 +279,5 @@ fetch('/api/brain')
   });
 
 // for checks from the outside
-window.__pet = { pet, brain, world, get cam() { return cam; } };
+window.__pet = { pet, brain, world, care, doing, keyer, get dream() { return dream; }, get cam() { return cam; } };
+window.__render = render; // for tests

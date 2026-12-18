@@ -11,6 +11,8 @@ import { ROOM, CAMERA_POS } from './world.js';
 import { HEAD_R, EAR_LEN, K } from './bunny.js';
 
 const M = (x, y, z) => new THREE.Vector3(-x, y, z);
+/** The flat green behind the bunny in dream mode's character layer (keyed out again afterwards). */
+export const GREEN = 0x00b140;
 const MV = (v) => M(v.x, v.y, v.z);
 const FUR = 0xfffaf0, FUR_SHADE = 0xe9d6bd, EAR_PINK = 0xf6b6b2;
 
@@ -354,7 +356,7 @@ export function makeStage(world, bunny) {
   }
 
   // ---------------------------------------------------------------- every frame: move things to where the game has them
-  function sync() {
+  function sync(r = bunny.rig) {
     ballMesh.position.copy(M(ball.x, ball.y, ball.z));
     ballMesh.rotation.z = -ball.spin;
     ballShadow.position.copy(M(ball.x, 0.005 + (Math.abs(ball.x - box.x) < box.w / 2 && Math.abs(ball.z - box.z) < box.d / 2 ? box.h : 0), ball.z));
@@ -368,7 +370,6 @@ export function makeStage(world, bunny) {
       if (t) { g.position.copy(M(t.x, t.y + 0.02, t.z)); g.rotation.y = t.rot; }
     });
 
-    const r = bunny.rig;
     if (!r) return;
     const UPV = { x: 0, y: 1, z: 0 };
     orient(body, r.body.f, r.body.u, r.body.c, r.body.r[0], r.body.r[1], r.body.r[2]);
@@ -386,8 +387,8 @@ export function makeStage(world, bunny) {
       ears[i].quaternion.setFromRotationMatrix(mat);
     });
     r.feet.forEach((f, i) => {
-      if (f.kind === 'back') orient(feet[i], f.f, UPV, f.p, 0.085 * K, 0.035 * K, 0.05 * K);
-      else orient(feet[i], f.f, UPV, f.p, 0.045 * K, 0.035 * K, 0.04 * K);
+      if (f.kind === 'back') orient(feet[i], f.f, f.up || UPV, f.p, 0.085 * K, 0.035 * K, 0.05 * K);
+      else orient(feet[i], f.f, f.up || UPV, f.p, 0.045 * K, 0.035 * K, 0.04 * K);
     });
     tail.position.copy(MV(r.tail));
     tail.scale.setScalar(0.055 * K);
@@ -398,7 +399,49 @@ export function makeStage(world, bunny) {
     shadow.scale.setScalar(Math.max(0.45, 1 - r.shadow.lift * 1.5));
   }
 
-  return { scene, roomG, thingsG, bunnyG, sync };
+  // ---------------------------------------------------------------- touching the bunny
+  // Which part of the bunny is under the screen point, and where exactly: the part, the point and its surface
+  // direction in that part's own coordinates (so something stuck there, like foam, moves with the bunny).
+  const ray = new THREE.Raycaster(), pickCam = new THREE.PerspectiveCamera(), ndc = new THREE.Vector2();
+  pickCam.position.set(CAMERA_POS.x, CAMERA_POS.y, CAMERA_POS.z);
+  pickCam.lookAt(CAMERA_POS.x, CAMERA_POS.y, CAMERA_POS.z + 10);
+  pickCam.updateMatrixWorld();
+  const earMeshes = ears.map((g) => g.children[0]);
+  const pickable = [head, body, ...haunches, ...feet, tail, ...earMeshes];
+  function pick(cm, sx, sy) {
+    const near = 0.05;
+    pickCam.projectionMatrix.makePerspective((-cm.cx / cm.F) * near, ((cm.W - cm.cx) / cm.F) * near, (cm.cy / cm.F) * near, ((cm.cy - cm.H) / cm.F) * near, near, 40);
+    pickCam.projectionMatrixInverse.copy(pickCam.projectionMatrix).invert();
+    ndc.set((sx / cm.W) * 2 - 1, -(sy / cm.H) * 2 + 1);
+    sync();
+    bunnyG.updateMatrixWorld(true);
+    ray.setFromCamera(ndc, pickCam);
+    const hit = ray.intersectObjects(pickable, false)[0];
+    if (!hit) return null;
+    const obj = hit.object, local = obj.worldToLocal(hit.point.clone());
+    let zone = 'back';
+    if (obj === head || earMeshes.includes(obj)) zone = 'head';
+    else if (obj === body) {
+      // body's own frame: x points to the nose, y up the back, z to the side. The middle of the chest and the underside are belly.
+      const v = local.clone().normalize();
+      if ((v.x > 0.45 && Math.abs(v.z) < 0.6) || v.y < -0.45) zone = 'belly'; // the sides count as back
+    }
+    const n = hit.face ? hit.face.normal.clone() : local.clone().normalize();
+    return { zone, obj, local, n, at: { x: -hit.point.x, y: hit.point.y, z: hit.point.z } };
+  }
+  /** Where a point stuck to a part (from pick) is now, in world.js coordinates, and whether it faces the camera. */
+  const tmp = new THREE.Vector3(), tmpN = new THREE.Vector3(), nm = new THREE.Matrix3();
+  function locate(obj, local, n) {
+    tmp.copy(local).applyMatrix4(obj.matrixWorld);
+    nm.getNormalMatrix(obj.matrixWorld);
+    tmpN.copy(n).applyMatrix3(nm).normalize();
+    const toCam = new THREE.Vector3(CAMERA_POS.x, CAMERA_POS.y, CAMERA_POS.z).sub(tmp).normalize();
+    return { x: -tmp.x, y: tmp.y, z: tmp.z, facing: tmpN.dot(toCam) };
+  }
+  /** Pose the bunny meshes from a rig (a past one, for dream mode's delay) and refresh their world matrices. */
+  function poseAt(r) { sync(r); bunnyG.updateMatrixWorld(true); }
+
+  return { scene, roomG, thingsG, bunnyG, bunnyShadow: shadow, sync, pick, locate, poseAt };
 }
 
 // ---------------------------------------------------------------- drawing into a 2D canvas
@@ -435,7 +478,22 @@ export function makePainter(stage) {
   return function paint(c, cm, opts = {}) {
     if (c.canvas.width !== w || c.canvas.height !== h) { w = c.canvas.width; h = c.canvas.height; renderer.setSize(w, h, false); }
     frustum(c, cm);
-    stage.sync();
+    stage.sync(opts.rig);
+    if (opts.only === 'bunny' || opts.noBunny) {
+      // only = 'bunny': the bunny alone, on flat green (dream mode's character layer) or on nothing (opts.clear, a mask)
+      // noBunny: the room and its things without the bunny (the backdrop behind the AI's bunny)
+      const solo = opts.only === 'bunny';
+      stage.roomG.visible = stage.thingsG.visible = !solo;
+      stage.bunnyG.visible = solo;
+      stage.bunnyShadow.visible = !solo;
+      if (solo && opts.clear) renderer.setClearAlpha(0);
+      else { renderer.setClearColor(solo ? GREEN : 0xefe2d2, 1); }
+      renderer.render(stage.scene, camera);
+      shoot(c);
+      stage.roomG.visible = stage.thingsG.visible = stage.bunnyG.visible = stage.bunnyShadow.visible = true;
+      renderer.setClearColor(0xefe2d2, 1);
+      return;
+    }
     if (!opts.guide) {
       renderer.setClearAlpha(1);
       renderer.render(stage.scene, camera);
