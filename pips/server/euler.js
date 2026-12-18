@@ -15,6 +15,24 @@ export function expiryMs(v, fallback) {
   return fallback;
 }
 
+/** Euler's reason for refusing a request, with the fields it named. Leaves out any 'input' values it echoes. */
+export function eulerWhy(body) {
+  if (!body || typeof body !== 'object') return '';
+  const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+  const parts = [];
+  if (typeof body.message === 'string') parts.push(clean(body.message, 160));
+  for (const list of [body.detail, body.details, body.errors, body.issues, body.data]) {
+    if (!Array.isArray(list)) continue;
+    for (const e of list.slice(0, 6)) {
+      if (!e || typeof e !== 'object') continue;
+      const where = Array.isArray(e.loc) ? e.loc.join('.') : Array.isArray(e.path) ? e.path.join('.') : clean(e.field || e.property || '', 60);
+      parts.push(`${clean(where, 80)}: ${clean(e.msg || e.message || e.type || '', 120)}`);
+    }
+  }
+  if (typeof body.detail === 'string') parts.push(clean(body.detail, 200));
+  return parts.join(' | ').slice(0, 600);
+}
+
 /** Make the Euler dependency: { jwt({ username, uid }) -> { jwt, expiresAt } }. */
 export function createEuler(env = process.env, fetchImpl = globalThis.fetch, now = Date.now) {
   return {
@@ -45,8 +63,7 @@ export function createEuler(env = process.env, fetchImpl = globalThis.fetch, now
       try { body = await res.json(); } catch {}
       if (!res.ok || !body || typeof body.token !== 'string' || !body.token) {
         // Euler's own message says what it didn't like (it never contains the key)
-        const why = body && typeof body.message === 'string' ? body.message.replace(/[\u0000-\u001f]/g, ' ').slice(0, 300) : '';
-        console.warn('[euler] JWT request failed with status', res.status, why);
+        console.warn('[euler] JWT request failed with status', res.status, eulerWhy(body));
         throw new PublicError(502, 'TikTok chat is not available right now. Please try again soon.');
       }
       return { jwt: body.token, expiresAt: expiryMs(body.config?.expiresAt, now() + 3600_000) };

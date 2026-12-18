@@ -224,4 +224,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   console.log(`pips dev site: http://localhost:${PORT}  (sign in with any email; payments are pretend)`);
   console.log(env.ANTHROPIC_API_KEY ? 'Claude key: found. Your pip answers chat with real Claude.' : 'Claude key: not found, so your pip uses built-in replies.');
   console.log(env.EULER_API_KEY && env.EULER_ACCOUNT_ID ? 'TikTok keys: found. Real TikTok LIVE chat is on.' : 'TikTok keys: not found, so TikTok chat is off (Twitch chat needs no keys).');
+  if (env.EULER_ACCOUNT_ID && !/^\d+$/.test(String(env.EULER_ACCOUNT_ID).trim())) {
+    console.log('  Heads up: your EULER_ACCOUNT_ID should be just a number (the account ID on your Euler Stream dashboard),');
+    console.log(`  but the saved one is ${String(env.EULER_ACCOUNT_ID).trim().length} characters with letters or symbols in it. Save it again.`);
+  }
+  if (env.ANTHROPIC_API_KEY && !String(env.ANTHROPIC_API_KEY).trim().startsWith('sk-ant-api')) {
+    console.log('  Heads up: your Claude key should start with sk-ant-api. The saved one does not, so replies may fail.');
+  }
 }
