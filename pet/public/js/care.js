@@ -22,9 +22,9 @@ export function createCare({ stage, pet, getCam }) {
     foam: [], // { obj, local, n, r, born, pop }
     bubbles: [], // { x, y, z, vx, vy, vz, r, t, life, popT }
     tufts: [], // { x, y, z, vx, vy, vz, t, life, rot }
-    lastScrub: 0, // when the sponge last touched Pip
-    brushedAt: 0, // when the brush last touched Pip
-    shookAt: 0,
+    lastScrub: -1e9, // when the sponge last touched Pip
+    brushedAt: -1e9, // when the brush last touched Pip
+    shookAt: -1e9,
   };
   let prev = null, travel = 0;
 
@@ -238,8 +238,10 @@ export function createCare({ stage, pet, getCam }) {
   }
 
   // ---------------------------------------------------------------- words for the AI
-  care.describe = (now = performance.now()) => {
+  // alone: words for character-only dream mode, where the AI sees only Pip: what Pip's body does, no hand or tools
+  care.describe = (now = performance.now(), alone = false) => {
     const zone = pet.touchZone, t = pet.touch;
+    if (alone) return describeAlone(zone, t, now);
     if (pet.shake > 0) return 'shaking its whole body hard to fling the soap foam off, soap bubbles flying everywhere around it';
     if (zone && (t || care.down)) {
       const tool = t?.tool || care.tool;
@@ -258,6 +260,21 @@ export function createCare({ stage, pet, getCam }) {
     if (now - care.shookAt < 2500) return 'fluffy and clean after shaking off the soap, a few bubbles still floating around it';
     return '';
   };
+  function describeAlone(zone, t, now) {
+    if (pet.shake > 0) return 'shaking its whole body hard, ears flapping, white soap foam flying off';
+    if (zone && (t || care.down)) {
+      const tool = t?.tool || care.tool;
+      const pose = zone === 'head' ? 'head bowed down, ears folded back, eyes closed, blissful'
+        : zone === 'back' ? 'lying flat and stretched out long, back arched up, eyes closed, blissful'
+          : 'rolled over onto its back with its paws in the air, tummy up, wiggling happily';
+      if (tool === 'brush') return `${pose}, its fur fluffing up`;
+      if (tool === 'soap') return `${pose}, thick white soap foam on its fur`;
+      return pose;
+    }
+    if (care.foam.length > 20) return 'patches of thick white soap foam on its fur';
+    if (now - care.brushedAt < 3000) return 'freshly brushed, fur extra soft and fluffy';
+    return '';
+  }
   care.clear = () => { care.foam.length = 0; care.bubbles.length = 0; care.tufts.length = 0; care.release(); };
   return care;
 }

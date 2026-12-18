@@ -95,8 +95,18 @@ const DOING = {
   hop_on_box: 'sitting on top of the cardboard box', spin: 'spinning around happily', zoomies: 'running around excitedly',
   shy_away: 'hiding shyly', petted: 'being petted by a hand, eyes closed, happy',
 };
+// the same, for character-only dream mode: the AI only sees Pip on green, so the words name no room, objects or
+// tools (the game draws those itself), only what Pip's body is doing
+const DOING_ALONE = {
+  idle: 'standing calmly', sit: 'sitting up and looking at the viewer', look_at_you: 'tilting its head, listening', wander: 'hopping along',
+  sniff_around: 'sniffing, nose twitching', come_to_you: 'hopping toward the viewer', beg: 'sitting up tall on its back feet, begging sweetly',
+  eat: 'eating, head down, chewing', eatTreat: 'nibbling a little carrot', sleep: 'curled up asleep, eyes closed', play_ball: 'playful, bouncing',
+  fetch: 'carrying something small in its mouth', hop_on_box: 'sitting up tall', spin: 'spinning around happily', zoomies: 'hopping around excitedly',
+  shy_away: 'shy, ears down', petted: 'eyes closed, happy, ears folded back',
+};
+const alone = () => !!$('dream-char')?.checked;
 function doing() {
-  return care.describe() || DOING[brain.job] || '';
+  return care.describe(performance.now(), alone()) || (alone() ? DOING_ALONE : DOING)[brain.job] || '';
 }
 // every dream session starts from the same spot, so the AI's starting picture and the game line up
 function startPose() {
@@ -111,16 +121,25 @@ function startPose() {
 }
 // styles for the bunny (dream mode's buttons)
 const BUN = 'a round chubby cream-white bunny with long pink-lined ears, big black shiny eyes, rosy blush cheeks and a cotton tail';
+// each style: [button, words for the whole scene, words for the character alone (character-only dream mode)]
 const PRESETS = [
   // the default: austin's finished picture of the scene (public/pip-start.jpg), described so every session aims for it
-  ["Pip's home", `Pip's home: a warm hand-drawn chibi illustration. A round chubby cream-white bunny sits on a rug in the middle of the room, with long upright ears with soft pink insides, big shiny dark eyes, rosy blush cheeks, a tiny pink nose, small front paws tucked at its chest, and soft brown outlines. A small cozy room seen straight on: cream and beige vertical striped wallpaper on the back and side walls; a window in the middle of the back wall showing blue sky, small white clouds and green hills, with cream curtains on a wooden rod; a small potted green plant in the back left corner; a small cream bowl of kibble with an orange stripe on the left; a taped cardboard box on the right; a coral and white striped ball beside the box; a cream rug with a pink-orange border; a round cream donut-shaped pet bed in the front left; light honey-colored wooden plank floor. Golden afternoon sunlight streams in, casting soft window-shaped light patches across the floor and walls and soft gentle shadows. Flat warm pastel colors, gentle paper texture, calm and cozy`],
-  ['2D chibi', `cute hand-drawn 2D chibi illustration of ${BUN}, soft dark brown outlines, flat pastel colors, cozy warm room, gentle paper texture`],
-  ['Real bunny', 'photorealistic: a fluffy white bunny with pink ears in a cozy sunlit living room, wooden floor, a cream rug, a coral ball, a cardboard box, natural light'],
-  ['3D film', `3D animated film still: ${BUN}, in a cozy room, soft global illumination`],
-  ['Claymation', 'claymation stop-motion scene: a little clay bunny in a handmade clay room, fingerprint texture, soft studio lighting'],
-  ['Crochet', 'everything is crocheted yarn: an amigurumi bunny in a knitted room, wool textures, soft light'],
-  ['Storybook', 'storybook watercolor illustration: a fluffy cream bunny in a cozy room, soft paper texture, gentle colors'],
-  ['Anime', 'anime cel-shaded scene: a cute white bunny in a bright cozy room, clean line art'],
+  ["Pip's home", `Pip's home: a warm hand-drawn chibi illustration. A round chubby cream-white bunny sits on a rug in the middle of the room, with long upright ears with soft pink insides, big shiny dark eyes, rosy blush cheeks, a tiny pink nose, small front paws tucked at its chest, and soft brown outlines. A small cozy room seen straight on: cream and beige vertical striped wallpaper on the back and side walls; a window in the middle of the back wall showing blue sky, small white clouds and green hills, with cream curtains on a wooden rod; a small potted green plant in the back left corner; a small cream bowl of kibble with an orange stripe on the left; a taped cardboard box on the right; a coral and white striped ball beside the box; a cream rug with a pink-orange border; a round cream donut-shaped pet bed in the front left; light honey-colored wooden plank floor. Golden afternoon sunlight streams in, casting soft window-shaped light patches across the floor and walls and soft gentle shadows. Flat warm pastel colors, gentle paper texture, calm and cozy`,
+    `Pip: a warm hand-drawn chibi illustration of ${BUN}, long upright ears with soft pink insides, a tiny pink nose, small front paws, soft brown outlines, lit by warm golden afternoon sunlight. Flat warm pastel colors, gentle paper texture`],
+  ['2D chibi', `cute hand-drawn 2D chibi illustration of ${BUN}, soft dark brown outlines, flat pastel colors, cozy warm room, gentle paper texture`,
+    `cute hand-drawn 2D chibi illustration of ${BUN}, soft dark brown outlines, flat pastel colors, gentle paper texture`],
+  ['Real bunny', 'photorealistic: a fluffy white bunny with pink ears in a cozy sunlit living room, wooden floor, a cream rug, a coral ball, a cardboard box, natural light',
+    'photorealistic: a fluffy white bunny with pink ears, soft fur, soft natural light'],
+  ['3D film', `3D animated film still: ${BUN}, in a cozy room, soft global illumination`,
+    `3D animated film character: ${BUN}, soft lighting`],
+  ['Claymation', 'claymation stop-motion scene: a little clay bunny in a handmade clay room, fingerprint texture, soft studio lighting',
+    'claymation stop-motion: a little cream clay bunny with pink ears, fingerprint texture, soft studio lighting'],
+  ['Crochet', 'everything is crocheted yarn: an amigurumi bunny in a knitted room, wool textures, soft light',
+    'a crocheted amigurumi bunny made of soft cream yarn with pink ears, wool texture, soft light'],
+  ['Storybook', 'storybook watercolor illustration: a fluffy cream bunny in a cozy room, soft paper texture, gentle colors',
+    'storybook watercolor illustration of a fluffy cream bunny with pink ears, soft paper texture, gentle colors'],
+  ['Anime', 'anime cel-shaded scene: a cute white bunny in a bright cozy room, clean line art',
+    'anime cel-shaded cute white bunny with pink ears, clean line art'],
 ];
 // ---------------------------------------------------------------- dream mode, character only: the layers
 // back: the room (austin's empty-room picture, pip-room.jpg, with the ball and treats drawn by the game; the 3D room

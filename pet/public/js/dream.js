@@ -78,7 +78,13 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     for (const id of ['dream-guide', 'dream-close']) if ($(id)) $(id).disabled = charOnly();
   }
   syncCharUI();
-  $('dream-char')?.addEventListener('change', () => { loadAnchor(); showAnchor(); syncCharUI(); });
+  $('dream-char')?.addEventListener('change', () => {
+    loadAnchor();
+    showAnchor();
+    syncCharUI();
+    const now = $('dream-prompt').value.trim();
+    if (STYLES.some((st) => st[1] === now || st[2] === now)) $('dream-prompt').value = styleFor(chosen);
+  });
   let said = '', saidAt = 0; // the last words sent to the model mid-session
   let xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
@@ -107,11 +113,13 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       b.type = 'button';
       b.textContent = name;
       b.setAttribute('aria-pressed', String(i === chosen));
-      b.addEventListener('click', () => { chosen = i; $('dream-prompt').value = STYLES[i][1]; renderPresets(); if (rt) apply(); });
+      b.addEventListener('click', () => { chosen = i; $('dream-prompt').value = styleFor(i); renderPresets(); if (rt) apply(); });
       $('dream-presets').append(b);
     });
   }
-  $('dream-prompt').value = STYLES[0][1];
+  // the words for a style: the character-only version when that mode is on and the style has one
+  function styleFor(i) { return charOnly() && STYLES[i][2] ? STYLES[i][2] : STYLES[i][1]; }
+  $('dream-prompt').value = styleFor(0);
   renderPresets();
 
   fetch('/api/dream')
@@ -549,12 +557,12 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     Promise.resolve(rt.setPrompt(text)).catch(() => {});
   }
   const seedFor = (text) => { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 2147483647; };
-  const style = () => $('dream-prompt').value.trim() || STYLES[0][1];
+  const style = () => $('dream-prompt').value.trim() || styleFor(chosen);
   // what's happening goes first, so the model weighs it most; then the look
   const prompt = () => {
     const now = $('dream-context').checked ? doing() : '';
     const act = now ? `Right now the character is ${now}. ` : '';
-    if (charOnly()) return KEEP_CHAR + act + (STYLES[chosen]?.[2] && style() === STYLES[chosen][1] ? STYLES[chosen][2] : style()) + '. Only the character is drawn; everything around it stays plain flat green.';
+    if (charOnly()) return KEEP_CHAR + act + style() + '. Only the character is drawn; everything around it stays plain flat green.';
     return KEEP + act + style();
   };
 
