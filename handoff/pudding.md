@@ -75,7 +75,10 @@ bug is fixed: each page has its own key).
 **Starting picture (2026-12-17):** austin made one in Midjourney from the start frame (`pet/art/pip-start-frame.png` +
 `bunny-reference.png`, `--ar 20:11`). It's built in as Pip's default (`public/pip-start.jpg`, original at
 `pet/art/pip-start-midjourney.png`) through `initDream({ defaultAnchor })`; a picture he uploads, or a saved one, takes
-its place. Next: a live Eden session to see if the dream holds the look.
+its place. Replaced the same evening by his final, sunlit version, **"Pip's home"** (`pet/art/pip-home.png`): austin
+calls it the perfect final image; the goal is bringing exactly this to life. "Pip's home" is also the first and default
+style in Pip's style list, a full written description of that scene so every session aims for it (the same words always
+get the same seed). Next: a live Eden session to see if the dream holds the look.
 
 Higgsfield: on hold (austin, 2026-12-17).
 
