@@ -53,8 +53,25 @@ function paint(c, cm, opts) {
 }
 function render(c, cm, t, opts = {}) {
   if (opts.charOnly) { paint(c, cm, { only: 'bunny' }); return; } // dream mode's character layer: Pip alone on green
-  paint(c, cm, opts); // with guide: the room dimmed, the bunny at full brightness, for the AI
+  if (roomReady && !opts.guide) {
+    // austin's painted room is the room; the game draws the ball, treats and Pip over it
+    painted(c, cm, pet.rig, () => paint(c, cm, { only: 'bunny', clear: true }));
+  } else paint(c, cm, opts); // the 3D room (if the picture is missing, or for the dimmed guide view)
   overlays(c, cm);
+}
+// the painted room, the ball and treats behind Pip, Pip's shadow, Pip (drawn by drawPip), then what's in front of Pip
+function painted(c, cm, rig, drawPip) {
+  const splitZ = rig.body.c.z;
+  c.drawImage(roomPic, 0, 0, cm.W, cm.H);
+  paint(c, cm, { only: 'moving', front: false, splitZ });
+  const sh = cm.p(rig.shadow.x, rig.shadow.y, rig.shadow.z), r = rig.shadow.r * sh.s * Math.max(0.45, 1 - rig.shadow.lift * 1.5);
+  const g = c.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r);
+  g.addColorStop(0, 'rgba(110, 72, 40, 0.32)');
+  g.addColorStop(1, 'rgba(110, 72, 40, 0)');
+  c.fillStyle = g;
+  c.beginPath(); c.ellipse(sh.x, sh.y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
+  drawPip();
+  paint(c, cm, { only: 'moving', front: true, splitZ });
 }
 // hearts, notes and zzz float up as flat 2D stickers; then foam, bubbles, fluff and the tool in your hand
 function overlays(c, cm) {
@@ -126,30 +143,21 @@ function drawLayered(video, now) {
   const c = ctx;
   if (!keyer.measured && dream.lag != null) keyer.delay = dream.lag;
   keyer.probe(video, now);
-  const then = rigAt(now - keyer.delay), splitZ = then.body.c.z;
-  if (roomReady) {
-    // the painted room, then the ball and treats that are behind Pip (the ones in front come after Pip)
-    c.drawImage(roomPic, 0, 0, cam.W, cam.H);
-    paint(c, cam, { only: 'moving', front: false, splitZ });
-  } else paint(c, cam, { noBunny: true });
-  // soft shadow on the floor under Pip
-  const sh = cam.p(then.shadow.x, then.shadow.y, then.shadow.z), r = then.shadow.r * sh.s;
-  const g = c.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r);
-  g.addColorStop(0, 'rgba(110, 72, 40, 0.32)');
-  g.addColorStop(1, 'rgba(110, 72, 40, 0)');
-  c.fillStyle = g;
-  c.beginPath(); c.ellipse(sh.x, sh.y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
-  // Pip's outline as the game had it then, blurred a touch so the cut-out is a little bigger and soft
-  const m = keyer.mask, mc = keyer.mctx;
-  if (!maskCam || maskCam.W !== m.width) maskCam = makeCamera(m.width, m.height);
-  mc.setTransform(1, 0, 0, 1, 0, 0);
-  mc.clearRect(0, 0, m.width, m.height);
-  mc.filter = 'blur(3px)';
-  paint(mc, maskCam, { only: 'bunny', clear: true, rig: then });
-  mc.filter = 'none';
-  const keyed = keyer.draw(video);
-  if (keyed) c.drawImage(keyed, 0, 0, cam.W, cam.H);
-  if (roomReady) paint(c, cam, { only: 'moving', front: true, splitZ });
+  const then = rigAt(now - keyer.delay);
+  const drawPip = () => {
+    // Pip's outline as the game had it then, blurred a touch so the cut-out is a little bigger and soft
+    const m = keyer.mask, mc = keyer.mctx;
+    if (!maskCam || maskCam.W !== m.width) maskCam = makeCamera(m.width, m.height);
+    mc.setTransform(1, 0, 0, 1, 0, 0);
+    mc.clearRect(0, 0, m.width, m.height);
+    mc.filter = 'blur(3px)';
+    paint(mc, maskCam, { only: 'bunny', clear: true, rig: then });
+    mc.filter = 'none';
+    const keyed = keyer.draw(video);
+    if (keyed) c.drawImage(keyed, 0, 0, cam.W, cam.H);
+  };
+  if (roomReady) painted(c, cam, then, drawPip);
+  else { paint(c, cam, { noBunny: true }); drawPip(); }
   stage.poseAt(then); // foam sits where the AI's Pip is
   overlays(c, cam);
 }
