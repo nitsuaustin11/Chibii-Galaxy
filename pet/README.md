@@ -137,3 +137,14 @@ when the session ends. Xmax bills from the moment it connects. In character-only
 `public/pip-ref.png` (Pip alone on white, sent by its public GitHub address: Xmax storage refuses uploads from a page on localhost) with "replace the character in the video with the character in the reference
 image"; otherwise the starting picture is sent as a style reference. `XMAX_REGION=china` for a key made on the China
 site (the server also tries the other region by itself), `XMAX_RATE` = dollars per point for the cost meter.
+
+
+## Eden Game (test)
+
+Two more choices in Dream mode's Model list: **Eden Game 5B** and **Eden Game 14B**. These are different from the
+others: no video goes in. The model runs one of its own little games (cat, puppy, herding, snowball…) from a scene
+description and an opening picture, and you steer it with the keyboard (WASD or arrows, space to jump, Q/E to look).
+Pip's own animation does not drive them. Settings: which game, autopilot, the words (the game's own scene plus our
+style, or our style only), score and buttons hidden or drawn, speed (best picture / faster / fastest) and "narrate the
+action". Switching game or pressing Restart round stays in the same session. 5B: about $0.0035 a second; 14B: about
+$0.01 a second; 10 seconds minimum each.

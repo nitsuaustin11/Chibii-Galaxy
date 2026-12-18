@@ -12,15 +12,25 @@ let W = 1280, H = 704, FPS = 24; // the picture each model wants, set by useMode
 const SIZES = {
   'vast/eden-live-5b-video': [1280, 704, 24],
   'vast/eden-live-14b-video': [832, 480, 16],
+  'vast/eden-live-5b-game': [1280, 704, 24],
+  'vast/eden-live-14b-game': [832, 480, 16],
   'decart/lucy-2-6/realtime': [1280, 720, 30],
   'decart/lucy-2-5/realtime': [1280, 720, 30],
   decart: [1280, 704, 30], // Lucy Restyle 2 straight from Decart
 };
-const NAMES = { 'vast/eden-live-5b-video': 'Eden Live 5B (cheapest, fastest)', 'vast/eden-live-14b-video': 'Eden Live 14B (sharper, slower)' };
+const NAMES = {
+  'vast/eden-live-5b-video': 'Eden Live 5B (cheapest, fastest)', 'vast/eden-live-14b-video': 'Eden Live 14B (sharper, slower)',
+  'vast/eden-live-5b-game': 'Eden Game 5B (the AI runs the game)', 'vast/eden-live-14b-game': 'Eden Game 14B (the AI runs the game, sharper)',
+};
+// Eden's "game" versions take no video: the model runs one of its own games, steered with commands
+const isGame = (app) => /^vast\/eden-live-.*-game$/.test(app);
+const GAME_KEYS = { KeyW: 'forward', ArrowUp: 'forward', KeyS: 'backward', ArrowDown: 'backward', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', KeyF: 'fire', KeyQ: 'look_left', KeyE: 'look_right', Digit1: 'ability_1', Digit2: 'ability_2', Digit3: 'ability_3', Digit4: 'ability_4' };
 const isEden = (app) => app.startsWith('vast/eden-live');
 // Xmax models live in the same Model list as 'xmax:<model>'
 const isXmax = (app) => app.startsWith('xmax:');
 const XMAX_NAMES = { 'xmax:x2.2-flash': 'Xmax X2.2 Flash (cheapest, 720p)', 'xmax:x2.2': 'Xmax X2.2 (sharper)' };
+// the page's own pictures, by public web address (short, so they fit any "picture" slot)
+const RAW = 'https://raw.githubusercontent.com/nitsuaustin11/Chibii-Galaxy/claude/intelligent-heisenberg-pogd49/pet/public/';
 const EDEN_MIN = 10; // Eden Live bills at least 10 seconds a session
 const PRESETS = [
   ['2D chibi', 'cute hand-drawn 2D chibi illustration: soft dark brown outlines, flat pastel colors, rosy blush cheeks, simple cozy room, gentle paper texture'],
@@ -50,7 +60,15 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   const STYLES = presets;
   // Character only (charLayer given and its box ticked): the AI is sent just the character on flat green, and the
   // page lays what comes back over its own room. Each mode keeps its own starting picture.
-  const charOnly = () => !!(charLayer && $('dream-char')?.checked);
+  let genAt = 0, xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
+  // Eden Game: the game's own scene description (from "configured") keeps the game's layout; our style sets the look
+  let gameScene = '';
+  const gameWords = () => {
+    const look = style();
+    if ($('dream-game-words')?.value === 'replace' || !gameScene) return look.slice(0, 2000);
+    return `${gameScene.trim().replace(/\.?$/, '.')} Visual style: ${look}`.slice(0, 2000);
+  };
+  const charOnly = () => !!(charLayer && $('dream-char')?.checked) && !isGame(falApp); // the game versions draw everything themselves
   const key = () => anchorKey + (charOnly() ? '.char' : '');
   const $ = (id) => document.getElementById(id);
   const video = $('dream-video'), stage = $('stage'), tag = $('dream-tag');
@@ -78,6 +96,12 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     for (const id of ['dream-guide', 'dream-close']) if ($(id)) $(id).disabled = charOnly();
   }
   syncCharUI();
+  // the game versions' own options (which game, autopilot) only show for them
+  function syncGameUI() {
+    for (const id of ['dream-game-row', 'dream-game-row2']) if ($(id)) $(id).hidden = !isGame(falApp);
+    syncCharUI();
+  }
+  syncGameUI();
   $('dream-char')?.addEventListener('change', () => {
     loadAnchor();
     showAnchor();
@@ -86,7 +110,6 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     if (STYLES.some((st) => st[1] === now || st[2] === now)) $('dream-prompt').value = styleFor(chosen);
   });
   let said = '', saidAt = 0; // the last words sent to the model mid-session
-  let genAt = 0, xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- the picture sent to the model
   let zoom = 1, pan = null;
@@ -141,7 +164,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
         if (xmax) for (const m of Object.keys(XMAX_NAMES)) pick.add(new Option(XMAX_NAMES[m], m));
         if (!s.provider) falApp = 'xmax:x2.2-flash';
         pick.value = falApp;
-        pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); showAnchor(); } });
+        pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); showAnchor(); syncGameUI(); } });
         $('dream-model-row').hidden = false;
       }
       useModel();
@@ -195,7 +218,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     meter('Connecting… (the first frames take a few seconds)');
     try {
       const sdk = isXmax(falApp) ? null : await import('/vendor/decart.js');
-      const useAnchor = anchor && ((provider === 'fal' && isEden(falApp)) || isXmax(falApp)) && anchor.size === `${W}x${H}`;
+      const useAnchor = anchor && ((provider === 'fal' && isEden(falApp)) || isXmax(falApp)) && (anchor.size === `${W}x${H}` || isGame(falApp));
       if (useAnchor) {
         // frame the room the way the starting picture was made, and put Pudding where it was
         if ($('dream-close')) $('dream-close').checked = anchor.close;
@@ -355,13 +378,28 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   // with one (made from your character art), every session starts from the same look.
   async function openEden({ createFalClient, wma }, start) {
     const client = createFalClient({ proxyUrl: '/api/fal/proxy' });
-    const configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false, seed: seedFor(style()) };
-    if (start) configure.image_url = start;
+    const game = isGame(falApp);
+    let configure;
+    if (game) {
+      gameScene = '';
+      configure = {
+        type: 'configure', game: $('dream-game')?.value || 'cat', hud: $('dream-hud')?.value || 'none',
+        autopilot: !!$('dream-autopilot')?.checked, seed: seedFor(style()),
+        dynamic_prompt: $('dream-narrate')?.checked ?? true, condition_capture: $('dream-capture')?.value || 'output',
+      };
+      // "replace": our words from the start. "add our look": the game's own scene first, our look sent once we know it
+      if ($('dream-game-words')?.value === 'replace') configure.prompt = gameWords();
+      // the opening picture: by web address when it's one of the page's own (a few characters), else shrunk under 60,000
+      if (start) configure.image_url = anchor?.builtIn && defaultAnchor ? RAW + defaultAnchor : start.length < 60000 ? start : await asSmallDataUrl(await (await fetch(start)).blob());
+    } else {
+      configure = { type: 'configure', prompt: prompt(), enable_prompt_expansion: false, seed: seedFor(style()) };
+      if (start) configure.image_url = start;
+    }
     state = 'connecting';
     detail = 'negotiating';
     const handle = client.realtime.open(wma(falApp), {
       receive: ['video'],
-      localStream: stream,
+      ...(game ? {} : { localStream: stream }), // the game versions take no video in
       negotiationTimeoutMs: CONNECT_WAIT * 1000,
       onMedia: (s) => { video.srcObject = s; detail = 'video arriving'; show(); video.play?.().catch(() => {}); },
       onData: (raw) => {
@@ -372,9 +410,25 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
           if (m.retryable) meter(`Eden Live hiccup: ${modelSaid} (retrying)`); else stop(`Eden Live said: ${modelSaid}`, true);
         } else if (m?.type === 'stats') {
           if (typeof m.billable_units === 'number') billed = m.billable_units;
-          perf = { lag: m.latency_ms, fps: m.generation_fps, keep: m.realtime_factor };
+          perf = { ...perf, lag: m.latency_ms, fps: m.generation_fps, keep: m.realtime_factor, input: m.input_latency_ms, gen: m.generate_ms, render: m.render_ms, words: m.prompt_ms, chunk: m.chunk_ms, piped: m.pipelined };
+        } else if (m?.type === 'pong') {
+          const ts = m.ts ?? m.client_ts;
+          if (typeof ts === 'number') perf = { ...perf, rtt: performance.now() - ts };
+        } else if (m?.type === 'prompt_applied' || m?.type === 'reset_applied') {
+          busy = false;
+          if (m.type === 'reset_applied' && m.game) learn(m.game);
+          if (m.type === 'reset_applied') note('Game', 'round restarted');
+          flush();
         }
-        else if (m?.type === 'configured') { detail = 'configured'; paint(); }
+        else if (m?.type === 'configured') {
+          detail = 'configured';
+          busy = false;
+          if (m.game) learn(m.game);
+          if (game && $('dream-game-words')?.value !== 'replace' && gameScene) { said = gameWords(); queue(said); note('Update', said); }
+          flush();
+          paint();
+        } else if (m?.type === 'controls_state' && game) learnControls(m.controls);
+        else if (m?.type === 'session_info') note('Session', JSON.stringify(m.info || {}).slice(0, 300));
         else if (m?.type === 'stream_exhausted') stop('Eden Live ended the stream.');
       },
       onDiagnostic: (d) => {
@@ -389,12 +443,79 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       },
       onError: (e) => stop(modelSaid ? `Eden Live said: ${modelSaid}` : e?.message || 'fal reported an error.', true),
     });
+    // World updates (configure, reset, prompt) go one at a time: each waits for the model's "applied" reply
+    let busy = true, waiting = null;
+    const queue = (msg) => { waiting = msg; flush(); };
+    const flush = () => {
+      if (busy || !waiting) return;
+      const msg = typeof waiting === 'string' ? { type: 'prompt', prompt: waiting.slice(0, 2000) } : waiting;
+      waiting = null;
+      busy = true;
+      try { handle.send(msg); } catch { busy = false; }
+    };
+    // what the game says about itself: its scene description (kept, with our look added), its controls
+    const holds = new Map(); // command -> held (true) or tapped (false)
+    const learnControls = (list) => {
+      holds.clear();
+      const shown = [];
+      for (const c of list || []) {
+        if (!c.command) continue; // only controls with a command can be pressed
+        holds.set(c.command, c.hold !== false);
+        shown.push(`${c.label} (${c.key})`);
+      }
+      if (shown.length) note('Controls', shown.join(', '));
+    };
+    const learn = (g) => {
+      gameScene = g.prompt || '';
+      note('Game', `${g.title || g.id}: ${g.description || ''}${g.instructions?.length ? ` · ${[].concat(g.instructions).join(' ')}` : ''}`);
+      if (g.prompt) note('Game scene', g.prompt);
+      if (g.controls) learnControls(g.controls);
+    };
     handle.send(configure); // queued until the control channel opens
-    note('Start', configure.prompt, `seed ${configure.seed}${start ? ', with the starting picture' : ', no starting picture'}`);
+    note('Start', configure.prompt, `${game ? `game "${configure.game}"${configure.autopilot ? ', autopilot' : ''}, ` : ''}seed ${configure.seed}${start ? ', with the starting picture' : ', no starting picture'}`);
+    // the game versions: your keyboard is the controller (WASD or arrows to move, space to jump, Q/E to look round)
+    let offKeys = () => {};
+    if (game) {
+      const held = new Set();
+      const report = (pressed) => { try { handle.send({ type: 'commands', active: [...held].filter((c) => holds.get(c) !== false), activated: pressed ? [pressed] : [] }); } catch { /* closed */ } };
+      const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '');
+      const down = (e) => {
+        const cmd = GAME_KEYS[e.code];
+        if (!cmd || typing(e) || !firstFrameAt) return;
+        e.preventDefault();
+        if (!held.has(cmd)) { held.add(cmd); report(cmd); }
+      };
+      const up = (e) => { const cmd = GAME_KEYS[e.code]; if (cmd && held.delete(cmd)) report(null); };
+      const blur = () => { if (held.size) { held.clear(); report(null); } };
+      addEventListener('keydown', down);
+      addEventListener('keyup', up);
+      addEventListener('blur', blur);
+      // how long a message takes to reach the model and come back (shown next to the other speed numbers)
+      const ping = setInterval(() => { try { handle.send({ type: 'ping', ts: performance.now() }); } catch { /* closed */ } }, 3000);
+      // switching game or restarting the round stays in the same session (no new 10-second minimum)
+      const restart = () => {
+        if (!firstFrameAt) return;
+        gameScene = '';
+        const msg = { type: 'reset', game: $('dream-game')?.value || null, seed: seedFor(style()), hud: $('dream-hud')?.value || 'none', autopilot: !!$('dream-autopilot')?.checked, dynamic_prompt: $('dream-narrate')?.checked ?? true, condition_capture: $('dream-capture')?.value || 'output' };
+        if ($('dream-game-words')?.value === 'replace') msg.prompt = gameWords();
+        queue(msg);
+        note('Game', `restarting${msg.game ? ` with "${msg.game}"` : ''}`);
+      };
+      const switched = () => restart();
+      $('dream-game')?.addEventListener('change', switched);
+      $('dream-restart')?.addEventListener('click', restart);
+      offKeys = () => {
+        removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('blur', blur);
+        clearInterval(ping);
+        $('dream-game')?.removeEventListener('change', switched);
+        $('dream-restart')?.removeEventListener('click', restart);
+      };
+      meter('Eden Game: use WASD or the arrow keys to move, space to jump, Q/E to look around.');
+    }
     return {
-      setPrompt: (text) => handle.send({ type: 'prompt', prompt: text }),
+      setPrompt: (text) => { if (game) queue(text); else handle.send({ type: 'prompt', prompt: text }); },
       setImage: async () => {}, // Eden keeps its starting picture for the whole session
-      disconnect: () => { try { handle.send({ type: 'stop' }); } catch { /* closing anyway */ } return handle.close(); },
+      disconnect: () => { offKeys(); try { handle.send({ type: 'stop' }); } catch { /* closing anyway */ } return handle.close(); },
     };
   }
 
@@ -415,7 +536,6 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     // The reference picture goes by web address. Xmax's own upload is refused from a page on your Mac (their storage
     // only accepts uploads from approved sites), so the page's pictures are used from the public GitHub copy, and the
     // upload is only tried for a picture that has no web address (one you picked yourself).
-    const RAW = 'https://raw.githubusercontent.com/nitsuaustin11/Chibii-Galaxy/claude/intelligent-heisenberg-pogd49/pet/public/';
     let ref;
     if (charOnly() && charLayer?.reference) ref = RAW + charLayer.reference;
     else if (anchor?.builtIn && defaultAnchor) ref = RAW + defaultAnchor;
@@ -579,6 +699,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   const prompt = () => {
     const now = $('dream-context').checked ? doing() : '';
     const act = now ? `Right now the character is ${now}. ` : '';
+    if (isGame(falApp)) return gameWords(); // the game draws its own world: its scene, in our look
     if (charOnly()) return KEEP_CHAR + act + style() + '. Only the character is drawn; everything around it stays plain flat green.';
     return KEEP + act + style();
   };
@@ -753,6 +874,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     if (typeof perf.lag === 'number') bits.push(`${(perf.lag / 1000).toFixed(1)} s behind`);
     if (typeof perf.fps === 'number') bits.push(`${Math.round(perf.fps)} fps`);
     if (typeof perf.keep === 'number' && perf.keep < 0.95) bits.push(`keeping up ${Math.round(perf.keep * 100)}%`);
+    if (typeof perf.input === 'number') bits.push(`keys show up after ${(perf.input / 1000).toFixed(1)} s`);
+    if (typeof perf.rtt === 'number') bits.push(`network ${Math.round(perf.rtt)} ms`);
     return bits.length ? ` · ${bits.join(', ')}` : '';
   };
   const STEPS = { negotiating: 'asking fal for a session', 'ice-gathering': 'preparing the video link', configured: 'style set, waiting for the first picture', new: 'setting up the video link', connecting: 'connecting the video link', connected: 'linked, waiting for the first picture', 'video arriving': 'first picture on its way' };

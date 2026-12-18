@@ -27,10 +27,13 @@ const DREAM_MINUTES = Math.min(10, Math.max(0.5, Number(process.env.DREAM_MINUTE
 const DREAM_SESSIONS = Math.min(50, Math.max(1, Number(process.env.DREAM_SESSIONS) || 10));
 const EDEN_APP = 'vast/eden-live-5b-video';
 const EDEN_14B = 'vast/eden-live-14b-video'; // sharper, slower, $0.01 a second
-const EDEN_APPS = [EDEN_APP, EDEN_14B];
+// the "game" versions: no video goes in; the model runs one of its own little games (there's a cat and a puppy
+// one) from a description and an opening picture, steered by forward/left/jump-style commands
+const EDEN_GAME = 'vast/eden-live-5b-game', EDEN_GAME_14B = 'vast/eden-live-14b-game';
+const EDEN_APPS = [EDEN_APP, EDEN_14B, EDEN_GAME, EDEN_GAME_14B];
 // the page picks one; nothing else is reachable with the key. Eden Live is cheapest (about $0.0035 a second)
-const FAL_APPS = [EDEN_APP, EDEN_14B, 'decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime'];
-const RATES = { [EDEN_APP]: 0.0035, [EDEN_14B]: 0.01 };
+const FAL_APPS = [EDEN_APP, EDEN_14B, EDEN_GAME, EDEN_GAME_14B, 'decart/lucy-2-6/realtime', 'decart/lucy-2-5/realtime'];
+const RATES = { [EDEN_APP]: 0.0035, [EDEN_14B]: 0.01, [EDEN_GAME]: 0.0035, [EDEN_GAME_14B]: 0.01 };
 const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };

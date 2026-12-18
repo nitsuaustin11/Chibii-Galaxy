@@ -48,6 +48,28 @@
         <div class="presets" id="dream-presets" role="group" aria-label="Style presets"></div>
         <label class="small" for="dream-prompt">Style</label>
         <textarea id="dream-prompt" rows="5" maxlength="1500"></textarea>
+        <div class="row gap" id="dream-game-row" hidden>
+          <label class="small">Game <select id="dream-game">
+            <option value="cat" selected>cat</option><option value="puppy">puppy</option><option value="herding">herding</option>
+            <option value="snowball">snowball</option><option value="drone">drone</option><option value="desert">desert</option>
+            <option value="deepwater">deepwater</option><option value="freeze">freeze</option><option value="pulse">pulse</option>
+            <option value="spiders">spiders</option><option value="kaiju">kaiju</option><option value="arcadeduel">arcadeduel</option>
+          </select></label>
+          <label class="check"><input type="checkbox" id="dream-autopilot" checked> Autopilot (it plays itself until you press a key)</label>
+          <button type="button" id="dream-restart">Restart round</button>
+        </div>
+        <div class="row gap" id="dream-game-row2" hidden>
+          <label class="small">Words <select id="dream-game-words">
+            <option value="add" selected>Game's scene + our style</option><option value="replace">Our style only</option>
+          </select></label>
+          <label class="small">Score and buttons <select id="dream-hud">
+            <option value="none" selected>hidden (clean picture)</option><option value="baked">drawn in the video</option>
+          </select></label>
+          <label class="small">Speed <select id="dream-capture">
+            <option value="output" selected>best picture</option><option value="encoder">faster</option><option value="encoder_half">fastest</option>
+          </select></label>
+          <label class="check"><input type="checkbox" id="dream-narrate" checked> Narrate the action (better match, a little slower)</label>
+        </div>
         <label class="check"><input type="checkbox" id="dream-char" checked> Character only (the AI draws just Pip; the room stays put)</label>
         <label class="check"><input type="checkbox" id="dream-guide"> Help the AI see Pip (dim the room, keep Pip bright)</label>
         <label class="check"><input type="checkbox" id="dream-context" checked> Tell the AI what Pip is doing (petting, bath, napping…)</label>

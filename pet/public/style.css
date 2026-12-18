@@ -74,3 +74,5 @@ textarea { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 12p
 .filebtn { font-weight: 700; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--card); color: var(--ink); cursor: pointer; display: inline-block; }
 .filebtn:hover { background: #f4ede3; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#dream-game-row, #dream-game-row2 { flex-wrap: wrap; align-items: center; }
+#dream-game-row2 .check { flex-basis: 100%; }
