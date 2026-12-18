@@ -92,6 +92,11 @@ get the same seed). Next: a live Eden session to see if the dream holds the look
   of the chest, underside) → turns side-on and rolls onto its back. Strokes drag the body on a spring. Brush throws
   fluff; soap sticks foam to the fur where you scrub (moves with Pip), bubbles rise; after ~5.5 s Pip shakes it off.
 - Words for the AI come from `care.describe()` and go **first** in the prompt; updates are sent within 0.7 s.
+- Character-only mode has its own words (austin, 2026-12-18): each style's third entry in `PRESETS` describes Pip alone
+  (shown in the Style box when the mode is on), `DOING_ALONE` and `care.describe(now, true)` name only what Pip's body
+  does: no room, objects, hand, brush or sponge, which the game draws on top.
+- The painted room (`pip-room.jpg`) is the room all the time on Pip's page, not only in dream mode.
+- Xmax reference pictures go by their public GitHub address: Xmax storage refuses uploads from a page on localhost.
 
 **Xmax (2026-12-18):** second live video service, under Model in dream mode when `XMAX_API_KEY` is in `pet/.env`
 (see pet/README "Xmax"). Temporary per-session keys with a points cap from `/api/xmax-key`, switched off via
