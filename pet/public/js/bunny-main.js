@@ -106,7 +106,8 @@ const PRESETS = [
   ['Anime', 'anime cel-shaded scene: a cute white bunny in a bright cozy room, clean line art'],
 ];
 // ---------------------------------------------------------------- dream mode, character only: the layers
-// back: the room (your empty-room picture, pip-room.jpg, when it's there; the 3D room until then)
+// back: the room (austin's empty-room picture, pip-room.jpg, with the ball and treats drawn by the game; the 3D room
+// if the picture is missing)
 // middle: the AI's Pip, keyed off its green, cut to Pip's real outline, with a soft shadow under it
 // front: foam, bubbles, hearts and the tool in your hand, stuck to Pip as the AI shows it (a moment ago)
 const keyer = makeKeyer();
@@ -123,11 +124,14 @@ function rigAt(t) {
 }
 function drawLayered(video, now) {
   const c = ctx;
-  if (roomReady) c.drawImage(roomPic, 0, 0, cam.W, cam.H);
-  else paint(c, cam, { noBunny: true });
   if (!keyer.measured && dream.lag != null) keyer.delay = dream.lag;
   keyer.probe(video, now);
-  const then = rigAt(now - keyer.delay);
+  const then = rigAt(now - keyer.delay), splitZ = then.body.c.z;
+  if (roomReady) {
+    // the painted room, then the ball and treats that are behind Pip (the ones in front come after Pip)
+    c.drawImage(roomPic, 0, 0, cam.W, cam.H);
+    paint(c, cam, { only: 'moving', front: false, splitZ });
+  } else paint(c, cam, { noBunny: true });
   // soft shadow on the floor under Pip
   const sh = cam.p(then.shadow.x, then.shadow.y, then.shadow.z), r = then.shadow.r * sh.s;
   const g = c.createRadialGradient(sh.x, sh.y, 0, sh.x, sh.y, r);
@@ -145,6 +149,7 @@ function drawLayered(video, now) {
   mc.filter = 'none';
   const keyed = keyer.draw(video);
   if (keyed) c.drawImage(keyed, 0, 0, cam.W, cam.H);
+  if (roomReady) paint(c, cam, { only: 'moving', front: true, splitZ });
   stage.poseAt(then); // foam sits where the AI's Pip is
   overlays(c, cam);
 }

@@ -84,7 +84,7 @@ get the same seed). Next: a live Eden session to see if the dream holds the look
 - Dream mode on Pip's page has **Character only** (on by default): the AI gets just Pip on flat green (`render(..., {charOnly})`),
   its own starting picture (`public/pip-char.jpg`, austin's bunny cut out of "Pip's home" onto green) and a prompt that
   keeps the background green. The page keys the result (`public/js/keyer.js`: WebGL green key x the game's blurred
-  outline of Pip) and lays it over the room: `public/pip-room.jpg` (austin's empty-room picture, **not in yet**) or
+  outline of Pip) and lays it over the room: `public/pip-room.jpg` (austin's empty-room picture; original `pet/art/pip-room.png`) with the ball and treats drawn by the game in front of or behind Pip by depth, or
   the 3D room until then. The AI runs late, so the outline, shadow and foam use Pip's pose from that long ago
   (`rigs` history; delay from Eden's `latency_ms`, then measured by matching the game's and the AI's bunny paths).
 - Care (`public/js/care.js`): hand / brush / soap under the pointer; `stage.pick` finds head / back / belly.

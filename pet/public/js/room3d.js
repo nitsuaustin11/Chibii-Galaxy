@@ -171,7 +171,8 @@ function paintFace(g, key) {
 export function makeStage(world, bunny) {
   const scene = new THREE.Scene();
   const roomG = new THREE.Group(), thingsG = new THREE.Group(), bunnyG = new THREE.Group();
-  scene.add(roomG, thingsG, bunnyG);
+  const movingG = new THREE.Group(); // the ball and treats: the things that move (drawn over a painted room picture)
+  scene.add(roomG, thingsG, bunnyG, movingG);
   const { x0, x1, z0, z1, wallH } = ROOM;
 
   // room: floor, walls, skirting, window
@@ -289,9 +290,9 @@ export function makeStage(world, bunny) {
   thingsG.add(bedShadow);
 
   const ballMesh = inked(new THREE.SphereGeometry(ball.r, 32, 20), toon(0xffffff, { map: ballTex() }), 0.006);
-  thingsG.add(ballMesh);
+  movingG.add(ballMesh);
   const ballShadow = blobShadow(ball.r * 1.6);
-  thingsG.add(ballShadow);
+  movingG.add(ballShadow);
 
   const carrotMat = toon(0xf29a4a, { shade: 0xd9772f }), leafy = toon(0x8cc47a);
   const treats = [];
@@ -305,7 +306,7 @@ export function makeStage(world, bunny) {
     l.position.x = -0.07;
     g.add(l);
     g.visible = false;
-    thingsG.add(g);
+    movingG.add(g);
     treats.push(g);
   }
 
@@ -367,6 +368,7 @@ export function makeStage(world, bunny) {
     treats.forEach((g, i) => {
       const t = world.treats[i];
       g.visible = !!t;
+      g.userData.z = t ? t.z : 0;
       if (t) { g.position.copy(M(t.x, t.y + 0.02, t.z)); g.rotation.y = t.rot; }
     });
 
@@ -441,7 +443,8 @@ export function makeStage(world, bunny) {
   /** Pose the bunny meshes from a rig (a past one, for dream mode's delay) and refresh their world matrices. */
   function poseAt(r) { sync(r); bunnyG.updateMatrixWorld(true); }
 
-  return { scene, roomG, thingsG, bunnyG, bunnyShadow: shadow, sync, pick, locate, poseAt };
+  ballShadow.userData.back = true;
+  return { scene, roomG, thingsG, bunnyG, movingG, ballMesh, bunnyShadow: shadow, sync, pick, locate, poseAt };
 }
 
 // ---------------------------------------------------------------- drawing into a 2D canvas
@@ -479,18 +482,34 @@ export function makePainter(stage) {
     if (c.canvas.width !== w || c.canvas.height !== h) { w = c.canvas.width; h = c.canvas.height; renderer.setSize(w, h, false); }
     frustum(c, cm);
     stage.sync(opts.rig);
+    if (opts.only === 'moving') {
+      // just the ball and treats, on nothing: behind the bunny (front: false) or in front of it (front: true)
+      stage.roomG.visible = stage.thingsG.visible = stage.bunnyG.visible = false;
+      const kids = stage.movingG.children, was = kids.map((k) => k.visible);
+      for (const k of kids) {
+        const z = k === stage.ballMesh ? k.position.z : k.userData.back ? Infinity : k.userData.z ?? k.position.z;
+        k.visible = k.visible && (opts.front ? z < opts.splitZ : z >= opts.splitZ);
+      }
+      renderer.setClearAlpha(0);
+      renderer.render(stage.scene, camera);
+      shoot(c);
+      kids.forEach((k, i) => { k.visible = was[i]; });
+      stage.roomG.visible = stage.thingsG.visible = stage.bunnyG.visible = true;
+      renderer.setClearColor(0xefe2d2, 1);
+      return;
+    }
     if (opts.only === 'bunny' || opts.noBunny) {
       // only = 'bunny': the bunny alone, on flat green (dream mode's character layer) or on nothing (opts.clear, a mask)
       // noBunny: the room and its things without the bunny (the backdrop behind the AI's bunny)
       const solo = opts.only === 'bunny';
-      stage.roomG.visible = stage.thingsG.visible = !solo;
+      stage.roomG.visible = stage.thingsG.visible = stage.movingG.visible = !solo;
       stage.bunnyG.visible = solo;
       stage.bunnyShadow.visible = !solo;
       if (solo && opts.clear) renderer.setClearAlpha(0);
       else { renderer.setClearColor(solo ? GREEN : 0xefe2d2, 1); }
       renderer.render(stage.scene, camera);
       shoot(c);
-      stage.roomG.visible = stage.thingsG.visible = stage.bunnyG.visible = stage.bunnyShadow.visible = true;
+      stage.roomG.visible = stage.thingsG.visible = stage.movingG.visible = stage.bunnyG.visible = stage.bunnyShadow.visible = true;
       renderer.setClearColor(0xefe2d2, 1);
       return;
     }
@@ -510,11 +529,11 @@ export function makePainter(stage) {
     c.fillStyle = 'rgba(28, 22, 36, 0.62)';
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.restore();
-    stage.roomG.visible = stage.thingsG.visible = false;
+    stage.roomG.visible = stage.thingsG.visible = stage.movingG.visible = false;
     renderer.setClearAlpha(0);
     renderer.render(stage.scene, camera);
     shoot(c);
-    stage.roomG.visible = stage.thingsG.visible = true;
+    stage.roomG.visible = stage.thingsG.visible = stage.movingG.visible = true;
   };
 }
 
