@@ -125,6 +125,18 @@ Higgsfield: on hold (austin, 2026-12-17); later that night he OK'd a test under 
 of his bunny (Rodin 2.5 Fast and IDOL Max Turbo, 3 credits each). Not downloaded: the workspace can't reach
 Higgsfield's file host.
 
+## Eden Game 5B / 14B added to test (2026-12-18)
+- Model list now has `vast/eden-live-5b-game` and `vast/eden-live-14b-game`. No video goes in: the model runs its own
+  built-in game (cat, puppy, herding, …), steered by WASD/arrows/space/Q/E. Pip's animation does not drive it.
+- From the fal docs (PDF austin sent): `configured` returns the game's own scene `prompt`, controls (label, key, hold,
+  command), instructions, actions. We keep the game's scene and add "Visual style: …" (or style only, a setting).
+  World updates (configure/reset/prompt) are queued one at a time, each waiting for its `…applied` reply.
+  Tap controls (hold:false) go only in `activated`. `image_url` uses the public GitHub address for built-in pictures,
+  else a shrunk data URL under 60,000 chars. Settings: hud none/baked, condition_capture output/encoder/encoder_half
+  (speed), dynamic_prompt (narrate the action; adds a little latency). Switching game / Restart round uses `reset`
+  inside the same session (no new 10 s minimum). Ping every 3 s; stats show input latency and network time.
+- Not yet tried live. Cost: 5B ~$0.0035/s, 14B ~$0.01/s, 10 s minimum.
+
 ## Old: waiting on austin (art), for the dropped 2D sprite approach
 
 - **10 Midjourney sheets** (5 poses per action) and **2 room pictures** (16:9 edits) from the prompts he was given.
