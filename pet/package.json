@@ -14,6 +14,7 @@
     "@anthropic-ai/sdk": "^1.21.0",
     "@decartai/sdk": "^0.3.0",
     "@fal-ai/client": "^1.11.0",
+    "@xmaxai/web-sdk": "^2.2.1",
     "esbuild": "^0.25.12",
     "three": "^0.187.0"
   }

@@ -18,6 +18,9 @@ const SIZES = {
 };
 const NAMES = { 'vast/eden-live-5b-video': 'Eden Live 5B (cheapest, fastest)', 'vast/eden-live-14b-video': 'Eden Live 14B (sharper, slower)' };
 const isEden = (app) => app.startsWith('vast/eden-live');
+// Xmax models live in the same Model list as 'xmax:<model>'
+const isXmax = (app) => app.startsWith('xmax:');
+const XMAX_NAMES = { 'xmax:x2.2-flash': 'Xmax X2.2 Flash (cheapest, 720p)', 'xmax:x2.2': 'Xmax X2.2 (sharper)' };
 const EDEN_MIN = 10; // Eden Live bills at least 10 seconds a session
 const PRESETS = [
   ['2D chibi', 'cute hand-drawn 2D chibi illustration: soft dark brown outlines, flat pastel colors, rosy blush cheeks, simple cozy room, gentle paper texture'],
@@ -37,6 +40,8 @@ const REASONS = {
 };
 
 // Every prompt starts with this, so the model restyles what it sees instead of inventing a new scene.
+const XMAX_CHAR = 'Replace the character in the video with the character in the reference image. ';
+const XMAX_STYLE = 'Change the video to the style of the reference image. ';
 const KEEP_CHAR = 'Restyle this exact video of a single character on a plain flat green background. Keep the background solid flat green with nothing else in it, and keep the character\'s exact position, size, pose and movement; only change how the character looks. ';
 const KEEP = 'Restyle this exact video. Keep the same camera, framing, layout and the character\'s exact pose and movement; only change the look. ';
 // The starting picture is kept in this browser, one per page (each page passes its own key).
@@ -75,7 +80,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   syncCharUI();
   $('dream-char')?.addEventListener('change', () => { loadAnchor(); showAnchor(); syncCharUI(); });
   let said = '', saidAt = 0; // the last words sent to the model mid-session
-  let provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
+  let xmax = null, provider = null, falApp = 'vast/eden-live-5b-video', baseRate = 0.02, rates = {}, billed = 0, modelSaid = '', perf = null;
 
   // ---------------------------------------------------------------- the picture sent to the model
   let zoom = 1, pan = null;
@@ -120,18 +125,22 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       if (s.app) falApp = s.app;
       if (s.rate) baseRate = s.rate;
       rates = s.rates || {};
-      if (s.provider === 'fal' && s.apps?.length) {
+      xmax = s.xmax ? { rate: s.xmaxRate, points: s.xmaxPoints } : null;
+      if ((s.provider === 'fal' && s.apps?.length) || xmax) {
         const pick = $('dream-model');
         pick.innerHTML = '';
-        for (const app of s.apps) pick.add(new Option(NAMES[app] || `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
+        if (s.provider === 'fal') for (const app of s.apps || []) pick.add(new Option(NAMES[app] || `Lucy ${app.split('/')[1].replace('lucy-', '').replace('-', '.')}`, app));
+        if (xmax) for (const m of Object.keys(XMAX_NAMES)) pick.add(new Option(XMAX_NAMES[m], m));
+        if (!s.provider) falApp = 'xmax:x2.2-flash';
         pick.value = falApp;
         pick.addEventListener('change', () => { if (!rt) { falApp = pick.value; useModel(); showAnchor(); } });
         $('dream-model-row').hidden = false;
       }
       useModel();
+      if (!s.key && xmax) { s.key = true; s.ready = true; }
       if (!s.key) { $('dream-status').textContent = 'add a key'; $('dream-start').disabled = true; meter('Put FAL_KEY in pet/.env and restart (see the README).'); return; }
       if (!s.ready) { $('dream-status').textContent = 'SDK missing'; $('dream-start').disabled = true; return; }
-      $('dream-status').textContent = `ready (${provider === 'fal' ? 'fal.ai' : 'Decart'}) · ${s.sessionsLeft} sessions left`;
+      $('dream-status').textContent = `ready (${[provider === 'fal' ? 'fal.ai' : provider ? 'Decart' : '', xmax ? 'Xmax' : ''].filter(Boolean).join(' + ')}) · ${s.sessionsLeft} sessions left`;
       canPicture = !!s.pictures;
       showAnchor();
     });
@@ -149,9 +158,9 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
 
   // size, frame rate and price follow the chosen model; the room on screen frames exactly like the picture sent
   function useModel() {
-    const eden = provider === 'fal' && isEden(falApp);
-    [W, H, FPS] = SIZES[provider === 'fal' ? falApp : 'decart'] || [1280, 704, 30];
-    RATE = provider === 'fal' && rates[falApp] ? rates[falApp] : baseRate;
+    const eden = provider === 'fal' && isEden(falApp) && !isXmax(falApp);
+    [W, H, FPS] = isXmax(falApp) ? [1280, 704, 30] : SIZES[provider === 'fal' ? falApp : 'decart'] || [1280, 704, 30];
+    RATE = isXmax(falApp) ? (xmax?.rate || 0.0017) * (xmax?.points?.[falApp.slice(5)] || 1) : provider === 'fal' && rates[falApp] ? rates[falApp] : baseRate;
     stage.style.aspectRatio = `${W} / ${H}`;
     dispatchEvent(new Event('resize'));
     for (const o of $('dream-length').options) {
@@ -177,8 +186,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     $('dream-start').disabled = true;
     meter('Connecting… (the first frames take a few seconds)');
     try {
-      const sdk = await import('/vendor/decart.js');
-      const useAnchor = anchor && provider === 'fal' && isEden(falApp) && anchor.size === `${W}x${H}`;
+      const sdk = isXmax(falApp) ? null : await import('/vendor/decart.js');
+      const useAnchor = anchor && ((provider === 'fal' && isEden(falApp)) || isXmax(falApp)) && anchor.size === `${W}x${H}`;
       if (useAnchor) {
         // frame the room the way the starting picture was made, and put Pudding where it was
         $('dream-close').checked = anchor.close;
@@ -207,7 +216,7 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       wallStart = performance.now();
       $('dream-model').disabled = true;
       let first = useAnchor ? anchor.img : null;
-      if (!first && frameAnchor && provider === 'fal' && isEden(falApp)) {
+      if (!first && frameAnchor && provider === 'fal' && isEden(falApp) && !isXmax(falApp)) {
         // the game already draws the final character: its own first frame (without the dimming) is the starting picture
         const still = document.createElement('canvas');
         still.width = W;
@@ -217,10 +226,10 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
       }
       clearLog();
       if (first && $('dream-start-img')) { $('dream-start-img').src = first; $('dream-start-img').hidden = false; }
-      rt = provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, first, file) : await openDecart(sdk, file);
+      rt = isXmax(falApp) ? await openXmax(first) : provider === 'fal' ? await (isEden(falApp) ? openEden : openFal)(sdk, first, file) : await openDecart(sdk, file);
       said = prompt(); // what the session started with; changes are sent from here on
       saidAt = performance.now();
-      if (!(provider === 'fal' && isEden(falApp))) note('Start', prompt());
+      if (!(provider === 'fal' && isEden(falApp)) && !isXmax(falApp)) note('Start', prompt());
       // the meter, and a backstop so a session never outlives its limit by much
       guard = setInterval(() => {
         if (!rt) return;
@@ -232,7 +241,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
           else paint();
           return;
         }
-        if (provider === 'fal') seconds = (now - firstFrameAt) / 1000; // fal sends no ticks: count from the first picture
+        if (isXmax(falApp)) seconds = (now - wallStart) / 1000; // Xmax bills from the moment it connects
+        else if (provider === 'fal') seconds = (now - firstFrameAt) / 1000; // fal sends no ticks: count from the first picture
         tell(now);
         paint();
         if (seconds >= cap || (now - firstFrameAt) / 1000 > cap + 20) stop(`Stopped at the ${fmt(cap)} limit.`);
@@ -379,6 +389,76 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
     };
   }
 
+  // Xmax: the page streams its own canvas (green Pip, or the whole room) and a reference picture: in character-only
+  // mode the character alone on white ("replace the character in the video with the one in the picture"),
+  // otherwise the starting picture as a style reference. The key is a temporary one from our own server, capped in
+  // time and points, and switched off when the session ends.
+  async function openXmax(first) {
+    const model = falApp.slice(5);
+    const r = await fetch(`/api/xmax-key?model=${encodeURIComponent(model)}&seconds=${cap}`, { method: 'POST' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The server would not start an Xmax session.');
+    const X = await import('/vendor/xmax/index.js');
+    const client = new X.XmaxClient(new X.XmaxConfiguration({ apiKey: j.apiKey, environment: j.environment === 'china' ? X.XmaxEnvironment.china : X.XmaxEnvironment.global }));
+    state = 'connecting';
+    detail = 'uploading the reference picture';
+    paint();
+    const refBlob = await (charOnly() && charLayer?.reference
+      ? fetch(charLayer.reference).then((x) => x.blob())
+      : first ? fetch(first).then((x) => x.blob()) : null);
+    const ref = refBlob ? (await client.createStorageService().uploadImage({ data: refBlob, fileName: charOnly() ? 'character.png' : 'scene.jpg' })).url : undefined;
+    const realtime = client.createRealtimeManager(new X.RealtimeConfiguration({ model }));
+    let local, hiddenView = null;
+    const words = () => (charOnly() ? XMAX_CHAR : ref ? XMAX_STYLE : '') + prompt();
+    try {
+      local = await realtime.createExternalVideoStream({ videoTrack: stream.getVideoTracks()[0], videoFormat: new X.RealtimeVideoFormat({ width: W, height: H, fps: FPS }) });
+      detail = 'connecting';
+      paint();
+      // the AI's picture: take the raw video track when the kit offers one; otherwise let the kit play it in a hidden
+      // view of its own and borrow that view's video
+      const useTrack = (t) => { if (t && video.srcObject?.getVideoTracks?.()[0] !== t) { video.srcObject = new MediaStream([t]); show(); video.play?.().catch(() => {}); } };
+      realtime.setRemoteMediaTracksListener?.((t) => useTrack(t?.videoTrack));
+      const remote = await realtime.startGeneration({ localStream: local, context: new X.RealtimeContext({ prompt: words(), referencePath: ref }) });
+      if (remote.videoTrack?.mediaStreamTrack) useTrack(remote.videoTrack.mediaStreamTrack);
+      if (!video.srcObject && remote.videoTrack) {
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:352px;';
+        document.body.append(box);
+        const view = new X.XmaxRealtimeVideoView();
+        view.attach(box);
+        view.track = remote.videoTrack;
+        for (let i = 0; i < 50 && !video.srcObject; i++) {
+          await new Promise((r) => setTimeout(r, 100));
+          const v = box.querySelector('video');
+          if (v?.srcObject) { video.srcObject = v.srcObject; show(); video.play?.().catch(() => {}); }
+        }
+        hiddenView = { box, view };
+      }
+      detail = 'video arriving';
+      show();
+      video.play?.().catch(() => {});
+      state = 'generating';
+      note('Start', words(), `Xmax ${model}${ref ? ', with a reference picture' : ''}, up to ${j.points} points`);
+    } catch (err) {
+      // never leave a half-open (billing) session behind
+      realtime.close().catch(() => {});
+      fetch('/api/xmax-end', { method: 'POST' }).catch(() => {});
+      throw new Error(`Xmax: ${err?.message || err}`);
+    }
+    let closed = false;
+    return {
+      setPrompt: (text) => realtime.startGeneration({ localStream: local, context: new X.RealtimeContext({ prompt: (charOnly() ? XMAX_CHAR : ref ? XMAX_STYLE : '') + text, referencePath: ref }) }),
+      setImage: async () => {},
+      disconnect: () => {
+        if (closed) return;
+        closed = true;
+        try { hiddenView?.view.detach(); hiddenView?.box.remove(); } catch { /* gone */ }
+        fetch('/api/xmax-end', { method: 'POST' }).catch(() => {});
+        return realtime.close().catch(() => {});
+      },
+    };
+  }
+
   // a picture small enough for Eden Live's reference slot (a data URL under about 45 KB)
   async function asSmallDataUrl(f) {
     const bmp = f instanceof Blob ? await createImageBitmap(f) : f;
@@ -410,8 +490,8 @@ export function initDream({ render, makeCamera, focus, doing = () => '', startPo
   function stop(why = 'Stopped.', bad = false) {
     if (stopping || (!rt && !stream)) return; // closing the connection can call back in here: do it once
     stopping = true;
-    let used = provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
-    if (provider === 'fal' && isEden(falApp) && (firstFrameAt || billed)) used = Math.max(used, billed, EDEN_MIN); // Eden bills 10 s minimum
+    let used = isXmax(falApp) && wallStart ? (performance.now() - wallStart) / 1000 : provider === 'fal' && firstFrameAt ? Math.max(seconds, (performance.now() - firstFrameAt) / 1000) : seconds;
+    if (provider === 'fal' && isEden(falApp) && !isXmax(falApp) && (firstFrameAt || billed)) used = Math.max(used, billed, EDEN_MIN); // Eden bills 10 s minimum
     seconds = 0;
     total += used;
     try { cleanup(); } finally { stopping = false; }

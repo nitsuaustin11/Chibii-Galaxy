@@ -93,6 +93,11 @@ get the same seed). Next: a live Eden session to see if the dream holds the look
   fluff; soap sticks foam to the fur where you scrub (moves with Pip), bubbles rise; after ~5.5 s Pip shakes it off.
 - Words for the AI come from `care.describe()` and go **first** in the prompt; updates are sent within 0.7 s.
 
+**Xmax (2026-12-18):** second live video service, under Model in dream mode when `XMAX_API_KEY` is in `pet/.env`
+(see pet/README "Xmax"). Temporary per-session keys with a points cap from `/api/xmax-key`, switched off via
+`/api/xmax-end`. Pricing (their docs): billed per second from connection, X2.2 1 point/s (about ¥0.0056/s), Flash
+0.5 point/s. Not yet tested against the real service (the workspace can't reach it): austin's first run is the test.
+
 Higgsfield: on hold (austin, 2026-12-17); later that night he OK'd a test under 10 credits: two image-to-3D models
 of his bunny (Rodin 2.5 Fast and IDOL Max Turbo, 3 credits each). Not downloaded: the workspace can't reach
 Higgsfield's file host.

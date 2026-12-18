@@ -126,3 +126,14 @@ perfectly still in its start pose (sitting in the middle, facing you), so every 
 starting picture. Then it carries on. To use your own starting picture (free): press **Save the start frame** (it
 downloads exactly what the model gets, 1280 x 704), make your picture from it, then pick it under **Use my own
 starting picture**. Every session then starts from it.
+
+## Xmax (a second live video service)
+
+Put `XMAX_API_KEY=uk-…` in `pet/.env` and restart: **Xmax X2.2 Flash** and **Xmax X2.2** appear under Model in dream
+mode. The page streams its canvas through Xmax's browser kit (`/vendor/xmax/`, from `node_modules/@xmaxai/web-sdk`);
+the real key stays in `.env`: for each session the server asks Xmax for a temporary key good for one session, a few
+minutes, and only as many points as the chosen length needs (X2.2 1 point a second, Flash half), then switches it off
+when the session ends. Xmax bills from the moment it connects. In character-only mode the reference picture is
+`public/pip-ref.png` (Pip alone on white) with "replace the character in the video with the character in the reference
+image"; otherwise the starting picture is sent as a style reference. `XMAX_REGION=china` for a key made on the China
+site (the server also tries the other region by itself), `XMAX_RATE` = dollars per point for the cost meter.

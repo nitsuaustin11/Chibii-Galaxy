@@ -35,6 +35,42 @@ const FAL_APP = FAL_APPS[0];
 const PROVIDER = process.env.DECART_API_KEY ? 'decart' : process.env.FAL_KEY ? 'fal' : null;
 const RATE = { decart: 0.01, fal: 0.02 };
 let dreamTokens = 0;
+
+// ---------------------------------------------------------------- Xmax (a second live video service, optional)
+// XMAX_API_KEY in pet/.env. The page never sees it: for each session this server asks Xmax for a temporary key that
+// only allows one session, expires soon after the chosen length, and carries a points cap, so a session can't run
+// up more than it was meant to. Billing is per second from the moment it connects: X2.2 1 point a second,
+// X2.2 Flash half. XMAX_RATE is the dollar price of one point (about $0.0017 at their published $6 an hour).
+const XMAX_KEY = process.env.XMAX_API_KEY || '';
+const XMAX_BASES = { global: 'https://api.xmax.cloud/open/api/v1', china: 'https://cloud.xmax.22duck.cn/open/api/v1' };
+let xmaxRegion = process.env.XMAX_REGION === 'china' ? 'china' : 'global';
+const XMAX_RATE = Number(process.env.XMAX_RATE) || 0.0017;
+const XMAX_POINTS = { 'x2.2': 1, 'x2.2-flash': 0.5 };
+let xmaxLast = null; // the last temporary key handed out, so it can be switched off when the session ends
+async function xmaxCall(method, pathPart, body, region = xmaxRegion) {
+  const r = await fetch(XMAX_BASES[region] + pathPart, {
+    method,
+    headers: { 'X-Api-Key': XMAX_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(12000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.success === false) { const e = new Error(j.message || `Xmax said ${r.status}`); e.code = j.code; e.status = r.status; throw e; }
+  return j.data;
+}
+async function xmaxTempKey(model, seconds) {
+  const rate = XMAX_POINTS[model] || 1;
+  const body = { expireSeconds: Math.round(seconds + 240), pointsLimit: Math.ceil((seconds + 60) * rate), temporaryApiKeySessionLimit: 1 };
+  try {
+    return { data: await xmaxCall('POST', '/temporary-api-key', body), region: xmaxRegion };
+  } catch (err) {
+    // a key made on the other region's site is refused here: try the other region once, and stay there if it works
+    const other = xmaxRegion === 'global' ? 'china' : 'global';
+    const data = await xmaxCall('POST', '/temporary-api-key', body, other).catch(() => { throw err; });
+    xmaxRegion = other;
+    return { data, region: other };
+  }
+}
 // The starting picture: your character art and the room's layout, redrawn once by an image model (FLUX.2 klein 4B
 // on fal, $0.01 a megapixel, so about 1¢ a picture). Dream mode then holds the video to that picture.
 const PICTURE_APP = 'fal-ai/flux-2/klein/4b/edit';
@@ -143,7 +179,7 @@ async function think(body) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const SECURITY = {
   // connect-src is wide for dream mode: Decart picks the streaming server for each session
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https: wss:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: wss:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
   'X-Content-Type-Options': 'nosniff',
 };
 
@@ -250,8 +286,40 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=3600', ...SECURITY });
     return fs.createReadStream(file).pipe(res);
   }
+  // the Xmax browser kit, straight from node_modules (its own files only)
+  const xm = url.pathname.match(/^\/vendor\/xmax\/((?:chunks\/)?[A-Za-z0-9._-]+\.js)$/);
+  if (xm) {
+    const file = path.join(here, 'node_modules', '@xmaxai', 'web-sdk', 'dist', 'browser', xm[1]);
+    if (!fs.existsSync(file)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Xmax kit missing: run npm install in the pet folder'); }
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'max-age=3600', ...SECURITY });
+    return fs.createReadStream(file).pipe(res);
+  }
+  if (url.pathname === '/api/xmax-key') {
+    if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+    if (!XMAX_KEY) return json(res, 503, { error: 'No Xmax key: add XMAX_API_KEY to pet/.env and restart.' });
+    if (dreamTokens >= DREAM_SESSIONS) return json(res, 429, { error: `That's all ${DREAM_SESSIONS} dream sessions for this run. Restart the server to allow more.` });
+    const model = XMAX_POINTS[url.searchParams.get('model')] ? url.searchParams.get('model') : 'x2.2-flash';
+    const seconds = Math.min(DREAM_MINUTES * 60, Math.max(10, Number(url.searchParams.get('seconds')) || 10));
+    try {
+      const { data, region } = await xmaxTempKey(model, seconds);
+      dreamTokens++;
+      xmaxLast = { key: data.temporaryApiKey, region };
+      console.log(`dream: Xmax session ${dreamTokens}/${DREAM_SESSIONS} (${model}, up to ${data.pointsLimit} points, ${region})`);
+      return json(res, 200, { apiKey: data.temporaryApiKey, environment: region, points: data.pointsLimit, minutes: DREAM_MINUTES });
+    } catch (err) {
+      console.error('xmax key:', err?.code || '', err?.message || err);
+      return json(res, 502, { error: `Xmax would not give a session key (${err?.message || 'network error'}). Check XMAX_API_KEY in pet/.env.` });
+    }
+  }
+  if (url.pathname === '/api/xmax-end') {
+    if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+    const last = xmaxLast;
+    xmaxLast = null;
+    if (last && XMAX_KEY) xmaxCall('PUT', `/temporary-api-key/${encodeURIComponent(last.key)}/inactive`, null, last.region).catch(() => {});
+    return json(res, 200, { ok: true });
+  }
   if (url.pathname === '/api/dream') {
-    return json(res, 200, { ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens, pictures: !!process.env.FAL_KEY, picturesLeft: DREAM_PICTURES - picturesMade });
+    return json(res, 200, { xmax: !!XMAX_KEY, xmaxRate: XMAX_RATE, xmaxPoints: XMAX_POINTS, ready: !!PROVIDER && !!vendor, key: !!PROVIDER, provider: PROVIDER, app: FAL_APP, apps: FAL_APPS, rates: RATES, rate: RATE[PROVIDER] || 0, minutes: DREAM_MINUTES, sessionsLeft: DREAM_SESSIONS - dreamTokens, pictures: !!process.env.FAL_KEY, picturesLeft: DREAM_PICTURES - picturesMade });
   }
   if (url.pathname === '/api/fal/proxy') return falProxy(req, res);
   if (url.pathname === '/api/dream-picture') return makePicture(req, res);
@@ -320,4 +388,5 @@ server.listen(PORT, () => {
   console.log(`Pudding is at http://localhost:${PORT}`);
   console.log(process.env.ANTHROPIC_API_KEY ? `Brain: ${MODEL}` : 'Brain: offline keywords (no ANTHROPIC_API_KEY set)');
   console.log(PROVIDER ? `Dream mode: on with ${PROVIDER === 'fal' ? 'fal.ai' : 'Decart'} (${DREAM_MINUTES} min a session, ${DREAM_SESSIONS} sessions)` : 'Dream mode: off (no FAL_KEY or DECART_API_KEY set)');
+  console.log(XMAX_KEY ? `Xmax: on (pick it under Model in dream mode; ${xmaxRegion} servers)` : 'Xmax: off (no XMAX_API_KEY set)');
 });
