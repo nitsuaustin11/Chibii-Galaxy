@@ -201,12 +201,13 @@ export function connectTikTok({ token, onComment = () => {}, onEvent = () => {},
   let ws = null, pass = null, closed = false, retry = 0, timer = null, refreshTimer = null, status = '';
   const say = (s) => { if (s !== status) { status = s; onStatus(s); } };
 
-  function schedule(why) {
+  // fixedMs: wait exactly this long (e.g. while the streamer isn't live yet); otherwise wait longer each time
+  function schedule(why, fixedMs = 0) {
     if (closed) return;
     clearTimeout(timer);
-    const wait = Math.min(60_000, 2_000 * 2 ** retry) + Math.random() * 1_000;
-    retry = Math.min(retry + 1, 6);
-    say(why ? `error: ${why}` : 'offline');
+    const wait = fixedMs || Math.min(60_000, 2_000 * 2 ** retry) + Math.random() * 1_000;
+    if (!fixedMs) retry = Math.min(retry + 1, 6);
+    say(why ? (fixedMs ? why : `error: ${why}`) : 'offline');
     timer = setTimeout(open, wait);
   }
 
@@ -237,8 +238,10 @@ export function connectTikTok({ token, onComment = () => {}, onEvent = () => {},
     try { me = new WS(url); } catch { schedule(); return; }
     ws = me;
     me.binaryType = 'arraybuffer';
-    me.onopen = () => { retry = 0; say('live'); };
+    let heard = false;
+    me.onopen = () => say('connected, waiting for TikTok to send your LIVE…');
     me.onmessage = (ev) => {
+      if (!heard) { heard = true; retry = 0; say('live'); } // TikTok is sending: the LIVE is really on
       try { onFrame(frameShape(ev.data)); } catch { /* only for the setup panel */ }
       if (typeof ev.data !== 'string') return; // binary messages are ignored
       for (const c of parseTikTokFrame(ev.data)) onComment({ ...c, ts: Date.now() });
@@ -247,9 +250,21 @@ export function connectTikTok({ token, onComment = () => {}, onEvent = () => {},
     me.onclose = (ev) => {
       if (ws !== me) return;
       ws = null;
-      // the pass was refused: get a new one before trying again
-      if (ev && (ev.code === 1008 || (ev.code >= 4000 && ev.code < 4500 && /jwt|auth|token|expired/i.test(ev.reason || '')))) pass = null;
-      schedule(ev && ev.code >= 4000 && typeof ev.reason === 'string' && ev.reason ? ev.reason.slice(0, 120) : '');
+      const code = ev ? ev.code : 0;
+      const reason = ev && typeof ev.reason === 'string' ? ev.reason.slice(0, 120) : '';
+      // Euler's close codes (from its official WebSocket SDK)
+      if (code === 4404 || code === 4005 || code === 4006 || code === 4557) {
+        // not live yet, the LIVE just ended, or TikTok went quiet: keep checking, so it connects as soon as you go live
+        schedule(`waiting for @${pass?.uniqueId || 'you'} to go LIVE (checking every 15 seconds)`, 15_000);
+        return;
+      }
+      if (code === 1008 || code === 4401) pass = null; // the pass was refused: get a new one first
+      if (code === 4401) { schedule('Euler refused the pass, getting a new one'); return; }
+      if (code === 4403) { schedule('your Euler Stream plan does not allow this connection (check your Euler account)', 60_000); return; }
+      if (code === 4400) { schedule('Euler says the TikTok username is not right: check it in the dashboard', 60_000); return; }
+      if (code === 4429) { schedule('too many TikTok connections at once: close any other overlay windows', 30_000); return; }
+      if (code >= 4000 && /jwt|auth|token|expired/i.test(reason)) pass = null;
+      schedule(code >= 4000 && reason ? reason : '');
     };
     me.onerror = () => { /* onclose follows and handles it */ };
   }

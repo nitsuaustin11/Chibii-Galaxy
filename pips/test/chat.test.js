@@ -330,8 +330,22 @@ test('TikTok connection: gets a pass, connects with uniqueId + jwtKey, reads cha
   ws.onmessage({ data: JSON.stringify({ messages: [{ type: 'WebcastChatMessage', data: { comment: 'hi', user: { uniqueId: 'v' } } }] }) });
   assert.equal(got.length, 1);
   assert.equal(got[0].text, 'hi');
-  assert.deepEqual(status, ['connecting', 'live']);
+  assert.deepEqual(status, ['connecting', 'connected, waiting for TikTok to send your LIVE…', 'live']);
   conn.close();
+});
+
+test('TikTok connection: not live yet (4404) keeps checking every 15 s with the same pass', async () => {
+  FakeWS.all = [];
+  const calls = [], status = [];
+  const fetchImpl = async (url, opts) => { calls.push(url); return jsonRes(200, { jwt: 'j', uniqueId: 'me', wsUrl: 'wss://ws.eulerstream.com', expiresAt: Date.now() + 3_600_000 }); };
+  const conn = connectTikTok({ token: 'T', fetchImpl, WebSocketImpl: FakeWS, onStatus: (s) => status.push(s) });
+  await tick(); await tick();
+  const ws = FakeWS.all[0];
+  ws.onopen();
+  ws.onclose({ code: 4404, reason: 'not live' });
+  assert.match(status.at(-1), /^waiting for @me to go LIVE \(checking every 15 seconds\)/);
+  assert.equal(calls.length, 1); // the pass is kept for the next try
+  conn.close(); // also cancels the next check
 });
 
 test('TikTok connection stops on a refused pass and refuses non-wss addresses', async () => {
