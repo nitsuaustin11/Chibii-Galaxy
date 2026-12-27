@@ -1,0 +1,60 @@
+    t =    71.09s     Wait for com.apple.springboard to idle
+    t =    72.17s Waiting 15.0s for SearchField (First Match) to exist
+    t =    73.25s     Checking `Expect predicate `existsNoRetry == 1` for object SearchField (First Match)`
+    t =    73.25s         Checking existence of `SearchField (First Match)`
+    t =    73.39s Tap SearchField (First Match)
+    t =    73.39s     Wait for com.apple.springboard to idle
+    t =    73.39s     Find the SearchField (First Match)
+    t =    73.62s     Check for interrupting elements affecting "Search Widgets" SearchField
+    t =    73.77s     Synthesize event
+    t =    74.67s     Wait for com.apple.springboard to idle
+    t =    75.06s Type 'Cutie' into "Search Widgets" SearchField
+    t =    75.06s     Wait for com.apple.springboard to idle
+    t =    75.08s     Find the "Search Widgets" SearchField
+    t =    75.36s     Check for interrupting elements affecting "Search Widgets" SearchField
+    t =    75.48s     Synthesize event
+    t =    75.81s     Wait for com.apple.springboard to idle
+    t =    79.33s Get all elements bound by index for: Elements matching predicate 'label BEGINSWITH "Cutie" AND (NOT elementType == 44)'
+    t =    79.57s Find the Any (Element at index 1)
+    t =    79.79s Find the Any (Element at index 0)
+    t =    79.97s Tap "Cutie" Cell
+    t =    79.97s     Wait for com.apple.springboard to idle
+    t =    79.97s     Find the "Cutie" Cell
+    t =    80.08s     Check for interrupting elements affecting "Cutie" Cell
+    t =    80.23s     Synthesize event
+    t =    81.51s     Wait for com.apple.springboard to idle
+    t =    84.64s Swipe left Application 'com.apple.springboard'
+    t =    84.64s     Wait for com.apple.springboard to idle
+    t =    84.87s     Find the Application 'com.apple.springboard'
+    t =    85.10s     Check for interrupting elements affecting " " Application
+    t =    85.41s     Synthesize event
+    t =    86.38s     Wait for com.apple.springboard to idle
+    t =    89.47s Get all elements bound by index for: Elements matching predicate 'label CONTAINS "Add Widget"'
+    t =    89.68s Find the Button (Element at index 0)
+    t =    89.86s Tap " Add Widget" Button
+    t =    89.86s     Wait for com.apple.springboard to idle
+    t =    89.87s     Find the " Add Widget" Button
+    t =    90.05s     Check for interrupting elements affecting " Add Widget" Button
+    t =    90.25s     Synthesize event
+    t =    92.30s     Wait for com.apple.springboard to idle
+    t =    96.01s Pressing Home button
+    t =   100.83s Requesting snapshot of accessibility hierarchy for app with pid 1436
+    t =   102.44s Requesting snapshot of accessibility hierarchy for app with pid 1436
+    t =   102.58s Tear Down
+Test Case '-[CutieUITests.AddWidgetTest testAddWidget]' passed (113.188 seconds).
+Test Suite 'AddWidgetTest' passed at 2026-12-27 03:42:40.662.
+	 Executed 1 test, with 0 failures (0 unexpected) in 113.188 (113.228) seconds
+Test Suite 'CutieUITests.xctest' passed at 2026-12-27 03:42:40.680.
+	 Executed 1 test, with 0 failures (0 unexpected) in 113.188 (113.247) seconds
+Test Suite 'All tests' passed at 2026-12-27 03:42:40.681.
+	 Executed 1 test, with 0 failures (0 unexpected) in 113.188 (113.249) seconds
+2026-12-27 03:42:44.279 xcodebuild[4815:19098] [MT] IDETestOperationsObserverDebug: 182.415 elapsed -- Testing started completed.
+2026-12-27 03:42:44.279 xcodebuild[4815:19098] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-27 03:42:44.279 xcodebuild[4815:19098] [MT] IDETestOperationsObserverDebug: 182.415 sec, +182.415 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Cutie-2026.12.27_03-39-33-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
